@@ -5,6 +5,7 @@ import '../core/cart.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
 import '../screens/product_screen.dart';
+import 'cart_popup.dart';
 import 'common.dart';
 
 /// بطاقة منتج: الصورة، الاسم، السعر، وزر الإضافة للسلة
@@ -111,7 +112,11 @@ class _AddButton extends StatelessWidget {
           customBorder: const CircleBorder(),
           onTap: () {
             final added = context.read<Cart>().add(product, 1);
-            toast(context, added > 0 ? 'أُضيف إلى السلة' : 'لا توجد كمية إضافية متوفرة');
+            if (added > 0) {
+              CartPopup.show(context, product: product);
+            } else {
+              toast(context, 'لا توجد كمية إضافية متوفرة');
+            }
           },
           child: inCart > 0
               ? Center(

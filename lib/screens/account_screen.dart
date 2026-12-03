@@ -82,7 +82,7 @@ class AccountScreen extends StatelessWidget {
               ),
             const SizedBox(height: 8),
             const Center(
-              child: Text('${AppConfig.appName} · الإصدار 0.4', style: TextStyle(color: AppColors.muted, fontSize: 12)),
+              child: Text('${AppConfig.appName} · الإصدار 0.5', style: TextStyle(color: AppColors.muted, fontSize: 12)),
             ),
           ],
         ),

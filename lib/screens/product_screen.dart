@@ -8,6 +8,7 @@ import '../core/config.dart';
 import '../core/links.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
+import '../widgets/cart_popup.dart';
 import '../widgets/common.dart';
 import '../widgets/product_card.dart';
 import 'cart_screen.dart';
@@ -368,7 +369,11 @@ class _ProductScreenState extends State<ProductScreen> {
       Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CartScreen()));
       return;
     }
-    toast(context, added > 0 ? 'أُضيف إلى السلة' : 'لديك كل الكمية المتوفرة في السلة');
+    if (added > 0) {
+      CartPopup.show(context, product: p.toProduct(), qty: added);
+    } else {
+      toast(context, 'لديك كل الكمية المتوفرة في السلة');
+    }
   }
 
   Future<void> _notify(ProductDetail p) async {

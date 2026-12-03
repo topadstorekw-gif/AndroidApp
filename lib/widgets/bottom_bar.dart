@@ -11,7 +11,7 @@ class BottomItem {
   final int badge;
 }
 
-/// الشريط السفلي: حواف علوية دائرية وظل خفيف، والتبويب المختار داخل كبسولة ملوّنة
+/// الشريط السفلي: ظل خفيف، والتبويب المختار داخل كبسولة ملوّنة
 class AppBottomBar extends StatelessWidget {
   const AppBottomBar({super.key, required this.items, required this.index, required this.onTap});
 
@@ -24,7 +24,6 @@ class AppBottomBar extends StatelessWidget {
     return Container(
       decoration: const BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
         boxShadow: [BoxShadow(color: Color(0x1A000000), blurRadius: 16, offset: Offset(0, -3))],
       ),
       child: SafeArea(
