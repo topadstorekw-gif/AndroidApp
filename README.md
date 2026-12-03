@@ -15,7 +15,7 @@
 - الخط: خط النظام على الآيفون (SF)، و Noto Sans Arabic على أندرويد
 
 ## تنزيل التطبيق
-كل تحديث على `main` يبني ملف APK تلقائياً: **Actions ← Build Android APK ← آخر تشغيل ← topad-apk**.
+يدوياً: **Actions ← Build Android APK ← Run workflow**، وبعد ما يخلص نزّل **topad-apk** من صفحة التشغيل.
 
 ### الآيفون (IPA للتجربة)
 يدوياً: **Actions ← Build iOS IPA ← Run workflow**، وبعد ما يخلص نزّل **topad-ipa** من صفحة التشغيل.

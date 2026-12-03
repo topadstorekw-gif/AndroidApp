@@ -1,9 +1,7 @@
-# يبني ملف التطبيق (APK) تلقائياً مع كل تحديث، وتقدر تنزّله من تبويب Actions
+# يبني ملف التطبيق (APK) عند الطلب فقط: Actions ← Build Android APK ← Run workflow
 name: Build Android APK
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 jobs:
