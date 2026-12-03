@@ -17,6 +17,11 @@
 ## تنزيل التطبيق
 كل تحديث على `main` يبني ملف APK تلقائياً: **Actions ← Build Android APK ← آخر تشغيل ← topad-apk**.
 
+### الآيفون (IPA للتجربة)
+يدوياً: **Actions ← Build iOS IPA ← Run workflow**، وبعد ما يخلص نزّل **topad-ipa** من صفحة التشغيل.
+الملف غير موقّع: ثبّته على الآيفون عبر **Sideloadly** (ويندوز أو ماك) بحساب Apple ID العادي، ويشتغل 7 أيام ثم يُعاد تثبيته.
+للرفع على App Store يلزم حساب Apple Developer وتوقيع الملف.
+
 ## للمطوّر
 ```bash
 flutter pub get
