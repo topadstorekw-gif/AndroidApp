@@ -4,6 +4,7 @@ import '../core/api.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
 import '../widgets/common.dart';
+import '../widgets/tiles.dart';
 import 'brands_screen.dart';
 import 'listing_screen.dart';
 
@@ -34,17 +35,11 @@ class CategoriesScreen extends StatelessWidget {
               onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const BrandsScreen())),
             ),
             const SizedBox(height: 14),
-            GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                maxCrossAxisExtent: 180,
-                mainAxisSpacing: 10,
-                crossAxisSpacing: 10,
-                childAspectRatio: 0.82,
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                child: FourGrid(children: [for (final c in cats) _CategoryTile(category: c)]),
               ),
-              itemCount: cats.length,
-              itemBuilder: (_, i) => _CategoryTile(category: cats[i]),
             ),
           ],
         ),
@@ -109,26 +104,6 @@ class _CategoryTile extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => Card(
-    clipBehavior: Clip.antiAlias,
-    child: InkWell(
-      onTap: () => _open(context),
-      child: Padding(
-        padding: const EdgeInsets.all(10),
-        child: Column(
-          children: [
-            Expanded(child: NetImage(category.image)),
-            const SizedBox(height: 8),
-            Text(
-              category.name,
-              maxLines: 2,
-              textAlign: TextAlign.center,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
-            ),
-          ],
-        ),
-      ),
-    ),
-  );
+  Widget build(BuildContext context) =>
+      CategoryTile(name: category.name, image: category.image, onTap: () => _open(context));
 }

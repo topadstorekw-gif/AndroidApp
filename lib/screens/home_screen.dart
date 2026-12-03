@@ -6,6 +6,7 @@ import '../core/models.dart';
 import '../core/theme.dart';
 import '../widgets/common.dart';
 import '../widgets/product_card.dart';
+import '../widgets/tiles.dart';
 import 'brands_screen.dart';
 import 'listing_screen.dart';
 import 'search_screen.dart';
@@ -76,7 +77,7 @@ class HomeScreen extends StatelessWidget {
         final link = s['link'] as String?;
         return Container(
           color: Colors.white,
-          margin: const EdgeInsets.only(top: 10),
+          margin: const EdgeInsets.only(top: 8),
           padding: const EdgeInsets.only(bottom: 12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -100,8 +101,8 @@ class HomeScreen extends StatelessWidget {
         if (list.isEmpty) return const SizedBox.shrink();
         return Container(
           color: Colors.white,
-          margin: const EdgeInsets.only(top: 10),
-          padding: const EdgeInsets.only(bottom: 14),
+          margin: const EdgeInsets.only(top: 8),
+          padding: const EdgeInsets.only(bottom: 12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -109,15 +110,12 @@ class HomeScreen extends StatelessWidget {
                 title: toS(s['title']).isEmpty ? 'العلامات التجارية' : toS(s['title']),
                 onMore: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const BrandsScreen())),
               ),
-              SizedBox(
-                height: 92,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  itemCount: list.length,
-                  separatorBuilder: (_, _) => const SizedBox(width: 10),
-                  itemBuilder: (_, i) => BrandTile(brand: list[i], width: 120),
-                ),
+              FourGrid(
+                aspect: 0.8,
+                children: [
+                  for (final b in list.take(8))
+                    BrandGridTile(brand: b, onTap: () => openListing(context, ListingKind.brand, b.slug)),
+                ],
               ),
             ],
           ),
@@ -241,51 +239,21 @@ class _CategoryCard extends StatelessWidget {
     final link = toS(card['link']);
     return Container(
       color: Colors.white,
-      margin: const EdgeInsets.only(top: 10),
-      padding: const EdgeInsets.only(bottom: 12),
+      margin: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.only(bottom: 10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           SectionHeader(title: toS(card['title']), onMore: link.isEmpty ? null : () => openLink(context, link)),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: GridView.count(
-              crossAxisCount: items.length >= 4 ? 4 : items.length.clamp(1, 4),
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              mainAxisSpacing: 8,
-              crossAxisSpacing: 8,
-              childAspectRatio: 0.78,
-              children: [
-                for (final it in items)
-                  InkWell(
-                    onTap: () => openLink(context, toS(it['link'])),
-                    borderRadius: BorderRadius.circular(8),
-                    child: Column(
-                      children: [
-                        Expanded(
-                          child: Container(
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFF7F8F8),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            padding: const EdgeInsets.all(6),
-                            child: NetImage(toS(it['image'])),
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          toS(it['name']),
-                          maxLines: 2,
-                          textAlign: TextAlign.center,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 12, height: 1.3),
-                        ),
-                      ],
-                    ),
-                  ),
-              ],
-            ),
+          FourGrid(
+            children: [
+              for (final it in items)
+                CategoryTile(
+                  name: toS(it['name']),
+                  image: toS(it['image']),
+                  onTap: () => openLink(context, toS(it['link'])),
+                ),
+            ],
           ),
         ],
       ),

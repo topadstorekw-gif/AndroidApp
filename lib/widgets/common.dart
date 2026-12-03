@@ -105,19 +105,52 @@ class SectionHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(12, 14, 12, 8),
+    padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
     child: Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         Expanded(
-          child: Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-        ),
-        if (onMore != null)
-          TextButton(
-            onPressed: onMore,
-            style: TextButton.styleFrom(foregroundColor: AppColors.link),
-            child: const Text('عرض الكل'),
+          child: Text(
+            title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, height: 1.3),
           ),
+        ),
+        if (onMore != null) MoreButton(onTap: onMore!),
       ],
+    ),
+  );
+}
+
+/// زر «عرض الكل» صغير بشكل كبسولة
+class MoreButton extends StatelessWidget {
+  const MoreButton({super.key, required this.onTap, this.label = 'عرض الكل'});
+
+  final VoidCallback onTap;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: const Color(0xFFF2F4F5),
+    shape: const StadiumBorder(),
+    child: InkWell(
+      customBorder: const StadiumBorder(),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsetsDirectional.fromSTEB(12, 5, 8, 5),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              label,
+              style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.nav, height: 1.3),
+            ),
+            const SizedBox(width: 2),
+            const Icon(Icons.chevron_left_rounded, size: 18, color: AppColors.nav),
+          ],
+        ),
+      ),
     ),
   );
 }

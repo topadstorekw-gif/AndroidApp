@@ -39,7 +39,14 @@ class TopadApp extends StatelessWidget {
     debugShowCheckedModeBanner: false,
     theme: buildTheme(),
     locale: const Locale('ar'),
-    builder: (context, child) => Directionality(textDirection: TextDirection.rtl, child: child!),
+    builder: (context, child) => Directionality(
+      textDirection: TextDirection.rtl,
+      // يوزّع المسافة فوق وتحت النص بالتساوي (الخط العربي يبدو نازلاً بدونها)
+      child: DefaultTextHeightBehavior(
+        textHeightBehavior: const TextHeightBehavior(leadingDistribution: TextLeadingDistribution.even),
+        child: child!,
+      ),
+    ),
     home: const Shell(),
   );
 }

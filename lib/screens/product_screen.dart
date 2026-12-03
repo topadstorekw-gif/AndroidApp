@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../core/api.dart';
 import '../core/cart.dart';
+import '../core/config.dart';
 import '../core/links.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
@@ -93,17 +94,7 @@ class _ProductScreenState extends State<ProductScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (p.brandName != null && p.brandName!.isNotEmpty)
-                InkWell(
-                  onTap: p.brandSlug == null ? null : () => openListing(context, ListingKind.brand, p.brandSlug!),
-                  child: Padding(
-                    padding: const EdgeInsets.only(bottom: 6),
-                    child: Text(
-                      'العلامة: ${p.brandName}',
-                      style: const TextStyle(color: AppColors.link, fontWeight: FontWeight.w600),
-                    ),
-                  ),
-                ),
+              if (p.brandName != null && p.brandName!.isNotEmpty) _BrandRow(product: p),
               Text(p.name, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, height: 1.45)),
               if (p.nameEn.isNotEmpty) ...[
                 const SizedBox(height: 4),
@@ -182,10 +173,27 @@ class _ProductScreenState extends State<ProductScreen> {
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
             child: HtmlWidget(
               p.description,
+              baseUrl: Uri.parse('${AppConfig.baseUrl}/'),
               textStyle: const TextStyle(fontSize: 15, height: 1.6),
               // ألوان الخلفية البيضاء المنسوخة من مواقع أخرى لا تلزم في التطبيق
               customStylesBuilder: (e) =>
                   e.attributes.containsKey('style') ? {'background-color': 'transparent'} : null,
+              // صور الوصف: بعرض الشاشة ومحفوظة في الجهاز، والضغط عليها يكبّرها
+              customWidgetBuilder: (e) {
+                if (e.localName != 'img') return null;
+                final src = e.attributes['src'] ?? '';
+                if (src.isEmpty) return null;
+                return Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: GestureDetector(
+                    onTap: () => _zoom([src], 0),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(10),
+                      child: NetImage(src, fit: BoxFit.fitWidth, width: double.infinity),
+                    ),
+                  ),
+                );
+              },
               onTapUrl: (url) {
                 openLink(context, url);
                 return true;
@@ -381,6 +389,66 @@ class _ProductScreenState extends State<ProductScreen> {
     } catch (e) {
       if (mounted) toast(context, e.toString());
     }
+  }
+}
+
+/// العلامة التجارية مع شعارها (تفتح منتجات العلامة)
+class _BrandRow extends StatelessWidget {
+  const _BrandRow({required this.product});
+  final ProductDetail product;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = product;
+    final logo = p.brandLogo ?? '';
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Material(
+        color: const Color(0xFFF7F8F8),
+        borderRadius: BorderRadius.circular(12),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: p.brandSlug == null || p.brandSlug!.isEmpty
+              ? null
+              : () => openListing(context, ListingKind.brand, p.brandSlug!),
+          child: Padding(
+            padding: const EdgeInsets.all(8),
+            child: Row(
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  padding: const EdgeInsets.all(4),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: const Color(0xFFE7E9EC)),
+                  ),
+                  child: logo.isEmpty ? const Icon(Icons.verified_outlined, color: AppColors.muted) : NetImage(logo),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        p.brandName!,
+                        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5, height: 1.3),
+                      ),
+                      const Text(
+                        'تصفّح كل منتجات العلامة',
+                        style: TextStyle(color: AppColors.link, fontSize: 12, height: 1.3),
+                      ),
+                    ],
+                  ),
+                ),
+                const Icon(Icons.chevron_left_rounded, color: AppColors.muted),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 
