@@ -229,17 +229,19 @@ class _ProductScreenState extends State<ProductScreen> {
           ),
         ],
         for (final b in _blocks)
-          if (toList(b['products']).isNotEmpty) ...[
-            const _Divider(),
-            SectionHeader(title: toS(b['title'])),
-            ColoredBox(
+          if (toList(b['products']).isNotEmpty)
+            Container(
               color: AppColors.page,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 10),
-                child: ProductStrip(products: toList(b['products']).map(Product.fromJson).toList()),
+              margin: const EdgeInsets.only(top: 14),
+              padding: const EdgeInsets.only(bottom: 14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _BlockTitle(toS(b['title'])),
+                  ProductStrip(products: toList(b['products']).map(Product.fromJson).toList()),
+                ],
               ),
             ),
-          ],
       ],
     );
   }
@@ -317,35 +319,44 @@ class _ProductScreenState extends State<ProductScreen> {
   }
 
   Widget _bottomBar(ProductDetail p) {
-    return SafeArea(
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          border: Border(top: BorderSide(color: Color(0xFFE3E6E6))),
-        ),
-        child: p.inStock
-            ? Row(
-                children: [
-                  Expanded(
-                    child: FilledButton(onPressed: () => _add(p, buyNow: false), child: const Text('أضف إلى السلة')),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: FilledButton(
-                      style: FilledButton.styleFrom(backgroundColor: AppColors.orange),
-                      onPressed: () => _add(p, buyNow: true),
-                      child: const Text('اشترِ الآن'),
+    return Container(
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        boxShadow: [BoxShadow(color: Color(0x14000000), blurRadius: 10, offset: Offset(0, -2))],
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+          child: p.inStock
+              ? Row(
+                  children: [
+                    Expanded(
+                      child: _ActionButton(
+                        icon: Icons.add_shopping_cart_rounded,
+                        label: 'أضف للسلة',
+                        color: const Color(0xFFFFD814),
+                        onTap: () => _add(p, buyNow: false),
+                      ),
                     ),
-                  ),
-                ],
-              )
-            : OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-                onPressed: () => _notify(p),
-                icon: const Icon(Icons.notifications_active_outlined),
-                label: const Text('أبلغني عند توفره'),
-              ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: _ActionButton(
+                        icon: Icons.bolt_rounded,
+                        label: 'اشترِ الآن',
+                        color: const Color(0xFFFFA41C),
+                        onTap: () => _add(p, buyNow: true),
+                      ),
+                    ),
+                  ],
+                )
+              : _ActionButton(
+                  icon: Icons.notifications_active_outlined,
+                  label: 'أبلغني عند توفره',
+                  color: const Color(0xFFF2F4F5),
+                  onTap: () => _notify(p),
+                ),
+        ),
       ),
     );
   }
@@ -450,6 +461,64 @@ class _BrandRow extends StatelessWidget {
       ),
     );
   }
+}
+
+/// عنوان «من نفس القسم» و«الأكثر مبيعاً» بخط برتقالي صغير بجانبه
+class _BlockTitle extends StatelessWidget {
+  const _BlockTitle(this.title);
+  final String title;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
+    child: Row(
+      children: [
+        Container(
+          width: 4,
+          height: 18,
+          decoration: BoxDecoration(color: AppColors.orange, borderRadius: BorderRadius.circular(2)),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, height: 1.3)),
+        ),
+      ],
+    ),
+  );
+}
+
+/// زر صفحة المنتج: أيقونة + نص، بارتفاع مريح
+class _ActionButton extends StatelessWidget {
+  const _ActionButton({required this.icon, required this.label, required this.color, required this.onTap});
+
+  final IconData icon;
+  final String label;
+  final Color color;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: color,
+    borderRadius: BorderRadius.circular(22),
+    child: InkWell(
+      borderRadius: BorderRadius.circular(22),
+      onTap: onTap,
+      child: SizedBox(
+        height: 44,
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, size: 19, color: AppColors.text),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: AppColors.text, height: 1.3),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
 }
 
 class _Divider extends StatelessWidget {
