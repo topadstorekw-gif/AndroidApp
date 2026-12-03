@@ -1,0 +1,439 @@
+import 'package:flutter_widget_from_html_core/flutter_widget_from_html_core.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+
+import '../core/api.dart';
+import '../core/cart.dart';
+import '../core/links.dart';
+import '../core/models.dart';
+import '../core/theme.dart';
+import '../widgets/common.dart';
+import '../widgets/product_card.dart';
+import 'cart_screen.dart';
+import 'listing_screen.dart';
+
+void openProduct(BuildContext context, String slug, {Product? preview}) {
+  if (slug.isEmpty) return;
+  Navigator.of(context).push(
+    MaterialPageRoute(
+      builder: (_) => ProductScreen(slug: slug, preview: preview),
+    ),
+  );
+}
+
+class ProductScreen extends StatefulWidget {
+  const ProductScreen({super.key, required this.slug, this.preview});
+
+  final String slug;
+  final Product? preview;
+
+  @override
+  State<ProductScreen> createState() => _ProductScreenState();
+}
+
+class _ProductScreenState extends State<ProductScreen> {
+  ProductDetail? _p;
+  List<Map<String, dynamic>> _blocks = [];
+  String? _error;
+  int _qty = 1;
+  int _image = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final d = await Api.instance.get('products/${Uri.encodeComponent(widget.slug)}');
+      final p = ProductDetail.fromJson(Map<String, dynamic>.from(d['product'] as Map));
+      if (!mounted) return;
+      setState(() {
+        _p = p;
+        _error = null;
+      });
+      try {
+        final b = await Api.instance.get('products/${p.id}/blocks');
+        if (mounted) setState(() => _blocks = toList(b['blocks']));
+      } catch (_) {}
+    } catch (e) {
+      if (mounted) setState(() => _error = e.toString());
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = _p;
+    return Scaffold(
+      backgroundColor: Colors.white,
+      appBar: AppBar(actions: const [CartAction()]),
+      body: p == null
+          ? (_error == null
+                ? const LoadingView()
+                : ErrorView(
+                    message: _error!,
+                    onRetry: () {
+                      setState(() => _error = null);
+                      _load();
+                    },
+                  ))
+          : RefreshIndicator(color: AppColors.orange, onRefresh: _load, child: _content(p)),
+      bottomNavigationBar: p == null ? null : _bottomBar(p),
+    );
+  }
+
+  Widget _content(ProductDetail p) {
+    return ListView(
+      padding: const EdgeInsets.only(bottom: 24),
+      children: [
+        _gallery(p),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (p.brandName != null && p.brandName!.isNotEmpty)
+                InkWell(
+                  onTap: p.brandSlug == null ? null : () => openListing(context, ListingKind.brand, p.brandSlug!),
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Text(
+                      'العلامة: ${p.brandName}',
+                      style: const TextStyle(color: AppColors.link, fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                ),
+              Text(p.name, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, height: 1.45)),
+              if (p.nameEn.isNotEmpty) ...[
+                const SizedBox(height: 4),
+                Text(
+                  p.nameEn,
+                  textDirection: TextDirection.ltr,
+                  style: const TextStyle(fontSize: 13, color: AppColors.muted),
+                ),
+              ],
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  if (p.onSale)
+                    Container(
+                      margin: const EdgeInsetsDirectional.only(end: 8),
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(color: AppColors.sale, borderRadius: BorderRadius.circular(4)),
+                      child: Text(
+                        '-${p.discountPercent}%',
+                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800),
+                      ),
+                    ),
+                  Expanded(
+                    child: PriceView(price: p.price, old: p.old, size: 24),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              _stockLine(p),
+              if (p.shortDescription.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Text(p.shortDescription, style: const TextStyle(fontSize: 15, height: 1.5)),
+              ],
+              if (p.highlights.isNotEmpty) ...[
+                const SizedBox(height: 14),
+                for (final h in p.highlights)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Padding(
+                          padding: EdgeInsets.only(top: 3),
+                          child: Icon(Icons.check_circle, size: 17, color: AppColors.green),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(child: Text(h, style: const TextStyle(fontSize: 14.5, height: 1.4))),
+                      ],
+                    ),
+                  ),
+              ],
+              if (p.inStock) ...[
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    const Text('الكمية', style: TextStyle(fontWeight: FontWeight.w700)),
+                    const SizedBox(width: 12),
+                    QtyStepper(value: _qty, max: p.stock.clamp(1, 99), onChanged: (v) => setState(() => _qty = v)),
+                  ],
+                ),
+              ],
+              if (p.sku.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Text('رمز المنتج: ${p.sku}', style: const TextStyle(color: AppColors.muted, fontSize: 12.5)),
+              ],
+            ],
+          ),
+        ),
+        if (p.description.trim().isNotEmpty) ...[
+          const _Divider(),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(16, 4, 16, 0),
+            child: Text('الوصف', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: HtmlWidget(
+              p.description,
+              textStyle: const TextStyle(fontSize: 15, height: 1.6),
+              // ألوان الخلفية البيضاء المنسوخة من مواقع أخرى لا تلزم في التطبيق
+              customStylesBuilder: (e) => e.attributes.containsKey('style') ? {'background-color': 'transparent'} : null,
+              onTapUrl: (url) {
+                openLink(context, url);
+                return true;
+              },
+            ),
+          ),
+        ],
+        if (p.specs.isNotEmpty) ...[
+          const _Divider(),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(16, 4, 16, 8),
+            child: Text('المواصفات', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Table(
+              border: TableBorder.all(color: const Color(0xFFE3E6E6)),
+              columnWidths: const {0: FlexColumnWidth(2), 1: FlexColumnWidth(3)},
+              children: [
+                for (final s in p.specs)
+                  TableRow(
+                    children: [
+                      Container(
+                        color: const Color(0xFFF3F3F3),
+                        padding: const EdgeInsets.all(10),
+                        child: Text(s.key, style: const TextStyle(fontWeight: FontWeight.w700)),
+                      ),
+                      Padding(padding: const EdgeInsets.all(10), child: Text(s.value)),
+                    ],
+                  ),
+              ],
+            ),
+          ),
+        ],
+        for (final b in _blocks)
+          if (toList(b['products']).isNotEmpty) ...[
+            const _Divider(),
+            SectionHeader(title: toS(b['title'])),
+            ColoredBox(
+              color: AppColors.page,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                child: ProductStrip(products: toList(b['products']).map(Product.fromJson).toList()),
+              ),
+            ),
+          ],
+      ],
+    );
+  }
+
+  Widget _gallery(ProductDetail p) {
+    final images = p.images.isEmpty ? [''] : p.images;
+    return Column(
+      children: [
+        AspectRatio(
+          aspectRatio: 1,
+          child: PageView.builder(
+            itemCount: images.length,
+            onPageChanged: (i) => setState(() => _image = i),
+            itemBuilder: (_, i) => GestureDetector(
+              onTap: () => _zoom(images, i),
+              child: Padding(padding: const EdgeInsets.all(16), child: NetImage(images[i])),
+            ),
+          ),
+        ),
+        if (images.length > 1)
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              for (var i = 0; i < images.length; i++)
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  margin: const EdgeInsets.all(3),
+                  width: i == _image ? 18 : 7,
+                  height: 7,
+                  decoration: BoxDecoration(
+                    color: i == _image ? AppColors.orange : const Color(0xFFCCCCCC),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+            ],
+          ),
+      ],
+    );
+  }
+
+  void _zoom(List<String> images, int start) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        fullscreenDialog: true,
+        builder: (_) => Scaffold(
+          backgroundColor: Colors.black,
+          appBar: AppBar(backgroundColor: Colors.black),
+          body: PageView.builder(
+            controller: PageController(initialPage: start),
+            itemCount: images.length,
+            itemBuilder: (_, i) => InteractiveViewer(maxScale: 4, child: Center(child: NetImage(images[i]))),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _stockLine(ProductDetail p) {
+    if (!p.inStock) {
+      return const Text(
+        'نفدت الكمية حالياً',
+        style: TextStyle(color: AppColors.sale, fontWeight: FontWeight.w800, fontSize: 15),
+      );
+    }
+    if (p.stock <= 5) {
+      return Text(
+        p.stock == 1 ? 'متبقي قطعة واحدة فقط — اطلب الآن' : 'متبقي ${p.stock} قطع فقط',
+        style: const TextStyle(color: AppColors.sale, fontWeight: FontWeight.w700),
+      );
+    }
+    return const Text(
+      'متوفر',
+      style: TextStyle(color: AppColors.green, fontWeight: FontWeight.w800, fontSize: 15),
+    );
+  }
+
+  Widget _bottomBar(ProductDetail p) {
+    return SafeArea(
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          border: Border(top: BorderSide(color: Color(0xFFE3E6E6))),
+        ),
+        child: p.inStock
+            ? Row(
+                children: [
+                  Expanded(
+                    child: FilledButton(onPressed: () => _add(p, buyNow: false), child: const Text('أضف إلى السلة')),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: FilledButton(
+                      style: FilledButton.styleFrom(backgroundColor: AppColors.orange),
+                      onPressed: () => _add(p, buyNow: true),
+                      child: const Text('اشترِ الآن'),
+                    ),
+                  ),
+                ],
+              )
+            : OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                onPressed: () => _notify(p),
+                icon: const Icon(Icons.notifications_active_outlined),
+                label: const Text('أبلغني عند توفره'),
+              ),
+      ),
+    );
+  }
+
+  void _add(ProductDetail p, {required bool buyNow}) {
+    final cart = context.read<Cart>();
+    final added = cart.add(p.toProduct(), _qty);
+    if (buyNow) {
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CartScreen()));
+      return;
+    }
+    toast(context, added > 0 ? 'أُضيف إلى السلة' : 'لديك كل الكمية المتوفرة في السلة');
+  }
+
+  Future<void> _notify(ProductDetail p) async {
+    final controller = TextEditingController();
+    final email = await showDialog<String>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: const Text('أبلغني عند توفره'),
+        content: TextField(
+          controller: controller,
+          keyboardType: TextInputType.emailAddress,
+          textDirection: TextDirection.ltr,
+          decoration: const InputDecoration(hintText: 'بريدك الإلكتروني'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d), child: const Text('إلغاء')),
+          FilledButton(
+            style: FilledButton.styleFrom(minimumSize: const Size(90, 40)),
+            onPressed: () => Navigator.pop(d, controller.text.trim()),
+            child: const Text('إرسال'),
+          ),
+        ],
+      ),
+    );
+    if (email == null || email.isEmpty || !mounted) return;
+    try {
+      final r = await Api.instance.post('products/${p.id}/notify', {'email': email});
+      if (mounted) toast(context, toS(r['message']).isEmpty ? 'سنرسل لك بريداً عند توفر المنتج.' : toS(r['message']));
+    } catch (e) {
+      if (mounted) toast(context, e.toString());
+    }
+  }
+}
+
+class _Divider extends StatelessWidget {
+  const _Divider();
+  @override
+  Widget build(BuildContext context) => const Padding(
+    padding: EdgeInsets.symmetric(vertical: 12),
+    child: Divider(thickness: 6, color: AppColors.page),
+  );
+}
+
+/// زر + و − للكمية (مع زر حذف عند أقل كمية إذا وُجد onRemove)
+class QtyStepper extends StatelessWidget {
+  const QtyStepper({super.key, required this.value, required this.max, required this.onChanged, this.onRemove});
+
+  final int value;
+  final int max;
+  final ValueChanged<int> onChanged;
+  final VoidCallback? onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final atMin = value <= 1;
+    return Container(
+      decoration: BoxDecoration(
+        border: Border.all(color: AppColors.accent, width: 2),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(
+            visualDensity: VisualDensity.compact,
+            tooltip: 'زيادة',
+            onPressed: value < max ? () => onChanged(value + 1) : null,
+            icon: const Icon(Icons.add, size: 20),
+          ),
+          SizedBox(
+            width: 28,
+            child: Text(
+              '$value',
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontWeight: FontWeight.w800),
+            ),
+          ),
+          IconButton(
+            visualDensity: VisualDensity.compact,
+            tooltip: atMin && onRemove != null ? 'حذف' : 'إنقاص',
+            onPressed: atMin ? onRemove : () => onChanged(value - 1),
+            icon: Icon(atMin && onRemove != null ? Icons.delete_outline : Icons.remove, size: 20),
+          ),
+        ],
+      ),
+    );
+  }
+}

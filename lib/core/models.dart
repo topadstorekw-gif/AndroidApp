@@ -1,0 +1,179 @@
+double toD(dynamic v) => v is num ? v.toDouble() : double.tryParse('$v') ?? 0;
+double? toDN(dynamic v) => v == null ? null : toD(v);
+int toI(dynamic v) => v is num ? v.toInt() : int.tryParse('$v') ?? 0;
+String toS(dynamic v) => v == null ? '' : '$v';
+List<Map<String, dynamic>> toList(dynamic v) =>
+    v is List ? v.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList() : [];
+
+/// السعر بالدينار الكويتي بثلاث خانات، مثل الموقع
+String kwd(num n) => '${n.toStringAsFixed(3)} د.ك';
+
+/// منتج في القوائم والبطاقات
+class Product {
+  Product({
+    required this.id,
+    required this.slug,
+    required this.name,
+    required this.price,
+    this.old,
+    required this.stock,
+    required this.image,
+    this.brand = '',
+    this.subs = const [],
+    this.created = '',
+  });
+
+  final int id;
+  final String slug;
+  final String name;
+  final double price;
+  final double? old;
+  final int stock;
+  final String image;
+  final String brand;
+  final List<int> subs;
+  final String created;
+
+  bool get inStock => stock > 0;
+  bool get onSale => old != null && old! > price;
+  int get discountPercent => onSale ? (((old! - price) / old!) * 100).round() : 0;
+
+  factory Product.fromJson(Map<String, dynamic> j) => Product(
+    id: toI(j['id']),
+    slug: toS(j['slug']),
+    name: toS(j['name']),
+    price: toD(j['price']),
+    old: toDN(j['old']),
+    stock: toI(j['stock']),
+    image: toS(j['image']),
+    brand: j['brand'] is String ? j['brand'] as String : '',
+    subs: j['subs'] is List ? (j['subs'] as List).map(toI).toList() : const [],
+    created: toS(j['created']),
+  );
+}
+
+/// صفحة المنتج كاملة
+class ProductDetail {
+  ProductDetail({
+    required this.id,
+    required this.slug,
+    required this.name,
+    required this.nameEn,
+    required this.shortDescription,
+    required this.description,
+    required this.highlights,
+    required this.specs,
+    required this.price,
+    this.old,
+    required this.sku,
+    required this.stock,
+    required this.images,
+    this.brandName,
+    this.brandSlug,
+    this.brandLogo,
+    required this.categories,
+  });
+
+  final int id;
+  final String slug;
+  final String name;
+  final String nameEn;
+  final String shortDescription;
+  final String description;
+  final List<String> highlights;
+  final List<MapEntry<String, String>> specs;
+  final double price;
+  final double? old;
+  final String sku;
+  final int stock;
+  final List<String> images;
+  final String? brandName;
+  final String? brandSlug;
+  final String? brandLogo;
+  final List<Map<String, dynamic>> categories;
+
+  bool get inStock => stock > 0;
+  bool get onSale => old != null && old! > price;
+  int get discountPercent => onSale ? (((old! - price) / old!) * 100).round() : 0;
+
+  Product toProduct() => Product(
+    id: id,
+    slug: slug,
+    name: name,
+    price: price,
+    old: old,
+    stock: stock,
+    image: images.isEmpty ? '' : images.first,
+  );
+
+  factory ProductDetail.fromJson(Map<String, dynamic> j) {
+    final brand = j['brand'] is Map ? Map<String, dynamic>.from(j['brand'] as Map) : null;
+    return ProductDetail(
+      id: toI(j['id']),
+      slug: toS(j['slug']),
+      name: toS(j['name']),
+      nameEn: toS(j['name_en']),
+      shortDescription: toS(j['short_description']),
+      description: toS(j['description']),
+      highlights: j['highlights'] is List ? (j['highlights'] as List).map(toS).where((s) => s.isNotEmpty).toList() : [],
+      specs: toList(j['specs'])
+          .map((s) => MapEntry(toS(s['k']), toS(s['v'])))
+          .where((e) => e.key.isNotEmpty || e.value.isNotEmpty)
+          .toList(),
+      price: toD(j['price']),
+      old: toDN(j['old']),
+      sku: toS(j['sku']),
+      stock: toI(j['stock']),
+      images: toList(j['images']).map((i) => toS(i['url'])).where((u) => u.isNotEmpty).toList(),
+      brandName: brand == null ? null : toS(brand['name_ar'] ?? brand['name']),
+      brandSlug: brand == null ? null : toS(brand['slug']),
+      brandLogo: brand == null ? null : toS(brand['logo']),
+      categories: toList(j['categories']),
+    );
+  }
+}
+
+class Category {
+  Category({
+    required this.id,
+    required this.slug,
+    required this.name,
+    required this.image,
+    this.children = const [],
+    this.count,
+  });
+
+  final int id;
+  final String slug;
+  final String name;
+  final String image;
+  final List<Category> children;
+  final int? count;
+
+  factory Category.fromJson(Map<String, dynamic> j) => Category(
+    id: toI(j['id']),
+    slug: toS(j['slug']),
+    name: toS(j['name']),
+    image: toS(j['image']),
+    children: toList(j['children']).map(Category.fromJson).toList(),
+    count: j['count'] == null ? null : toI(j['count']),
+  );
+}
+
+class Brand {
+  Brand({required this.slug, required this.name, required this.nameAr, required this.logo, required this.count});
+
+  final String slug;
+  final String name;
+  final String nameAr;
+  final String logo;
+  final int count;
+
+  factory Brand.fromJson(Map<String, dynamic> j) => Brand(
+    slug: toS(j['slug']),
+    name: toS(j['name']),
+    nameAr: toS(j['name_ar']),
+    logo: toS(j['logo']),
+    count: toI(j['count']),
+  );
+}

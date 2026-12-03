@@ -1,0 +1,148 @@
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
+
+import '../core/api.dart';
+import '../core/models.dart';
+import '../core/theme.dart';
+import '../widgets/common.dart';
+import '../widgets/product_card.dart';
+import 'listing_screen.dart';
+
+void openSearch(BuildContext context) =>
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SearchScreen()));
+
+class SearchScreen extends StatefulWidget {
+  const SearchScreen({super.key});
+
+  @override
+  State<SearchScreen> createState() => _SearchScreenState();
+}
+
+class _SearchScreenState extends State<SearchScreen> {
+  final _controller = TextEditingController();
+  Timer? _debounce;
+  int _seq = 0;
+  bool _loading = false;
+  String? _error;
+  String _query = '';
+  List<Product> _products = [];
+  List<Map<String, dynamic>> _categories = [];
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _onChanged(String v) {
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 350), () => _search(v));
+  }
+
+  Future<void> _search(String raw) async {
+    final q = raw.trim();
+    final my = ++_seq;
+    if (q.isEmpty) {
+      setState(() {
+        _query = '';
+        _products = [];
+        _categories = [];
+        _loading = false;
+        _error = null;
+      });
+      return;
+    }
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final r = await Api.instance.get('search', query: {'q': q});
+      if (my != _seq || !mounted) return;
+      setState(() {
+        _query = q;
+        _products = toList(r['products']).map(Product.fromJson).toList();
+        _categories = toList(r['categories']);
+        _loading = false;
+      });
+    } catch (e) {
+      if (my != _seq || !mounted) return;
+      setState(() {
+        _loading = false;
+        _error = e.toString();
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        titleSpacing: 0,
+        title: TextField(
+          controller: _controller,
+          autofocus: true,
+          textInputAction: TextInputAction.search,
+          onChanged: _onChanged,
+          onSubmitted: _search,
+          decoration: InputDecoration(
+            hintText: 'ابحث عن منتج، علامة أو قسم',
+            prefixIcon: const Icon(Icons.search),
+            suffixIcon: IconButton(
+              icon: const Icon(Icons.close),
+              onPressed: () {
+                _controller.clear();
+                _search('');
+              },
+            ),
+          ),
+        ),
+        actions: const [SizedBox(width: 12)],
+      ),
+      body: _body(),
+    );
+  }
+
+  Widget _body() {
+    if (_loading && _products.isEmpty) return const LoadingView();
+    if (_error != null) return ErrorView(message: _error!, onRetry: () => _search(_controller.text));
+    if (_query.isEmpty) {
+      return const Center(
+        child: Text('اكتب اسم المنتج أو العلامة التجارية', style: TextStyle(color: AppColors.muted)),
+      );
+    }
+    if (_products.isEmpty && _categories.isEmpty) {
+      return Center(
+        child: Text('لا توجد نتائج لـ «$_query»', style: const TextStyle(color: AppColors.muted, fontSize: 15)),
+      );
+    }
+    return ListView(
+      children: [
+        if (_loading) const LinearProgressIndicator(color: AppColors.orange, minHeight: 2),
+        if (_categories.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final c in _categories)
+                  ActionChip(
+                    avatar: const Icon(Icons.category_outlined, size: 18),
+                    label: Text(toS(c['name'])),
+                    onPressed: () => openListing(context, ListingKind.category, toS(c['slug']), title: toS(c['name'])),
+                  ),
+              ],
+            ),
+          ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+          child: Text('${_products.length} منتج', style: const TextStyle(fontWeight: FontWeight.w700)),
+        ),
+        ProductGrid(products: _products, shrink: true),
+      ],
+    );
+  }
+}
