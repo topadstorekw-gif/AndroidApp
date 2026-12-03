@@ -101,12 +101,11 @@ class _AddButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final inCart = context.select<Cart, int>((c) => c.qtyOf(product.id));
     return SizedBox(
       width: 36,
       height: 36,
       child: Material(
-        color: inCart > 0 ? AppColors.green : AppColors.accent,
+        color: AppColors.accent,
         shape: const CircleBorder(),
         child: InkWell(
           customBorder: const CircleBorder(),
@@ -118,14 +117,7 @@ class _AddButton extends StatelessWidget {
               toast(context, 'لا توجد كمية إضافية متوفرة');
             }
           },
-          child: inCart > 0
-              ? Center(
-                  child: Text(
-                    '$inCart',
-                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
-                  ),
-                )
-              : const Icon(Icons.add_shopping_cart, size: 19, color: AppColors.text),
+          child: const Icon(Icons.add_shopping_cart, size: 19, color: AppColors.text),
         ),
       ),
     );

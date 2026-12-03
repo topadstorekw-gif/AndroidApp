@@ -19,9 +19,12 @@ class CartPopup {
     final cart = context.read<Cart>();
     _entry?.remove();
     late OverlayEntry entry;
+    // المفتاح يُنشأ مرة واحدة: لو أُنشئ داخل builder، كل إعادة بناء للطبقة
+    // (مثل الانتقال للسلة على الآيفون) تُظهر النافذة من جديد
+    final key = UniqueKey();
     entry = OverlayEntry(
       builder: (_) => _CartPopupView(
-        key: UniqueKey(),
+        key: key,
         product: product,
         qty: qty,
         cartCount: cart.count,
@@ -224,6 +227,7 @@ class _CartPopupViewState extends State<_CartPopupView> with TickerProviderState
                                   textStyle: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
                                 ),
                                 onPressed: () {
+                                  if (_closing) return;
                                   _close();
                                   widget.onCart();
                                 },
