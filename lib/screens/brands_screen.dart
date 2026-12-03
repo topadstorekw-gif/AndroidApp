@@ -25,7 +25,7 @@ class BrandTile extends StatelessWidget {
           padding: const EdgeInsets.all(10),
           child: brand.logo.isEmpty
               ? Center(
-                  child: Text(brand.name, style: const TextStyle(fontWeight: FontWeight.w800)),
+                  child: Text(brand.name, style: const TextStyle(fontWeight: FontWeight.w700)),
                 )
               : NetImage(brand.logo),
         ),

@@ -53,7 +53,7 @@ class PriceView extends StatelessWidget {
       children: [
         Text(
           kwd(price),
-          style: TextStyle(fontSize: size, fontWeight: FontWeight.w800, color: sale ? AppColors.sale : AppColors.text),
+          style: TextStyle(fontSize: size, fontWeight: FontWeight.w700, color: sale ? AppColors.sale : AppColors.text),
         ),
         if (sale)
           Text(
@@ -109,7 +109,7 @@ class SectionHeader extends StatelessWidget {
     child: Row(
       children: [
         Expanded(
-          child: Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+          child: Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
         ),
         if (onMore != null)
           TextButton(

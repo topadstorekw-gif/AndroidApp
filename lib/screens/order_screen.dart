@@ -6,11 +6,133 @@ import '../core/models.dart';
 import '../core/theme.dart';
 import '../widgets/common.dart';
 
-String _date(String iso) {
-  final d = DateTime.tryParse(iso)?.toLocal();
+String orderDate(String iso) {
+  final d = DateTime.tryParse(iso.contains('T') || iso.isEmpty ? iso : '${iso.replaceFirst(' ', 'T')}Z')?.toLocal();
   if (d == null) return '';
   String two(int n) => n.toString().padLeft(2, '0');
   return '${d.year}/${two(d.month)}/${two(d.day)} - ${two(d.hour)}:${two(d.minute)}';
+}
+
+/// لون حالة الطلب
+class StatusChip extends StatelessWidget {
+  const StatusChip({super.key, required this.status, required this.label});
+
+  final String status;
+  final String label;
+
+  static Color colorOf(String s) => switch (s) {
+    'completed' => AppColors.green,
+    'shipped' => const Color(0xFF0066C0),
+    'processing' => const Color(0xFFC45500),
+    'cancelled' || 'refunded' => AppColors.sale,
+    'on_hold' => const Color(0xFF8A6D00),
+    _ => AppColors.nav,
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final c = colorOf(status);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+      decoration: BoxDecoration(color: c.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(20)),
+      child: Text(
+        label,
+        style: TextStyle(color: c, fontWeight: FontWeight.w700, fontSize: 12.5),
+      ),
+    );
+  }
+}
+
+/// مراحل الطلب
+class _Timeline extends StatelessWidget {
+  const _Timeline({required this.status, required this.history});
+
+  final String status;
+  final List<Map<String, dynamic>> history;
+
+  static const _steps = [
+    ('new', 'تم الطلب'),
+    ('processing', 'جاري التجهيز'),
+    ('shipped', 'تم الشحن'),
+    ('completed', 'تم التوصيل'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    if (status == 'cancelled' || status == 'refunded' || status == 'on_hold') {
+      final last = history.isEmpty ? null : history.last;
+      return Row(
+        children: [
+          Icon(
+            status == 'on_hold' ? Icons.pause_circle_outline : Icons.cancel_outlined,
+            color: StatusChip.colorOf(status),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            toS(last?['status_ar']).isEmpty ? status : toS(last?['status_ar']),
+            style: TextStyle(fontWeight: FontWeight.w700, color: StatusChip.colorOf(status)),
+          ),
+          const Spacer(),
+          if (last != null)
+            Text(orderDate(toS(last['at'])), style: const TextStyle(color: AppColors.muted, fontSize: 12)),
+        ],
+      );
+    }
+    final reached = _steps.indexWhere((s) => s.$1 == status);
+    String? at(String st) {
+      final h = history.where((h) => h['status'] == st);
+      return h.isEmpty ? null : orderDate(toS(h.last['at']));
+    }
+
+    return Column(
+      children: [
+        for (var i = 0; i < _steps.length; i++)
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Column(
+                  children: [
+                    Container(
+                      width: 22,
+                      height: 22,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: i <= reached ? AppColors.green : Colors.white,
+                        border: Border.all(color: i <= reached ? AppColors.green : AppColors.border, width: 2),
+                      ),
+                      child: i <= reached ? const Icon(Icons.check, size: 14, color: Colors.white) : null,
+                    ),
+                    if (i < _steps.length - 1)
+                      Expanded(child: Container(width: 2, color: i < reached ? AppColors.green : AppColors.border)),
+                  ],
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 18),
+                    child: Row(
+                      children: [
+                        Text(
+                          _steps[i].$2,
+                          style: TextStyle(
+                            fontWeight: i == reached ? FontWeight.w700 : FontWeight.w500,
+                            color: i <= reached ? AppColors.text : AppColors.muted,
+                          ),
+                        ),
+                        const Spacer(),
+                        if (at(_steps[i].$1) != null)
+                          Text(at(_steps[i].$1)!, style: const TextStyle(color: AppColors.muted, fontSize: 12)),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
 }
 
 /// تفاصيل طلب (بعد الطلب مباشرة، أو من «طلباتي»)
@@ -50,7 +172,7 @@ class OrderScreen extends StatelessWidget {
                   children: [
                     const Icon(Icons.check_circle, color: AppColors.green, size: 64),
                     const SizedBox(height: 10),
-                    const Text('تم استلام طلبك بنجاح!', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+                    const Text('تم استلام طلبك بنجاح!', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
                     const SizedBox(height: 6),
                     Text('رقم الطلب: ${toS(o['number'])}', style: const TextStyle(fontSize: 16)),
                     const SizedBox(height: 6),
@@ -70,8 +192,17 @@ class OrderScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _row('حالة الطلب', toS(o['status_ar'])),
-                  _row('تاريخ الطلب', _date(toS(o['created_at']))),
+                  Row(
+                    children: [
+                      const Text('حالة الطلب', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                      const Spacer(),
+                      StatusChip(status: toS(o['status']), label: toS(o['status_ar'])),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  _Timeline(status: toS(o['status']), history: toList(o['history'])),
+                  const Divider(),
+                  _row('تاريخ الطلب', orderDate(toS(o['created_at']))),
                   _row('طريقة الدفع', toS(o['payment_label'])),
                   _row('حالة الدفع', toS(o['payment_status_ar'])),
                   if (delivery != null)
@@ -90,7 +221,7 @@ class OrderScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('المنتجات', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                  const Text('المنتجات', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
                   const SizedBox(height: 10),
                   for (final i in items)
                     Padding(
@@ -131,7 +262,7 @@ class OrderScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('عنوان التوصيل', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                  const Text('عنوان التوصيل', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
                   const SizedBox(height: 8),
                   Text(toS(addr['recipient'])),
                   Text(toS(addr['phone']), textDirection: TextDirection.ltr),
@@ -166,7 +297,7 @@ class OrderScreen extends StatelessWidget {
           child: Text(
             b,
             textAlign: TextAlign.end,
-            style: TextStyle(fontWeight: bold ? FontWeight.w800 : FontWeight.w600, fontSize: bold ? 16 : 14),
+            style: TextStyle(fontWeight: bold ? FontWeight.w700 : FontWeight.w600, fontSize: bold ? 16 : 14),
           ),
         ),
       ],
@@ -228,8 +359,8 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
                 return Card(
                   child: ListTile(
                     leading: const Icon(Icons.receipt_long_outlined, color: AppColors.orange),
-                    title: Text('الطلب ${toS(o['n'])}', style: const TextStyle(fontWeight: FontWeight.w800)),
-                    subtitle: Text('${_date(toS(o['created_at']))} · ${toI(o['count'])} منتج'),
+                    title: Text('الطلب ${toS(o['n'])}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                    subtitle: Text('${orderDate(toS(o['created_at']))} · ${toI(o['count'])} منتج'),
                     trailing: _opening == o['n']
                         ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
                         : Text(kwd(toD(o['total'])), style: const TextStyle(fontWeight: FontWeight.w700)),

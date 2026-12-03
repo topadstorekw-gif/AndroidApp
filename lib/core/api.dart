@@ -7,12 +7,18 @@ import 'config.dart';
 
 /// خطأ من الخادم برسالة عربية جاهزة للعرض
 class ApiException implements Exception {
-  ApiException(this.message, {this.status, this.code, this.issues = const []});
+  ApiException(this.message, {this.status, this.code, this.issues = const [], this.fields = const {}, this.email});
 
   final String message;
   final int? status;
   final String? code;
   final List<dynamic> issues;
+
+  /// رسالة الخطأ لكل حقل (من التحقق في الخادم)
+  final Map<String, String> fields;
+  final String? email;
+
+  String? field(String name) => fields[name];
 
   @override
   String toString() => message;
@@ -60,6 +66,9 @@ class Api {
 
   Future<Map<String, dynamic>> post(String path, Object? body) => _send('POST', path, body: body);
 
+  /// PUT و DELETE وغيرها
+  Future<Map<String, dynamic>> send(String method, String path, [Object? body]) => _send(method, path, body: body);
+
   Future<Map<String, dynamic>> _send(
     String method,
     String path, {
@@ -101,6 +110,10 @@ class Api {
         status: status,
         code: err['code']?.toString(),
         issues: err['issues'] is List ? err['issues'] as List : const [],
+        fields: err['fields'] is Map
+            ? (err['fields'] as Map).map((k, v) => MapEntry('$k', v is List && v.isNotEmpty ? '${v.first}' : '$v'))
+            : const {},
+        email: err['email']?.toString(),
       );
     }
     return data;

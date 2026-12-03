@@ -123,7 +123,7 @@ class _ProductScreenState extends State<ProductScreen> {
                       decoration: BoxDecoration(color: AppColors.sale, borderRadius: BorderRadius.circular(4)),
                       child: Text(
                         '-${p.discountPercent}%',
-                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800),
+                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
                       ),
                     ),
                   Expanded(
@@ -176,7 +176,7 @@ class _ProductScreenState extends State<ProductScreen> {
           const _Divider(),
           const Padding(
             padding: EdgeInsets.fromLTRB(16, 4, 16, 0),
-            child: Text('الوصف', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+            child: Text('الوصف', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
@@ -184,7 +184,8 @@ class _ProductScreenState extends State<ProductScreen> {
               p.description,
               textStyle: const TextStyle(fontSize: 15, height: 1.6),
               // ألوان الخلفية البيضاء المنسوخة من مواقع أخرى لا تلزم في التطبيق
-              customStylesBuilder: (e) => e.attributes.containsKey('style') ? {'background-color': 'transparent'} : null,
+              customStylesBuilder: (e) =>
+                  e.attributes.containsKey('style') ? {'background-color': 'transparent'} : null,
               onTapUrl: (url) {
                 openLink(context, url);
                 return true;
@@ -196,7 +197,7 @@ class _ProductScreenState extends State<ProductScreen> {
           const _Divider(),
           const Padding(
             padding: EdgeInsets.fromLTRB(16, 4, 16, 8),
-            child: Text('المواصفات', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+            child: Text('المواصفات', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
           ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -292,7 +293,7 @@ class _ProductScreenState extends State<ProductScreen> {
     if (!p.inStock) {
       return const Text(
         'نفدت الكمية حالياً',
-        style: TextStyle(color: AppColors.sale, fontWeight: FontWeight.w800, fontSize: 15),
+        style: TextStyle(color: AppColors.sale, fontWeight: FontWeight.w700, fontSize: 15),
       );
     }
     if (p.stock <= 5) {
@@ -303,7 +304,7 @@ class _ProductScreenState extends State<ProductScreen> {
     }
     return const Text(
       'متوفر',
-      style: TextStyle(color: AppColors.green, fontWeight: FontWeight.w800, fontSize: 15),
+      style: TextStyle(color: AppColors.green, fontWeight: FontWeight.w700, fontSize: 15),
     );
   }
 
@@ -423,7 +424,7 @@ class QtyStepper extends StatelessWidget {
             child: Text(
               '$value',
               textAlign: TextAlign.center,
-              style: const TextStyle(fontWeight: FontWeight.w800),
+              style: const TextStyle(fontWeight: FontWeight.w700),
             ),
           ),
           IconButton(

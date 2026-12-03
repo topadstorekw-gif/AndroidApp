@@ -87,7 +87,7 @@ class _CategoryTile extends StatelessWidget {
           shrinkWrap: true,
           children: [
             ListTile(
-              title: Text('كل ${category.name}', style: const TextStyle(fontWeight: FontWeight.w800)),
+              title: Text('كل ${category.name}', style: const TextStyle(fontWeight: FontWeight.w700)),
               onTap: () {
                 Navigator.pop(sheet);
                 openListing(context, ListingKind.category, category.slug, title: category.name);

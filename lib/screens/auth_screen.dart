@@ -1,0 +1,513 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+
+import '../core/api.dart';
+import '../core/auth.dart';
+import '../core/links.dart';
+import '../core/theme.dart';
+import '../widgets/common.dart';
+import '../widgets/forms.dart';
+
+/// يفتح شاشة الدخول ويرجع true إذا دخل العميل
+Future<bool> openAuth(BuildContext context, {bool register = false}) async {
+  final r = await Navigator.of(context)
+      .push<bool>(MaterialPageRoute(fullscreenDialog: true, builder: (_) => AuthScreen(startWithRegister: register)));
+  return r == true;
+}
+
+/// تسجيل الدخول وإنشاء حساب
+class AuthScreen extends StatefulWidget {
+  const AuthScreen({super.key, this.startWithRegister = false});
+
+  final bool startWithRegister;
+
+  @override
+  State<AuthScreen> createState() => _AuthScreenState();
+}
+
+class _AuthScreenState extends State<AuthScreen> {
+  late bool _register = widget.startWithRegister;
+
+  /// بعد إنشاء حساب يحتاج تفعيل، أو محاولة دخول بحساب غير مفعّل
+  String? _verifyEmail;
+  bool _justRegistered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.white,
+      appBar: AppBar(
+        leading: IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(context, false)),
+        title: Text(_verifyEmail != null ? 'تفعيل الحساب' : (_register ? 'إنشاء حساب' : 'تسجيل الدخول')),
+      ),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
+          children: [
+            Center(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(16),
+                child: Image.asset('assets/logo.png', width: 72, height: 72),
+              ),
+            ),
+            const SizedBox(height: 20),
+            if (_verifyEmail != null)
+              _VerifyPanel(
+                email: _verifyEmail!,
+                justRegistered: _justRegistered,
+                onBack: () => setState(() {
+                  _verifyEmail = null;
+                  _register = false;
+                }),
+              )
+            else ...[
+              _Toggle(register: _register, onChanged: (v) => setState(() => _register = v)),
+              const SizedBox(height: 20),
+              AnimatedSwitcher(
+                duration: const Duration(milliseconds: 200),
+                child: _register
+                    ? _RegisterForm(
+                        key: const ValueKey('reg'),
+                        onVerify: (email) => setState(() {
+                          _verifyEmail = email;
+                          _justRegistered = true;
+                        }),
+                      )
+                    : _LoginForm(
+                        key: const ValueKey('login'),
+                        onUnverified: (email) => setState(() {
+                          _verifyEmail = email;
+                          _justRegistered = false;
+                        }),
+                      ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Toggle extends StatelessWidget {
+  const _Toggle({required this.register, required this.onChanged});
+
+  final bool register;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget tab(String label, bool value) {
+      final selected = register == value;
+      return Expanded(
+        child: GestureDetector(
+          onTap: () => onChanged(value),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            padding: const EdgeInsets.symmetric(vertical: 11),
+            decoration: BoxDecoration(
+              color: selected ? Colors.white : Colors.transparent,
+              borderRadius: BorderRadius.circular(9),
+              boxShadow: selected
+                  ? const [BoxShadow(color: Color(0x22000000), blurRadius: 4, offset: Offset(0, 1))]
+                  : null,
+            ),
+            child: Text(
+              label,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                color: selected ? AppColors.text : AppColors.muted,
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(color: const Color(0xFFF0F2F2), borderRadius: BorderRadius.circular(12)),
+      child: Row(children: [tab('تسجيل الدخول', false), tab('حساب جديد', true)]),
+    );
+  }
+}
+
+class _LoginForm extends StatefulWidget {
+  const _LoginForm({super.key, required this.onUnverified});
+
+  final ValueChanged<String> onUnverified;
+
+  @override
+  State<_LoginForm> createState() => _LoginFormState();
+}
+
+class _LoginFormState extends State<_LoginForm> {
+  final _form = GlobalKey<FormState>();
+  final _email = TextEditingController();
+  final _phone = TextEditingController();
+  final _password = TextEditingController();
+  bool _byPhone = false;
+  String _country = 'KW';
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _email.dispose();
+    _phone.dispose();
+    _password.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (!(_form.currentState?.validate() ?? false)) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final msg = await context.read<Auth>().login(
+        email: _byPhone ? null : _email.text.trim(),
+        phone: _byPhone ? localPhone(_phone.text) : null,
+        phoneCountry: _byPhone ? _country : null,
+        password: _password.text,
+      );
+      if (!mounted) return;
+      toast(context, msg.isEmpty ? 'أهلاً بعودتك!' : msg);
+      Navigator.pop(context, true);
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      if (e.code == 'unverified') {
+        widget.onUnverified(e.email ?? _email.text.trim());
+        return;
+      }
+      setState(() {
+        _busy = false;
+        _error = e.message;
+      });
+    }
+  }
+
+  Future<void> _forgot() async {
+    final controller = TextEditingController(text: _byPhone ? '' : _email.text.trim());
+    final email = await showDialog<String>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: const Text('نسيت كلمة المرور؟'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'اكتب بريدك الإلكتروني، ونرسل لك رابطاً لاختيار كلمة مرور جديدة.',
+              style: TextStyle(color: AppColors.muted, height: 1.5),
+            ),
+            const SizedBox(height: 14),
+            TextField(
+              controller: controller,
+              autofocus: true,
+              keyboardType: TextInputType.emailAddress,
+              textDirection: TextDirection.ltr,
+              decoration: const InputDecoration(labelText: 'البريد الإلكتروني'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d), child: const Text('إلغاء')),
+          FilledButton(
+            style: FilledButton.styleFrom(minimumSize: const Size(100, 42)),
+            onPressed: () => Navigator.pop(d, controller.text.trim()),
+            child: const Text('إرسال الرابط'),
+          ),
+        ],
+      ),
+    );
+    if (email == null || !mounted) return;
+    if (!validEmail(email)) {
+      toast(context, 'البريد الإلكتروني غير صحيح');
+      return;
+    }
+    try {
+      final msg = await context.read<Auth>().forgot(email);
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (d) => AlertDialog(
+          icon: const Icon(Icons.mark_email_read_outlined, size: 40, color: AppColors.green),
+          content: Text(
+            '$msg\n\nافتح الرابط من بريدك، واختر كلمة مرور جديدة، ثم ارجع وسجّل دخولك في التطبيق.',
+            style: const TextStyle(height: 1.6),
+          ),
+          actions: [TextButton(onPressed: () => Navigator.pop(d), child: const Text('حسناً'))],
+        ),
+      );
+    } catch (e) {
+      if (mounted) toast(context, e.toString());
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AutofillGroup(
+      child: Form(
+        key: _form,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (_byPhone)
+              PhoneInput(controller: _phone, country: _country, onCountry: (v) => setState(() => _country = v))
+            else
+              AppField(
+                controller: _email,
+                label: 'البريد الإلكتروني',
+                keyboard: TextInputType.emailAddress,
+                ltr: true,
+                action: TextInputAction.next,
+                autofill: const [AutofillHints.email],
+                validator: (v) => validEmail(v ?? '') ? null : 'اكتب بريداً إلكترونياً صحيحاً',
+              ),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton.icon(
+                style: TextButton.styleFrom(foregroundColor: AppColors.link, padding: EdgeInsets.zero),
+                onPressed: () => setState(() => _byPhone = !_byPhone),
+                icon: Icon(_byPhone ? Icons.alternate_email : Icons.smartphone, size: 18),
+                label: Text(_byPhone ? 'الدخول بالبريد الإلكتروني' : 'الدخول برقم الجوال'),
+              ),
+            ),
+            const SizedBox(height: 4),
+            PasswordField(controller: _password, validator: (v) => (v ?? '').isEmpty ? 'اكتب كلمة المرور' : null),
+            Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: TextButton(
+                style: TextButton.styleFrom(foregroundColor: AppColors.link),
+                onPressed: _forgot,
+                child: const Text('نسيت كلمة المرور؟'),
+              ),
+            ),
+            const SizedBox(height: 8),
+            FormMessage(_error),
+            BusyButton(label: 'تسجيل الدخول', busy: _busy, onPressed: _submit),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _RegisterForm extends StatefulWidget {
+  const _RegisterForm({super.key, required this.onVerify});
+
+  final ValueChanged<String> onVerify;
+
+  @override
+  State<_RegisterForm> createState() => _RegisterFormState();
+}
+
+class _RegisterFormState extends State<_RegisterForm> {
+  final _form = GlobalKey<FormState>();
+  final _name = TextEditingController();
+  final _email = TextEditingController();
+  final _phone = TextEditingController();
+  final _password = TextEditingController();
+  final _password2 = TextEditingController();
+  String _country = 'KW';
+  bool _terms = false;
+  bool _busy = false;
+  String? _error;
+  Map<String, String> _fields = {};
+
+  @override
+  void dispose() {
+    for (final c in [_name, _email, _phone, _password, _password2]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    setState(() => _fields = {});
+    if (!(_form.currentState?.validate() ?? false)) return;
+    if (!_terms) {
+      setState(() => _error = 'يجب الموافقة على الشروط والأحكام.');
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final r = await context.read<Auth>().register(
+        name: _name.text.trim(),
+        email: _email.text.trim(),
+        phoneCountry: _country,
+        phone: localPhone(_phone.text),
+        password: _password.text,
+      );
+      if (!mounted) return;
+      if (r == RegisterResult.verifyEmail) {
+        widget.onVerify(_email.text.trim().toLowerCase());
+      } else {
+        toast(context, 'تم إنشاء حسابك. أهلاً بك!');
+        Navigator.pop(context, true);
+      }
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = e.message;
+        _fields = e.fields;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AutofillGroup(
+      child: Form(
+        key: _form,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            AppField(
+              controller: _name,
+              label: 'الاسم الكامل',
+              action: TextInputAction.next,
+              autofill: const [AutofillHints.name],
+              serverError: _fields['full_name'],
+              validator: (v) => (v ?? '').trim().length < 2 ? 'اكتب اسمك' : null,
+            ),
+            AppField(
+              controller: _email,
+              label: 'البريد الإلكتروني',
+              keyboard: TextInputType.emailAddress,
+              ltr: true,
+              action: TextInputAction.next,
+              autofill: const [AutofillHints.email],
+              serverError: _fields['email'],
+              validator: (v) => validEmail(v ?? '') ? null : 'اكتب بريداً إلكترونياً صحيحاً',
+            ),
+            PhoneInput(
+              controller: _phone,
+              country: _country,
+              onCountry: (v) => setState(() => _country = v),
+              serverError: _fields['phone'],
+            ),
+            PasswordField(
+              controller: _password,
+              isNew: true,
+              validator: passwordRule,
+              serverError: _fields['password'],
+            ),
+            PasswordField(
+              controller: _password2,
+              label: 'تأكيد كلمة المرور',
+              isNew: true,
+              validator: (v) => v == _password.text ? null : 'كلمتا المرور غير متطابقتين',
+            ),
+            const Text('8 أحرف على الأقل، وفيها حرف ورقم.', style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
+            const SizedBox(height: 10),
+            InkWell(
+              onTap: () => setState(() => _terms = !_terms),
+              child: Row(
+                children: [
+                  Checkbox(value: _terms, onChanged: (v) => setState(() => _terms = v ?? false)),
+                  const Text('أوافق على '),
+                  GestureDetector(
+                    onTap: () => openExternal(Api.page('/page/terms')),
+                    child: const Text(
+                      'الشروط والأحكام',
+                      style: TextStyle(color: AppColors.link, decoration: TextDecoration.underline),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+            FormMessage(_error),
+            BusyButton(label: 'إنشاء الحساب', busy: _busy, onPressed: _submit),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// «أرسلنا رابط التفعيل إلى بريدك»
+class _VerifyPanel extends StatefulWidget {
+  const _VerifyPanel({required this.email, required this.justRegistered, required this.onBack});
+
+  final String email;
+  final bool justRegistered;
+  final VoidCallback onBack;
+
+  @override
+  State<_VerifyPanel> createState() => _VerifyPanelState();
+}
+
+class _VerifyPanelState extends State<_VerifyPanel> {
+  bool _busy = false;
+  String? _msg;
+  bool _ok = false;
+
+  Future<void> _resend() async {
+    setState(() => _busy = true);
+    try {
+      final m = await context.read<Auth>().resendVerification(widget.email);
+      if (mounted) {
+        setState(() {
+          _msg = m;
+          _ok = true;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _msg = e.toString();
+          _ok = false;
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      const Icon(Icons.mark_email_unread_outlined, size: 56, color: AppColors.orange),
+      const SizedBox(height: 12),
+      Text(
+        widget.justRegistered ? 'خطوة أخيرة!' : 'حسابك غير مفعّل بعد',
+        textAlign: TextAlign.center,
+        style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+      ),
+      const SizedBox(height: 10),
+      Text.rich(
+        TextSpan(
+          children: [
+            const TextSpan(text: 'أرسلنا رابط التفعيل إلى\n'),
+            TextSpan(
+              text: widget.email,
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+            const TextSpan(text: '\n\nافتح الرسالة واضغط «تفعيل حسابي»، ثم ارجع هنا وسجّل دخولك.'),
+          ],
+        ),
+        textAlign: TextAlign.center,
+        style: const TextStyle(height: 1.6, color: AppColors.muted),
+      ),
+      const SizedBox(height: 20),
+      FormMessage(_msg, success: _ok),
+      FilledButton(onPressed: widget.onBack, child: const Text('فعّلت حسابي، سجّل الدخول')),
+      const SizedBox(height: 10),
+      OutlinedButton(
+        style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(46)),
+        onPressed: _busy ? null : _resend,
+        child: Text(_busy ? 'جارٍ الإرسال…' : 'لم تصلك الرسالة؟ أعد الإرسال'),
+      ),
+    ],
+  );
+}

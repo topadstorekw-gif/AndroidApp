@@ -18,6 +18,10 @@ class ProductCard extends StatelessWidget {
     final p = product;
     return Card(
       clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: const BorderSide(color: Color(0xFFE7E9EC)),
+      ),
       child: InkWell(
         onTap: () => openProduct(context, p.slug, preview: p),
         child: Column(
@@ -50,7 +54,7 @@ class ProductCard extends StatelessWidget {
                         alignment: Alignment.center,
                         child: const Text(
                           'نفدت الكمية',
-                          style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.sale),
+                          style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.sale),
                         ),
                       ),
                     ),
@@ -113,7 +117,7 @@ class _AddButton extends StatelessWidget {
               ? Center(
                   child: Text(
                     '$inCart',
-                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800),
+                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
                   ),
                 )
               : const Icon(Icons.add_shopping_cart, size: 19, color: AppColors.text),

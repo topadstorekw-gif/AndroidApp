@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// ألوان الموقع نفسها
@@ -16,6 +17,8 @@ class AppColors {
   static const border = Color(0xFFD5D9D9);
 }
 
+bool get _apple => defaultTargetPlatform == TargetPlatform.iOS || defaultTargetPlatform == TargetPlatform.macOS;
+
 ThemeData buildTheme() {
   final scheme = ColorScheme.fromSeed(
     seedColor: AppColors.orange,
@@ -24,7 +27,8 @@ ThemeData buildTheme() {
     surface: Colors.white,
   );
   return ThemeData(
-    fontFamily: 'Cairo',
+    // الآيفون: خط النظام نفسه (SF). أندرويد: Noto Sans Arabic المضمّن في التطبيق (أقرب خط مجاني له)
+    fontFamily: _apple ? null : 'NotoSansArabic',
     colorScheme: scheme,
     scaffoldBackgroundColor: AppColors.page,
     appBarTheme: const AppBarTheme(
@@ -66,8 +70,14 @@ ThemeData buildTheme() {
       color: Colors.white,
       elevation: 0,
       margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
     ),
+    snackBarTheme: SnackBarThemeData(
+      backgroundColor: AppColors.nav,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+    ),
+    dividerTheme: const DividerThemeData(color: Color(0xFFEAEDED), thickness: 1),
+    listTileTheme: const ListTileThemeData(iconColor: AppColors.nav),
     navigationBarTheme: NavigationBarThemeData(
       backgroundColor: Colors.white,
       indicatorColor: AppColors.accent.withValues(alpha: 0.45),

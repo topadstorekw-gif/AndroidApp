@@ -2,20 +2,32 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import 'core/api.dart';
+import 'core/auth.dart';
 import 'core/cart.dart';
 import 'core/config.dart';
 import 'core/theme.dart';
+import 'screens/account_screen.dart';
 import 'screens/cart_screen.dart';
 import 'screens/categories_screen.dart';
 import 'screens/home_screen.dart';
-import 'screens/more_screen.dart';
+import 'widgets/bottom_bar.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Api.instance.init();
   final cart = Cart();
+  final auth = Auth();
   await cart.load();
-  runApp(ChangeNotifierProvider.value(value: cart, child: const TopadApp()));
+  auth.refresh(); // حالة الدخول (بدون انتظار، حتى يفتح التطبيق بسرعة)
+  runApp(
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider.value(value: cart),
+        ChangeNotifierProvider.value(value: auth),
+      ],
+      child: const TopadApp(),
+    ),
+  );
 }
 
 class TopadApp extends StatelessWidget {
@@ -32,7 +44,7 @@ class TopadApp extends StatelessWidget {
   );
 }
 
-/// الشريط السفلي: الرئيسية، الأقسام، السلة، المزيد
+/// التبويبات: الرئيسية، الأقسام، السلة، حسابي
 class Shell extends StatefulWidget {
   const Shell({super.key});
 
@@ -44,10 +56,11 @@ class _ShellState extends State<Shell> {
   int _tab = 0;
   final _visited = <int>{0};
 
+  static const _pages = [HomeScreen(), CategoriesScreen(), CartScreen(inTab: true), AccountScreen()];
+
   @override
   Widget build(BuildContext context) {
     final count = context.select<Cart, int>((c) => c.count);
-    const pages = [HomeScreen(), CategoriesScreen(), CartScreen(inTab: true), MoreScreen()];
     return PopScope(
       canPop: _tab == 0,
       onPopInvokedWithResult: (didPop, _) {
@@ -56,43 +69,19 @@ class _ShellState extends State<Shell> {
       child: Scaffold(
         body: IndexedStack(
           index: _tab,
-          children: [for (var i = 0; i < pages.length; i++) _visited.contains(i) ? pages[i] : const SizedBox()],
+          children: [for (var i = 0; i < _pages.length; i++) _visited.contains(i) ? _pages[i] : const SizedBox()],
         ),
-        bottomNavigationBar: NavigationBar(
-          selectedIndex: _tab,
-          onDestinationSelected: (i) => setState(() {
+        bottomNavigationBar: AppBottomBar(
+          index: _tab,
+          onTap: (i) => setState(() {
             _tab = i;
             _visited.add(i);
           }),
-          destinations: [
-            const NavigationDestination(
-              icon: Icon(Icons.home_outlined),
-              selectedIcon: Icon(Icons.home),
-              label: 'الرئيسية',
-            ),
-            const NavigationDestination(
-              icon: Icon(Icons.grid_view_outlined),
-              selectedIcon: Icon(Icons.grid_view_rounded),
-              label: 'الأقسام',
-            ),
-            NavigationDestination(
-              icon: Badge(
-                isLabelVisible: count > 0,
-                label: Text('$count'),
-                backgroundColor: AppColors.orange,
-                textColor: AppColors.text,
-                child: const Icon(Icons.shopping_cart_outlined),
-              ),
-              selectedIcon: Badge(
-                isLabelVisible: count > 0,
-                label: Text('$count'),
-                backgroundColor: AppColors.orange,
-                textColor: AppColors.text,
-                child: const Icon(Icons.shopping_cart),
-              ),
-              label: 'السلة',
-            ),
-            const NavigationDestination(icon: Icon(Icons.menu), selectedIcon: Icon(Icons.menu_open), label: 'المزيد'),
+          items: [
+            const BottomItem(Icons.home_outlined, Icons.home_rounded, 'الرئيسية'),
+            const BottomItem(Icons.grid_view_outlined, Icons.grid_view_rounded, 'الأقسام'),
+            BottomItem(Icons.shopping_cart_outlined, Icons.shopping_cart_rounded, 'السلة', badge: count),
+            const BottomItem(Icons.person_outline_rounded, Icons.person_rounded, 'حسابي'),
           ],
         ),
       ),

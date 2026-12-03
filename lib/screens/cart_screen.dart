@@ -52,7 +52,7 @@ class CartScreen extends StatelessWidget {
                   children: [
                     const Icon(Icons.shopping_cart_outlined, size: 72, color: Color(0xFFB0B5B5)),
                     const SizedBox(height: 12),
-                    const Text('سلتك فارغة', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+                    const Text('سلتك فارغة', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
                     const SizedBox(height: 6),
                     const Text('تصفّح المنتجات وأضف ما يعجبك.', style: TextStyle(color: AppColors.muted)),
                     if (!inTab) ...[
@@ -86,7 +86,7 @@ class CartScreen extends StatelessWidget {
                       children: [
                         const Text('المجموع الفرعي', style: TextStyle(fontSize: 16)),
                         const Spacer(),
-                        Text(kwd(cart.subtotal), style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+                        Text(kwd(cart.subtotal), style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700)),
                       ],
                     ),
                     const SizedBox(height: 4),
@@ -154,7 +154,7 @@ class _CartRow extends StatelessWidget {
                         onRemove: () => cart.remove(item.id),
                       ),
                       const Spacer(),
-                      Text(kwd(item.total), style: const TextStyle(fontWeight: FontWeight.w800)),
+                      Text(kwd(item.total), style: const TextStyle(fontWeight: FontWeight.w700)),
                     ],
                   ),
                 ],

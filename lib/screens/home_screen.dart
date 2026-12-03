@@ -41,6 +41,7 @@ class HomeScreen extends StatelessWidget {
             Expanded(child: _SearchBox(onTap: () => openSearch(context))),
           ],
         ),
+        bottom: const PreferredSize(preferredSize: Size.fromHeight(36), child: _DeliveryStrip()),
       ),
       body: AsyncLoader<HomeData>(
         load: _load,
@@ -126,6 +127,32 @@ class HomeScreen extends StatelessWidget {
   }
 }
 
+/// شريط صغير تحت البحث (مثل أمازون)
+class _DeliveryStrip extends StatelessWidget {
+  const _DeliveryStrip();
+
+  @override
+  Widget build(BuildContext context) => Container(
+    height: 36,
+    color: AppColors.nav,
+    padding: const EdgeInsets.symmetric(horizontal: 14),
+    child: const Row(
+      children: [
+        Icon(Icons.location_on_outlined, color: Colors.white, size: 18),
+        SizedBox(width: 6),
+        Text(
+          'التوصيل داخل الكويت',
+          style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600),
+        ),
+        Spacer(),
+        Icon(Icons.payments_outlined, color: AppColors.accent, size: 17),
+        SizedBox(width: 5),
+        Text('الدفع عند الاستلام', style: TextStyle(color: AppColors.accent, fontSize: 12.5)),
+      ],
+    ),
+  );
+}
+
 class _SearchBox extends StatelessWidget {
   const _SearchBox({required this.onTap});
   final VoidCallback onTap;
@@ -183,7 +210,7 @@ class _Hero extends StatelessWidget {
         children: [
           Text(
             toS(hero['title']),
-            style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w800, height: 1.35),
+            style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w700, height: 1.35),
           ),
           if (toS(hero['text']).isNotEmpty) ...[
             const SizedBox(height: 10),

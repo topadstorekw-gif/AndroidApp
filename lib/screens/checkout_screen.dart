@@ -4,12 +4,15 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../core/api.dart';
+import '../core/auth.dart';
 import '../core/cart.dart';
 import '../core/countries.dart';
 import '../core/local_store.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
 import '../widgets/common.dart';
+import 'addresses_screen.dart';
+import 'auth_screen.dart';
 import 'order_screen.dart';
 
 /// إتمام الطلب: العنوان، التوصيل، الدفع، ثم تأكيد الطلب
@@ -110,6 +113,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       _governorate = countryOf(_country).regions.contains(gov) ? gov : null;
       _pickPayment();
       setState(() => _loading = false);
+      await _prefillAccount();
       _quote();
     } catch (e) {
       setState(() {
@@ -117,6 +121,67 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         _fatal = e.toString();
       });
     }
+  }
+
+  /// العميل المسجّل: الاسم والبريد والجوال، والعنوان الافتراضي (إذا لم يبدأ بكتابة عنوان)
+  Future<void> _prefillAccount({bool force = false}) async {
+    final c = context.read<Auth>().customer;
+    if (c == null) return;
+    void set(TextEditingController t, String v) {
+      if ((force || t.text.trim().isEmpty) && v.isNotEmpty) t.text = v;
+    }
+
+    set(_name, c.name);
+    set(_email, c.email);
+    if (c.phoneCountry == _country) set(_phone, c.phone);
+    if (!force && (_area.text.trim().isNotEmpty || _street.text.trim().isNotEmpty || _house.text.trim().isNotEmpty)) {
+      setState(() {});
+      return;
+    }
+    try {
+      final list = toList((await Api.instance.get('account/addresses'))['addresses']);
+      if (list.isEmpty || !mounted) return;
+      _applyAddress(list.firstWhere((a) => a['is_default'] == true, orElse: () => list.first));
+    } catch (_) {}
+  }
+
+  void _applyAddress(Map<String, dynamic> a) {
+    final code = toS(a['country_code']);
+    if (!_allowed.contains(code)) {
+      toast(context, 'الشحن إلى ${countryOf(code).name} غير متاح حالياً');
+      return;
+    }
+    final changedCountry = code != _country;
+    final house = [
+      toS(a['building']),
+      if (toS(a['floor']).isNotEmpty) 'الدور ${a['floor']}',
+      if (toS(a['apartment']).isNotEmpty) 'شقة ${a['apartment']}',
+    ].join('، ');
+    setState(() {
+      _country = code;
+      _governorate = toS(a['city']).isEmpty ? null : toS(a['city']);
+      _name.text = toS(a['recipient']).isEmpty ? _name.text : toS(a['recipient']);
+      _phone.text = toS(a['phone']);
+      _area.text = toS(a['area']);
+      _block.text = toS(a['block']);
+      _city.text = '';
+      _street.text = toS(a['street']);
+      _avenue.text = '';
+      _house.text = house.length > 40 ? house.substring(0, 40) : house;
+      if (toS(a['notes']).isNotEmpty && _notes.text.trim().isEmpty) _notes.text = toS(a['notes']);
+      _pickPayment();
+    });
+    if (changedCountry) _quote();
+  }
+
+  Future<void> _chooseAddress() async {
+    final a = await Navigator.of(context)
+        .push<Map<String, dynamic>>(MaterialPageRoute(builder: (_) => const AddressesScreen(pick: true)));
+    if (a != null && mounted) _applyAddress(a);
+  }
+
+  Future<void> _login() async {
+    if (await openAuth(context) && mounted) await _prefillAccount();
   }
 
   List<Map<String, dynamic>> get _countryPayments =>
@@ -285,6 +350,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               child: ListView(
                 padding: const EdgeInsets.all(12),
                 children: [
+                  _accountBox(),
+                  const SizedBox(height: 12),
                   _box('عنوان التوصيل', _addressFields()),
                   const SizedBox(height: 12),
                   _box('طريقة التوصيل', _deliveryOptions()),
@@ -311,7 +378,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                         const Text('الإجمالي', style: TextStyle(color: AppColors.muted)),
                         Text(
                           kwd(cart.subtotal + _fee),
-                          style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
+                          style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
                         ),
                       ],
                     ),
@@ -335,13 +402,50 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     );
   }
 
+  Widget _accountBox() {
+    final c = context.watch<Auth>().customer;
+    if (c == null) {
+      return Card(
+        child: ListTile(
+          leading: const Icon(Icons.person_outline, color: AppColors.nav),
+          title: const Text('عندك حساب؟', style: TextStyle(fontWeight: FontWeight.w700)),
+          subtitle: const Text('سجّل دخولك لتعبئة بياناتك وحفظ الطلب في حسابك. أو أكمل كزائر.'),
+          trailing: TextButton(
+            style: TextButton.styleFrom(foregroundColor: AppColors.link),
+            onPressed: _login,
+            child: const Text('دخول'),
+          ),
+        ),
+      );
+    }
+    return Card(
+      child: ListTile(
+        leading: CircleAvatar(
+          backgroundColor: AppColors.accent,
+          child: Text(
+            c.firstName.isEmpty ? '؟' : c.firstName.characters.first,
+            style: const TextStyle(color: AppColors.text, fontWeight: FontWeight.w700),
+          ),
+        ),
+        title: Text('تطلب باسم ${c.name}', style: const TextStyle(fontWeight: FontWeight.w700)),
+        subtitle: const Text('سيُحفظ الطلب في حسابك'),
+        trailing: TextButton.icon(
+          style: TextButton.styleFrom(foregroundColor: AppColors.link),
+          onPressed: _chooseAddress,
+          icon: const Icon(Icons.location_on_outlined, size: 18),
+          label: const Text('عناويني'),
+        ),
+      ),
+    );
+  }
+
   Widget _box(String title, Widget child) => Card(
     child: Padding(
       padding: const EdgeInsets.all(14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+          Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
           const SizedBox(height: 12),
           child,
         ],
@@ -527,12 +631,12 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           Expanded(
             child: Text(
               a,
-              style: TextStyle(fontWeight: bold ? FontWeight.w800 : null, fontSize: bold ? 16 : 14),
+              style: TextStyle(fontWeight: bold ? FontWeight.w700 : null, fontSize: bold ? 16 : 14),
             ),
           ),
           Text(
             b,
-            style: TextStyle(fontWeight: bold ? FontWeight.w800 : FontWeight.w600, fontSize: bold ? 17 : 14),
+            style: TextStyle(fontWeight: bold ? FontWeight.w700 : FontWeight.w600, fontSize: bold ? 17 : 14),
           ),
         ],
       ),
@@ -611,7 +715,7 @@ class _OptionTile extends StatelessWidget {
               if (trailing != null)
                 Padding(
                   padding: const EdgeInsetsDirectional.only(end: 10),
-                  child: Text(trailing!, style: const TextStyle(fontWeight: FontWeight.w800)),
+                  child: Text(trailing!, style: const TextStyle(fontWeight: FontWeight.w700)),
                 ),
               if (icon != null)
                 Padding(
