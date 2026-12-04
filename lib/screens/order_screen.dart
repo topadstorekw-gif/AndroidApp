@@ -5,6 +5,7 @@ import '../core/local_store.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
 import '../widgets/common.dart';
+import 'product_screen.dart';
 
 String orderDate(String iso) {
   final d = DateTime.tryParse(iso.contains('T') || iso.isEmpty ? iso : '${iso.replaceFirst(' ', 'T')}Z')?.toLocal();
@@ -137,10 +138,13 @@ class _Timeline extends StatelessWidget {
 
 /// تفاصيل طلب (بعد الطلب مباشرة، أو من «طلباتي»)
 class OrderScreen extends StatelessWidget {
-  const OrderScreen({super.key, required this.order, this.justPlaced = false});
+  const OrderScreen({super.key, required this.order, this.justPlaced = false, this.reviews = const {}});
 
   final Map<String, dynamic> order;
   final bool justPlaced;
+
+  /// للطلب المكتمل: حالة تقييم كل منتج (رابط المنتج ← can / pending / approved / rejected)
+  final Map<String, String> reviews;
 
   @override
   Widget build(BuildContext context) {
@@ -239,6 +243,7 @@ class OrderScreen extends StatelessWidget {
                                   '${kwd(toD(i['price']))} × ${toI(i['qty'])}',
                                   style: const TextStyle(color: AppColors.muted, fontSize: 12.5),
                                 ),
+                                if (reviews[toS(i['slug'])] != null) _reviewLink(context, toS(i['slug'])),
                               ],
                             ),
                           ),
@@ -280,6 +285,33 @@ class OrderScreen extends StatelessWidget {
             ),
           ],
         ],
+      ),
+    );
+  }
+
+  /// «قيّم المنتج» أو حالة تقييم العميل له (مثل صفحة طلباتي في الموقع)
+  Widget _reviewLink(BuildContext context, String slug) {
+    final (label, icon, color) = switch (reviews[slug]) {
+      'pending' => ('تقييمك قيد المراجعة', Icons.hourglass_top_rounded, AppColors.muted),
+      'approved' => ('تم نشر تقييمك', Icons.check_circle_outline_rounded, AppColors.green),
+      'rejected' => ('لم يُنشر تقييمك · عدّله', Icons.edit_outlined, AppColors.sale),
+      _ => ('قيّم المنتج', Icons.star_outline_rounded, AppColors.link),
+    };
+    return InkWell(
+      onTap: () => openProduct(context, slug, writeReview: true),
+      child: Padding(
+        padding: const EdgeInsets.only(top: 4),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 16, color: color),
+            const SizedBox(width: 4),
+            Text(
+              label,
+              style: TextStyle(color: color, fontSize: 12.5, fontWeight: FontWeight.w700),
+            ),
+          ],
+        ),
       ),
     );
   }

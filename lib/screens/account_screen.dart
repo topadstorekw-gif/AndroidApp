@@ -402,9 +402,18 @@ class _AccountOrdersScreenState extends State<AccountOrdersScreen> {
         'orders/view',
         query: {'n': link?.queryParameters['n'] ?? number, 'k': link?.queryParameters['k'] ?? ''},
       );
+      // حالة تقييم كل منتج في الطلب المكتمل (قيّم المنتج / قيد المراجعة …)
+      final reviews = <String, String>{
+        for (final i in toList(o['items']))
+          if (toS(i['product_slug']).isNotEmpty && toS(i['review']).isNotEmpty)
+            toS(i['product_slug']): toS(i['review']),
+      };
       if (!mounted) return;
-      Navigator.of(context)
-          .push(MaterialPageRoute(builder: (_) => OrderScreen(order: Map<String, dynamic>.from(view['order'] as Map))));
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => OrderScreen(order: Map<String, dynamic>.from(view['order'] as Map), reviews: reviews),
+        ),
+      );
     } catch (e) {
       if (mounted) toast(context, e.toString());
     } finally {

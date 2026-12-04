@@ -112,7 +112,12 @@ class _PasswordFieldState extends State<PasswordField> {
   );
 }
 
-/// رقم الجوال مع اختيار الدولة
+/// علم الدولة (إيموجي من رمز الدولة: KW ← 🇰🇼)
+String flagOf(String code) =>
+    code.length == 2 ? String.fromCharCodes(code.toUpperCase().codeUnits.map((c) => 0x1F1E6 + c - 65)) : '';
+
+/// رقم الجوال مع اختيار الدولة:
+/// زر الدولة (العلم + الرمز) بجانب الحقل على اليسار، والضغط عليه يفتح قائمة الدول بأعلامها
 class PhoneInput extends StatelessWidget {
   const PhoneInput({
     super.key,
@@ -137,63 +142,114 @@ class PhoneInput extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = countryOf(country);
     final list = countries.where((x) => allowed == null || allowed!.contains(x.code)).toList();
+    final canPick = list.length > 1;
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
-      child: TextFormField(
-        controller: controller,
-        keyboardType: TextInputType.phone,
-        textDirection: TextDirection.ltr,
-        autofillHints: const [AutofillHints.telephoneNumberNational],
-        validator: (v) {
-          final d = localPhone(v ?? '');
-          if (d.isEmpty && !required) return null;
-          return c.validPhone(d) ? null : 'الرقم ${c.len} أرقام ويبدأ بـ ${c.hint.substring(0, 1)}';
-        },
-        decoration: InputDecoration(
-          labelText: label,
-          hintText: c.hint,
-          errorText: serverError,
-          // رمز الدولة على يسار الرقم (اتجاه الأرقام من اليسار)
-          suffixIcon: list.length <= 1
-              ? Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  child: Text(
-                    '+${c.dial}',
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: TextFormField(
+              controller: controller,
+              keyboardType: TextInputType.phone,
+              textDirection: TextDirection.ltr,
+              autofillHints: const [AutofillHints.telephoneNumberNational],
+              validator: (v) {
+                final d = localPhone(v ?? '');
+                if (d.isEmpty && !required) return null;
+                return c.validPhone(d) ? null : 'الرقم ${c.len} أرقام ويبدأ بـ ${c.hint.substring(0, 1)}';
+              },
+              decoration: InputDecoration(labelText: label, hintText: c.hint, errorText: serverError, errorMaxLines: 2),
+            ),
+          ),
+          const SizedBox(width: 8),
+          // في الواجهة العربية آخر عنصر يكون على اليسار: الرمز قبل الرقم مثل +965 5XXXXXXX
+          Material(
+            color: Colors.white,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(8),
+              side: const BorderSide(color: Color(0xFF888C8C)),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: canPick ? () => _pick(context, list) : null,
+              child: SizedBox(
+                height: 50,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
                     textDirection: TextDirection.ltr,
-                    style: const TextStyle(color: AppColors.muted, fontSize: 15),
-                  ),
-                )
-              : DropdownButtonHideUnderline(
-                  child: Padding(
-                    padding: const EdgeInsetsDirectional.only(end: 6),
-                    child: DropdownButton<String>(
-                      value: country,
-                      borderRadius: BorderRadius.circular(10),
-                      items: [
-                        for (final x in list)
-                          DropdownMenuItem(
-                            value: x.code,
-                            child: Text('${x.name}  +${x.dial}', style: const TextStyle(fontSize: 14)),
-                          ),
-                      ],
-                      selectedItemBuilder: (_) => [
-                        for (final x in list)
-                          Center(
-                            child: Text(
-                              '+${x.dial}',
-                              textDirection: TextDirection.ltr,
-                              style: const TextStyle(color: AppColors.text, fontSize: 15),
-                            ),
-                          ),
-                      ],
-                      onChanged: (v) => v == null ? null : onCountry(v),
-                    ),
+                    children: [
+                      Text(flagOf(c.code), style: const TextStyle(fontSize: 22, height: 1.1)),
+                      const SizedBox(width: 6),
+                      Text(
+                        '+${c.dial}',
+                        textDirection: TextDirection.ltr,
+                        style: const TextStyle(color: AppColors.text, fontSize: 15, fontWeight: FontWeight.w600),
+                      ),
+                      if (canPick) const Icon(Icons.arrow_drop_down_rounded, size: 22, color: AppColors.muted),
+                    ],
                   ),
                 ),
-          suffixIconConstraints: const BoxConstraints(minHeight: 40),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _pick(BuildContext context, List<Country> list) async {
+    FocusScope.of(context).unfocus();
+    final v = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      backgroundColor: Colors.white,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Padding(
+              padding: EdgeInsets.fromLTRB(20, 0, 20, 8),
+              child: Text('اختر الدولة', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+            ),
+            Flexible(
+              child: ListView(
+                shrinkWrap: true,
+                children: [
+                  for (final x in list)
+                    ListTile(
+                      onTap: () => Navigator.pop(ctx, x.code),
+                      leading: Text(flagOf(x.code), style: const TextStyle(fontSize: 26)),
+                      title: Text(x.name, style: const TextStyle(fontSize: 15)),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            '+${x.dial}',
+                            textDirection: TextDirection.ltr,
+                            style: const TextStyle(color: AppColors.muted, fontSize: 15),
+                          ),
+                          const SizedBox(width: 8),
+                          Icon(
+                            Icons.check_rounded,
+                            size: 20,
+                            color: x.code == country ? AppColors.orange : Colors.transparent,
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
+          ],
         ),
       ),
     );
+    if (v != null && v != country) onCountry(v);
   }
 }
 

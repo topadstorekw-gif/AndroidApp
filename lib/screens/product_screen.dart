@@ -11,23 +11,27 @@ import '../core/theme.dart';
 import '../widgets/cart_popup.dart';
 import '../widgets/common.dart';
 import '../widgets/product_card.dart';
+import '../widgets/reviews.dart';
 import 'cart_screen.dart';
 import 'listing_screen.dart';
 
-void openProduct(BuildContext context, String slug, {Product? preview}) {
+void openProduct(BuildContext context, String slug, {Product? preview, bool writeReview = false}) {
   if (slug.isEmpty) return;
   Navigator.of(context).push(
     MaterialPageRoute(
-      builder: (_) => ProductScreen(slug: slug, preview: preview),
+      builder: (_) => ProductScreen(slug: slug, preview: preview, writeReview: writeReview),
     ),
   );
 }
 
 class ProductScreen extends StatefulWidget {
-  const ProductScreen({super.key, required this.slug, this.preview});
+  const ProductScreen({super.key, required this.slug, this.preview, this.writeReview = false});
 
   final String slug;
   final Product? preview;
+
+  /// قادم من «قيّم المنتج» في طلباتي
+  final bool writeReview;
 
   @override
   State<ProductScreen> createState() => _ProductScreenState();
@@ -39,6 +43,15 @@ class _ProductScreenState extends State<ProductScreen> {
   String? _error;
   int _qty = 1;
   int _image = 0;
+  final _reviewsKey = GlobalKey();
+  double? _rateAvg;
+  int? _rateCount;
+  bool _scrolled = false;
+
+  void _toReviews() {
+    final c = _reviewsKey.currentContext;
+    if (c != null) Scrollable.ensureVisible(c, duration: const Duration(milliseconds: 400), curve: Curves.easeOutCubic);
+  }
 
   @override
   void initState() {
@@ -88,6 +101,8 @@ class _ProductScreenState extends State<ProductScreen> {
   Widget _content(ProductDetail p) {
     return ListView(
       padding: const EdgeInsets.only(bottom: 24),
+      // كل الأقسام تُبنى مسبقاً حتى يعمل الانتقال للتقييمات من النجوم أعلى الصفحة
+      scrollCacheExtent: const ScrollCacheExtent.pixels(50000),
       children: [
         _gallery(p),
         Padding(
@@ -104,6 +119,10 @@ class _ProductScreenState extends State<ProductScreen> {
                   textDirection: TextDirection.ltr,
                   style: const TextStyle(fontSize: 13, color: AppColors.muted),
                 ),
+              ],
+              if (p.hasReviews) ...[
+                const SizedBox(height: 4),
+                RatingLine(average: _rateAvg ?? p.ratingAvg!, count: _rateCount ?? p.ratingCount, onTap: _toReviews),
               ],
               const SizedBox(height: 12),
               Row(
@@ -227,6 +246,26 @@ class _ProductScreenState extends State<ProductScreen> {
                   ),
               ],
             ),
+          ),
+        ],
+        if (p.hasReviews) ...[
+          const _Divider(),
+          ReviewsSection(
+            key: _reviewsKey,
+            productId: p.id,
+            openForm: widget.writeReview,
+            onSummary: (avg, count) {
+              if (widget.writeReview && !_scrolled) {
+                _scrolled = true;
+                WidgetsBinding.instance.addPostFrameCallback((_) => _toReviews());
+              }
+              if (mounted && (avg != _rateAvg || count != _rateCount)) {
+                setState(() {
+                  _rateAvg = avg;
+                  _rateCount = count;
+                });
+              }
+            },
           ),
         ],
         for (final b in _blocks)

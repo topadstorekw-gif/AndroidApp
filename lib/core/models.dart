@@ -72,6 +72,8 @@ class ProductDetail {
     this.brandSlug,
     this.brandLogo,
     required this.categories,
+    this.ratingAvg,
+    this.ratingCount = 0,
   });
 
   final int id;
@@ -91,6 +93,11 @@ class ProductDetail {
   final String? brandSlug;
   final String? brandLogo;
   final List<Map<String, dynamic>> categories;
+
+  /// التقييمات (null = متوقفة من لوحة التحكم)
+  final double? ratingAvg;
+  final int ratingCount;
+  bool get hasReviews => ratingAvg != null;
 
   bool get inStock => stock > 0;
   bool get onSale => old != null && old! > price;
@@ -129,6 +136,8 @@ class ProductDetail {
       brandSlug: brand == null ? null : toS(brand['slug']),
       brandLogo: brand == null ? null : toS(brand['logo']),
       categories: toList(j['categories']),
+      ratingAvg: j['rating'] is Map ? toD((j['rating'] as Map)['average']) : null,
+      ratingCount: j['rating'] is Map ? toI((j['rating'] as Map)['count']) : 0,
     );
   }
 }
