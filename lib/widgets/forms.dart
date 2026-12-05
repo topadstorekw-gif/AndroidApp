@@ -23,6 +23,108 @@ String? passwordRule(String? v) {
   return null;
 }
 
+/// ===== تصميم الحقول مثل المتجر أونلاين =====
+/// ارتفاع 48، حدود #C4C8C8 بزوايا 10، ظل خفيف، وعند الكتابة حدود برتقالية مع هالة ناعمة
+const _fieldBorder = Color(0xFFC4C8C8);
+const _fieldFocus = Color(0xFFE77600);
+const _fieldError = Color(0xFFCC0C39);
+const _fieldRadius = 10.0;
+
+/// حدود الحقل مع ظل خفيف، وهالة ملوّنة حوله عند التركيز أو الخطأ
+class SiteBorder extends OutlineInputBorder {
+  const SiteBorder({super.borderSide, this.glow})
+    : super(borderRadius: const BorderRadius.all(Radius.circular(_fieldRadius)));
+
+  final Color? glow;
+
+  @override
+  SiteBorder copyWith({BorderSide? borderSide, BorderRadius? borderRadius, double? gapPadding}) =>
+      SiteBorder(borderSide: borderSide ?? this.borderSide, glow: glow);
+
+  @override
+  ShapeBorder? lerpFrom(ShapeBorder? a, double t) => t < 0.5 && a != null ? a : this;
+
+  @override
+  ShapeBorder? lerpTo(ShapeBorder? b, double t) => t < 0.5 || b == null ? this : b;
+
+  @override
+  void paint(
+    Canvas canvas,
+    Rect rect, {
+    double? gapStart,
+    double gapExtent = 0.0,
+    double gapPercentage = 0.0,
+    TextDirection? textDirection,
+  }) {
+    final r = borderRadius.toRRect(rect);
+    // ظل خفيف تحت الحقل
+    canvas.drawRRect(
+      r.shift(const Offset(0, 1)),
+      Paint()
+        ..color = const Color(0x14000000)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.outer, 2.5),
+    );
+    // الهالة (مثل box-shadow: 0 0 0 3px في الموقع)
+    if (glow != null) {
+      canvas.drawRRect(
+        r.inflate(1.5),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3
+          ..color = glow!,
+      );
+    }
+    super.paint(
+      canvas,
+      rect,
+      gapStart: gapStart,
+      gapExtent: gapExtent,
+      gapPercentage: gapPercentage,
+      textDirection: textDirection,
+    );
+  }
+}
+
+InputDecoration siteDecoration({String? hint, String? error, Widget? suffix, BoxConstraints? suffixConstraints}) =>
+    InputDecoration(
+      hintText: hint,
+      hintStyle: const TextStyle(color: Color(0xFF9AA0A0), fontSize: 15),
+      errorText: error,
+      errorMaxLines: 2,
+      errorStyle: const TextStyle(color: _fieldError, fontSize: 12),
+      filled: true,
+      fillColor: Colors.white,
+      isDense: true,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+      suffixIcon: suffix,
+      suffixIconConstraints: suffixConstraints,
+      border: const SiteBorder(borderSide: BorderSide(color: _fieldBorder)),
+      enabledBorder: const SiteBorder(borderSide: BorderSide(color: _fieldBorder)),
+      focusedBorder: const SiteBorder(
+        borderSide: BorderSide(color: _fieldFocus, width: 1.4),
+        glow: Color(0x38E47911),
+      ),
+      errorBorder: const SiteBorder(borderSide: BorderSide(color: _fieldError)),
+      focusedErrorBorder: const SiteBorder(
+        borderSide: BorderSide(color: _fieldError, width: 1.4),
+        glow: Color(0x2ECC0C39),
+      ),
+    );
+
+/// عنوان الحقل فوقه (مثل الموقع)
+class FieldLabel extends StatelessWidget {
+  const FieldLabel(this.text, {super.key});
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 6),
+    child: Text(text, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, height: 1.3)),
+  );
+}
+
+const _fieldText = TextStyle(fontSize: 16, color: AppColors.text);
+
 /// حقل نص موحّد الشكل
 class AppField extends StatelessWidget {
   const AppField({
@@ -56,17 +158,26 @@ class AppField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 12),
-    child: TextFormField(
-      controller: controller,
-      validator: validator,
-      keyboardType: keyboard,
-      textDirection: ltr ? TextDirection.ltr : null,
-      obscureText: obscure,
-      maxLines: obscure ? 1 : maxLines,
-      textInputAction: action,
-      autofillHints: autofill,
-      decoration: InputDecoration(labelText: label, hintText: hint, errorText: serverError, suffixIcon: suffix),
+    padding: const EdgeInsets.only(bottom: 14),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        FieldLabel(label),
+        TextFormField(
+          controller: controller,
+          validator: validator,
+          keyboardType: keyboard,
+          textDirection: ltr ? TextDirection.ltr : null,
+          textAlign: ltr ? TextAlign.left : TextAlign.start,
+          obscureText: obscure,
+          maxLines: obscure ? 1 : maxLines,
+          textInputAction: action,
+          autofillHints: autofill,
+          style: _fieldText,
+          cursorColor: _fieldFocus,
+          decoration: siteDecoration(hint: hint, error: serverError, suffix: suffix),
+        ),
+      ],
     ),
   );
 }
@@ -106,7 +217,11 @@ class _PasswordFieldState extends State<PasswordField> {
     autofill: [widget.isNew ? AutofillHints.newPassword : AutofillHints.password],
     suffix: IconButton(
       tooltip: _hidden ? 'إظهار' : 'إخفاء',
-      icon: Icon(_hidden ? Icons.visibility_outlined : Icons.visibility_off_outlined, size: 20),
+      icon: Icon(
+        _hidden ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+        size: 20,
+        color: _hidden ? const Color(0xFF6F7373) : _fieldFocus,
+      ),
       onPressed: () => setState(() => _hidden = !_hidden),
     ),
   );
@@ -144,52 +259,61 @@ class PhoneInput extends StatelessWidget {
     final list = countries.where((x) => allowed == null || allowed!.contains(x.code)).toList();
     final canPick = list.length > 1;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(
-            child: TextFormField(
-              controller: controller,
-              keyboardType: TextInputType.phone,
-              textDirection: TextDirection.ltr,
-              autofillHints: const [AutofillHints.telephoneNumberNational],
-              validator: (v) {
-                final d = localPhone(v ?? '');
-                if (d.isEmpty && !required) return null;
-                return c.validPhone(d) ? null : 'الرقم ${c.len} أرقام ويبدأ بـ ${c.hint.substring(0, 1)}';
-              },
-              decoration: InputDecoration(labelText: label, hintText: c.hint, errorText: serverError, errorMaxLines: 2),
-            ),
-          ),
-          const SizedBox(width: 8),
-          // في الواجهة العربية آخر عنصر يكون على اليسار: الرمز قبل الرقم مثل +965 5XXXXXXX
-          Material(
-            color: Colors.white,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(8),
-              side: const BorderSide(color: Color(0xFF888C8C)),
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTap: canPick ? () => _pick(context, list) : null,
-              child: SizedBox(
-                height: 50,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    textDirection: TextDirection.ltr,
-                    children: [
-                      Text(flagOf(c.code), style: const TextStyle(fontSize: 22, height: 1.1)),
-                      const SizedBox(width: 6),
-                      Text(
-                        '+${c.dial}',
-                        textDirection: TextDirection.ltr,
-                        style: const TextStyle(color: AppColors.text, fontSize: 15, fontWeight: FontWeight.w600),
+          FieldLabel(label),
+          TextFormField(
+            controller: controller,
+            keyboardType: TextInputType.phone,
+            textDirection: TextDirection.ltr,
+            textAlign: TextAlign.left,
+            style: _fieldText.copyWith(letterSpacing: 0.5),
+            cursorColor: _fieldFocus,
+            autofillHints: const [AutofillHints.telephoneNumberNational],
+            validator: (v) {
+              final d = localPhone(v ?? '');
+              if (d.isEmpty && !required) return null;
+              return c.validPhone(d) ? null : 'الرقم ${c.len} أرقام ويبدأ بـ ${c.hint.substring(0, 1)}';
+            },
+            // زر الدولة داخل الحقل على اليسار: العلم والرمز، بخلفية رمادية فاتحة وفاصل (مثل الموقع)
+            decoration: siteDecoration(
+              hint: c.hint,
+              error: serverError,
+              suffixConstraints: const BoxConstraints(minHeight: 46),
+              suffix: Padding(
+                padding: const EdgeInsets.all(1),
+                child: Material(
+                  color: const Color(0xFFF7F8F8),
+                  borderRadius: const BorderRadiusDirectional.horizontal(end: Radius.circular(_fieldRadius - 1)),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: canPick ? () => _pick(context, list) : null,
+                    child: Container(
+                      height: 46,
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      decoration: const BoxDecoration(
+                        border: BorderDirectional(start: BorderSide(color: Color(0xFFE3E6E6))),
                       ),
-                      if (canPick) const Icon(Icons.arrow_drop_down_rounded, size: 22, color: AppColors.muted),
-                    ],
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        textDirection: TextDirection.ltr,
+                        children: [
+                          Text(flagOf(c.code), style: const TextStyle(fontSize: 21, height: 1.1)),
+                          const SizedBox(width: 7),
+                          Text(
+                            '+${c.dial}',
+                            textDirection: TextDirection.ltr,
+                            style: const TextStyle(color: AppColors.text, fontSize: 15, fontWeight: FontWeight.w600),
+                          ),
+                          if (canPick) ...[
+                            const SizedBox(width: 2),
+                            const Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: Color(0xFF6F7373)),
+                          ],
+                        ],
+                      ),
+                    ),
                   ),
                 ),
               ),
