@@ -1,7 +1,7 @@
 name: topad
 description: "تطبيق متجر توباد"
 publish_to: 'none'
-version: 0.7.1+9
+version: 0.8.0+10
 
 environment:
   sdk: ^3.14.0
@@ -11,6 +11,8 @@ dependencies:
   cookie_jar: ^4.0.9
   dio: ^5.11.1
   dio_cookie_manager: ^3.5.0
+  firebase_core: ^5.2.0
+  firebase_messaging: ^17.1.0
   flutter:
     sdk: flutter
   flutter_widget_from_html_core: ^0.17.4

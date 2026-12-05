@@ -1,5 +1,19 @@
 package com.topadstore.topad
 
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.os.Build
+import android.os.Bundle
 import io.flutter.embedding.android.FlutterActivity
 
-class MainActivity : FlutterActivity()
+class MainActivity : FlutterActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        // قناة الإشعارات (أندرويد 8+): تظهر في إعدادات الجوال باسم «العروض والإشعارات» وتنبثق أعلى الشاشة
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = NotificationChannel("topad_default", "العروض والإشعارات", NotificationManager.IMPORTANCE_HIGH)
+            channel.description = "العروض والخصومات وتحديثات طلباتك من توباد"
+            getSystemService(NotificationManager::class.java)?.createNotificationChannel(channel)
+        }
+    }
+}

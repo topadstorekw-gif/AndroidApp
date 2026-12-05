@@ -5,6 +5,7 @@ import 'core/api.dart';
 import 'core/auth.dart';
 import 'core/cart.dart';
 import 'core/config.dart';
+import 'core/push.dart';
 import 'core/theme.dart';
 import 'screens/account_screen.dart';
 import 'screens/cart_screen.dart';
@@ -19,6 +20,8 @@ Future<void> main() async {
   final auth = Auth();
   await cart.load();
   auth.refresh(); // حالة الدخول (بدون انتظار، حتى يفتح التطبيق بسرعة)
+  // إشعارات العروض والطلبات: يربط الجهاز بحساب العميل عند الدخول أو الخروج
+  auth.addListener(() => Push.customerChanged(auth.customer?.id));
   runApp(
     MultiProvider(
       providers: [
@@ -28,6 +31,7 @@ Future<void> main() async {
       child: const TopadApp(),
     ),
   );
+  Push.init();
 }
 
 class TopadApp extends StatelessWidget {
@@ -36,6 +40,7 @@ class TopadApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) => MaterialApp(
     title: AppConfig.appName,
+    navigatorKey: Push.navigatorKey,
     debugShowCheckedModeBanner: false,
     theme: buildTheme(),
     locale: const Locale('ar'),

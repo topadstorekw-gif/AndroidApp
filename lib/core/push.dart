@@ -1,0 +1,143 @@
+import 'dart:async';
+import 'dart:io' show Platform;
+
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../widgets/push_banner.dart';
+import 'api.dart';
+import 'links.dart';
+import 'models.dart';
+
+/// إشعارات التطبيق (العروض وتحديثات الطلبات) عبر Firebase:
+/// إعدادات Firebase تأتي من المتجر (لوحة التحكم ← إشعارات التطبيق)، فلا يلزم إعادة بناء التطبيق لتغييرها.
+/// - يطلب إذن الإشعارات، ويسجّل الجهاز في المتجر (ويربطه بحساب العميل عند الدخول)
+/// - الضغط على الإشعار يفتح الرابط داخل التطبيق (منتج، قسم، علامة، العروض، طلباتي)
+/// - إذا وصل الإشعار والتطبيق مفتوح: يظهر شريط أعلى الشاشة
+class Push {
+  Push._();
+
+  static final navigatorKey = GlobalKey<NavigatorState>();
+  static const _version = '0.8.0';
+  static const _prefsKey = 'push_config';
+
+  static bool _started = false;
+  static String? _token;
+  static int? _customerId;
+
+  static String get _platform => Platform.isIOS ? 'ios' : 'android';
+
+  /// يُستدعى بعد فتح التطبيق (بدون انتظار)
+  static Future<void> init() async {
+    if (_started || !(Platform.isAndroid || Platform.isIOS)) return;
+    _started = true;
+    try {
+      final options = await _options();
+      if (options == null) return; // الإشعارات غير مفعّلة في المتجر
+      if (Firebase.apps.isEmpty) await Firebase.initializeApp(options: options);
+      final fm = FirebaseMessaging.instance;
+
+      final perm = await fm.requestPermission(alert: true, badge: true, sound: true);
+      if (perm.authorizationStatus == AuthorizationStatus.denied) return;
+
+      // الآيفون: النظام يعرض الإشعار حتى لو التطبيق مفتوح. أندرويد: نعرض شريطاً داخل التطبيق
+      await fm.setForegroundNotificationPresentationOptions(alert: true, badge: true, sound: true);
+      FirebaseMessaging.onMessage.listen(_foreground);
+      FirebaseMessaging.onMessageOpenedApp.listen((m) => _open(m.data['link']));
+      final initial = await fm.getInitialMessage();
+      if (initial != null) {
+        // فُتح التطبيق بالضغط على إشعار وهو مغلق: ننتظر حتى تجهز الشاشة الأولى
+        WidgetsBinding.instance.addPostFrameCallback((_) => _open(initial.data['link']));
+      }
+
+      // رمز FCM الكلاسيكي: هو ما تقبله واجهة الإرسال HTTP v1 في المتجر (حقل token)
+      // ignore: deprecated_member_use
+      fm.onTokenRefresh.listen((t) {
+        _token = t;
+        _register();
+      });
+      if (Platform.isIOS) {
+        // رمز APNs يحتاج لحظات بعد الإذن (ولا يتوفر بدون حساب Apple Developer)
+        for (var i = 0; i < 5 && await fm.getAPNSToken() == null; i++) {
+          await Future<void>.delayed(const Duration(seconds: 2));
+        }
+      }
+      // ignore: deprecated_member_use
+      _token = await fm.getToken();
+      await _register();
+    } catch (e) {
+      debugPrint('push: $e');
+    }
+  }
+
+  /// بعد تسجيل الدخول أو الخروج: يربط الجهاز بالحساب الجديد
+  static void customerChanged(int? id) {
+    if (id == _customerId) return;
+    _customerId = id;
+    if (_token != null) _register();
+  }
+
+  /// إعدادات Firebase من المتجر (ونحتفظ بآخر نسخة لو تعذّر الاتصال)
+  static Future<FirebaseOptions?> _options() async {
+    final prefs = await SharedPreferences.getInstance();
+    Map<String, dynamic>? cfg;
+    try {
+      final r = await Api.instance.get('app/config');
+      final push = r['push'] is Map ? Map<String, dynamic>.from(r['push'] as Map) : null;
+      if (push == null || push['enabled'] != true || push[_platform] is! Map) {
+        await prefs.remove(_prefsKey);
+        return null;
+      }
+      cfg = Map<String, dynamic>.from(push[_platform] as Map);
+      await prefs.setString(_prefsKey, Uri(queryParameters: cfg.map((k, v) => MapEntry(k, '$v'))).query);
+    } on ApiException {
+      final saved = prefs.getString(_prefsKey);
+      if (saved == null) return null;
+      cfg = Uri.splitQueryString(saved);
+    }
+    final o = cfg;
+    if (toS(o['appId']).isEmpty || toS(o['apiKey']).isEmpty) return null;
+    return FirebaseOptions(
+      apiKey: toS(o['apiKey']),
+      appId: toS(o['appId']),
+      messagingSenderId: toS(o['messagingSenderId']),
+      projectId: toS(o['projectId']),
+      storageBucket: toS(o['storageBucket']).isEmpty ? null : toS(o['storageBucket']),
+      iosBundleId: toS(o['iosBundleId']).isEmpty ? null : toS(o['iosBundleId']),
+    );
+  }
+
+  static Future<void> _register() async {
+    final t = _token;
+    if (t == null || t.isEmpty) return;
+    try {
+      await Api.instance.post('app/devices', {'token': t, 'platform': _platform, 'app_version': _version});
+    } catch (e) {
+      debugPrint('push register: $e');
+    }
+  }
+
+  static void _foreground(RemoteMessage m) {
+    if (Platform.isIOS) return; // يعرضه النظام
+    final n = m.notification;
+    if (n == null) return;
+    final overlay = navigatorKey.currentState?.overlay;
+    if (overlay == null) return;
+    PushBanner.show(
+      overlay,
+      title: n.title ?? '',
+      body: n.body ?? '',
+      image: n.android?.imageUrl,
+      onTap: () => _open(m.data['link']),
+    );
+  }
+
+  static void _open(dynamic link) {
+    final l = toS(link).trim();
+    if (l.isEmpty) return;
+    final ctx = navigatorKey.currentState?.overlay?.context;
+    if (ctx != null) openLink(ctx, l);
+  }
+}

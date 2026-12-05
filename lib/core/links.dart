@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../screens/account_screen.dart';
 import '../screens/listing_screen.dart';
 import '../screens/product_screen.dart';
 import 'api.dart';
@@ -24,6 +25,10 @@ void openLink(BuildContext context, String? link) {
       return;
     case 'deals':
       openListing(context, ListingKind.deals, '');
+      return;
+    case 'account':
+      // إشعار تحديث حالة الطلب: /account/orders/رقم ← طلباتي
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AccountOrdersScreen()));
       return;
   }
   openExternal(l.startsWith('http') ? l : Api.page(l));
