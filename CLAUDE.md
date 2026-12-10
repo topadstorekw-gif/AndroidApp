@@ -53,3 +53,12 @@
 - **الآيفون للنشر والإشعارات** يحتاج حساب Apple Developer (99$/سنة): بعدها توقيع + رفع TestFlight من GitHub Actions،
   تطبيق iOS في Firebase + مفتاح APNs، وإضافة Push Notifications entitlement (aps-environment) عند التوقيع.
 - متطلبات App Store: رابط سياسة الخصوصية، صور الشاشات، الوصف (حذف الحساب موجود بالفعل).
+
+## تغيير في المتجر (ديسمبر 2026): رابط الطلب يعمل 24 ساعة + تتبع الطلب
+- `GET /api/orders/view?n=&k=` و `orders/invoice.pdf` يعملان 24 ساعة من وقت الطلب فقط. بعدها يرجع 403 بـ
+  `{"error":{"code":"order_link_expired","number":"…","message":"…"}}` إلا للعميل المسجّل صاحب الطلب، أو بعد التحقق بالتتبع (إذن في جلسة الكوكي 12 ساعة).
+- أثره على التطبيق: طلبات الضيف المحفوظة محلياً (order_screen.dart يفتحها بـ n/k) ستفشل بعد يوم. المطلوب: عند 403 order_link_expired
+  اعرض نموذجاً «الجوال أو البريد المستخدم في الطلب» ← `POST /api/track-order/lookup {order, contact}` ← أعد طلب orders/view (نفس CookieManager)،
+  مع زر تسجيل الدخول. طلبات العميل المسجّل من account لا تتأثر.
+- تتبع بدون رقم طلب: `POST /api/track-order/send {contact}` (رمز 6 أرقام على واتساب أو البريد) ثم `POST /api/track-order/verify {contact, code}`
+  ← `{orders:[{number,status,status_ar,total,currency,items,created_at,url}]}`، و url فيه n/k. (الطلبات POST تحتاج X-XSRF-TOKEN مثل باقي الواجهات.)
