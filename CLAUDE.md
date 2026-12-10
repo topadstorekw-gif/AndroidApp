@@ -62,3 +62,8 @@
   مع زر تسجيل الدخول. طلبات العميل المسجّل من account لا تتأثر.
 - تتبع بدون رقم طلب: `POST /api/track-order/send {contact}` (رمز 6 أرقام على واتساب أو البريد) ثم `POST /api/track-order/verify {contact, code}`
   ← `{orders:[{number,status,status_ar,total,currency,items,created_at,url}]}`، و url فيه n/k. (الطلبات POST تحتاج X-XSRF-TOKEN مثل باقي الواجهات.)
+- الكوبونات والعروض (ديسمبر 2026): الحساب كله في الخادم. `POST /api/cart/discount {items:[{id:"db-1",qty}], code?, country?, phone?, email?}`
+  ← `{codes_enabled, subtotal, coupon:{code,title,label,discount,free_shipping}|null, error, offer:{title,label,discount,free_shipping}|null}`.
+  الطلب يرسل `coupon` (الكود) و expected_total بعد الخصم (والشحن 0 إذا free_shipping). بدون كود يطبّق الخادم أفضل «عرض تلقائي»؛ إذا أرسل التطبيق
+  الإجمالي بدون العرض يُقبل الطلب ويُطبّق العرض (العميل يدفع أقل). خانة الكود تُخفى إذا settings/public.coupons_enabled = false.
+  orders.coupon_code قد يحمل اسم العرض بدل الكود. التطبيق حالياً يرسل coupon: null — يمكن إضافة خانة الكود والعرض لاحقاً.
