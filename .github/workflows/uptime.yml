@@ -1,0 +1,55 @@
+# مراقبة موقع توباد: كل 10 دقائق يفحص الموقع وقاعدة البيانات.
+# إذا توقف الموقع يفشل الفحص ويصلك بريد من GitHub (Settings ← Notifications ← Actions: «Send notifications for failed workflows only»).
+# اختياري: إشعار فوري على الجوال عبر تطبيق ntfy — أضف سر NTFY_TOPIC (اسم قناة عشوائي طويل) في
+# Settings ← Secrets and variables ← Actions، واشترك بنفس الاسم في تطبيق ntfy.
+# ملاحظة: GitHub يوقف الجدولة إذا لم يحدث أي نشاط في المستودع 60 يوماً — أعد تفعيلها من صفحة Actions.
+name: مراقبة الموقع
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: uptime
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: فحص الموقع
+        id: check
+        env:
+          SITE: https://topadstore.com
+        run: |
+          probe() {
+            local url="$1" code time
+            read -r code time < <(curl -s -o /tmp/body -w '%{http_code} %{time_total}' --max-time 25 -A 'TopadUptime/1.0' "$url" || echo "000 25")
+            echo "$url → $code (${time}s)"
+            [ "$code" = "200" ] || return 1
+            # أبطأ من 8 ثوانٍ = تنبيه بطء (لا يُعتبر توقفاً)
+            awk -v t="$time" 'BEGIN { exit !(t > 8) }' && echo "::warning::الموقع بطيء: ${time}s ($url)"
+            return 0
+          }
+          check_all() { probe "$SITE/api/health" && grep -q '"ok":true' /tmp/body && probe "$SITE/"; }
+          # محاولة ثانية بعد دقيقة لتجنّب الإنذار الكاذب من انقطاع لحظي
+          if check_all; then exit 0; fi
+          echo "فشل الفحص الأول، إعادة المحاولة بعد 60 ثانية…"
+          sleep 60
+          if check_all; then exit 0; fi
+          echo "::error::موقع توباد لا يستجيب أو قاعدة البيانات متوقفة"
+          exit 1
+
+      - name: إشعار على الجوال (ntfy)
+        if: failure()
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+        run: |
+          [ -n "$NTFY_TOPIC" ] || { echo "لا يوجد NTFY_TOPIC — الاكتفاء ببريد GitHub"; exit 0; }
+          curl -s --max-time 15 -H 'Title: Topad store is DOWN' -H 'Priority: urgent' -H 'Tags: rotating_light' \
+            -d 'موقع توباد لا يستجيب الآن. افحص السيرفر (aaPanel).' "https://ntfy.sh/$NTFY_TOPIC" || true
