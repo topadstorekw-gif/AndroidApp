@@ -6,6 +6,8 @@
 ## طريقة العمل مع صاحب المشروع
 - لا يبرمج: الرد بالعربي، بشرح بسيط وخطوات واضحة.
 - **لا تبنِ APK ولا IPA إلا إذا طلب ذلك صراحة** («ارسل نسخة الآيفون» / «ابنِ التطبيقات»). التعديلات: commit + push فقط.
+- **مع كل تحديث للتطبيق أضف مدخلاً في سجل التحديثات بلوحة تحكم المتجر**: ملف `resources/changelog.json` في مستودع المتجر (type: app, version, built:false, ask)،
+  وعند بناء النسخة غيّر built إلى true. المالك يرى السجل في لوحة التحكم ← «سجل التحديثات» ويطلب النسخة منه.
 - رقّم الإصدار في `pubspec.yaml` مع كل تحديث (مثل 0.8.0+10) واذكره في رسالة الـ commit.
 - بعد كل ميزة: `flutter analyze` بدون أخطاء ثم commit + push على `main`.
 - عند طلب نسخة: شغّل الـ workflow يدوياً عبر `gh api -X POST repos/topadstorekw-gif/AndroidApp/actions/workflows/<file>/dispatches -f ref=main`
