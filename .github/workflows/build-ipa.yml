@@ -9,13 +9,20 @@ on:
         description: 'نوع جهاز الماك (إذا كان أحدهما مزدحماً جرّب الآخر)'
         type: choice
         default: macos-15-intel
-        options: [macos-15-intel, macos-15, macos-14, macos-latest]
+        options: [macos-15-intel, macos-15, macos-26, macos-latest]
 
 jobs:
   build:
     runs-on: ${{ inputs.runner || 'macos-15-intel' }}
     steps:
       - uses: actions/checkout@v4
+      # Firebase (firebase-ios-sdk 13) يحتاج Xcode 26 أو أحدث: نختار أحدث Xcode مثبّت على الجهاز
+      - name: Select newest Xcode
+        run: |
+          ls -d /Applications/Xcode*.app || true
+          X=$(ls -d /Applications/Xcode_*.app 2>/dev/null | grep -vi beta | sort -V | tail -1)
+          if [ -n "$X" ]; then sudo xcode-select -s "$X/Contents/Developer"; fi
+          xcodebuild -version
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
