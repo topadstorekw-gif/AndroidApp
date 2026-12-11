@@ -7,17 +7,19 @@ import '../core/api.dart';
 import '../core/auth.dart';
 import '../core/cart.dart';
 import '../core/config.dart';
+import '../core/i18n.dart';
 import '../core/library.dart';
-import '../core/push.dart';
-import '../core/store_settings.dart';
 import '../core/links.dart';
 import '../core/models.dart';
+import '../core/push.dart';
+import '../core/store_settings.dart';
 import '../core/theme.dart';
 import '../widgets/cart_popup.dart';
 import '../widgets/common.dart';
 import '../widgets/favorite_button.dart';
 import '../widgets/forms.dart';
 import '../widgets/product_card.dart';
+import '../widgets/questions.dart';
 import '../widgets/reviews.dart';
 import 'cart_screen.dart';
 import 'listing_screen.dart';
@@ -98,13 +100,13 @@ class _ProductScreenState extends State<ProductScreen> {
   Widget build(BuildContext context) {
     final p = _p;
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.card,
       appBar: AppBar(
         actions: [
           if (p != null)
             Builder(
               builder: (ctx) => IconButton(
-                tooltip: 'مشاركة المنتج',
+                tooltip: tr('مشاركة المنتج'),
                 icon: const Icon(Icons.share_outlined),
                 onPressed: () => shareProduct(ctx, p.toProduct()),
               ),
@@ -146,7 +148,7 @@ class _ProductScreenState extends State<ProductScreen> {
                 Text(
                   p.nameEn,
                   textDirection: TextDirection.ltr,
-                  style: const TextStyle(fontSize: 13, color: AppColors.muted),
+                  style: TextStyle(fontSize: 13, color: AppColors.muted),
                 ),
               ],
               if (p.hasReviews) ...[
@@ -186,7 +188,7 @@ class _ProductScreenState extends State<ProductScreen> {
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Padding(
+                        Padding(
                           padding: EdgeInsets.only(top: 3),
                           child: Icon(Icons.check_circle, size: 17, color: AppColors.green),
                         ),
@@ -196,28 +198,32 @@ class _ProductScreenState extends State<ProductScreen> {
                     ),
                   ),
               ],
-              if (p.inStock) ...[
+              if (p.canBuy) ...[
                 const SizedBox(height: 14),
                 Row(
                   children: [
-                    const Text('الكمية', style: TextStyle(fontWeight: FontWeight.w700)),
+                    Text(tr('الكمية'), style: TextStyle(fontWeight: FontWeight.w700)),
                     const SizedBox(width: 12),
-                    QtyStepper(value: _qty, max: p.stock.clamp(1, 99), onChanged: (v) => setState(() => _qty = v)),
+                    QtyStepper(
+                      value: _qty,
+                      max: p.isPreorder ? 10 : p.stock.clamp(1, 99),
+                      onChanged: (v) => setState(() => _qty = v),
+                    ),
                   ],
                 ),
               ],
               if (p.sku.isNotEmpty) ...[
                 const SizedBox(height: 12),
-                Text('رمز المنتج: ${p.sku}', style: const TextStyle(color: AppColors.muted, fontSize: 12.5)),
+                Text(tr('رمز المنتج: {0}', [p.sku]), style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
               ],
             ],
           ),
         ),
         if (p.description.trim().isNotEmpty) ...[
           const _Divider(),
-          const Padding(
+          Padding(
             padding: EdgeInsets.fromLTRB(16, 4, 16, 0),
-            child: Text('الوصف', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+            child: Text(tr('الوصف'), style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
@@ -253,21 +259,21 @@ class _ProductScreenState extends State<ProductScreen> {
         ],
         if (p.specs.isNotEmpty) ...[
           const _Divider(),
-          const Padding(
+          Padding(
             padding: EdgeInsets.fromLTRB(16, 4, 16, 8),
-            child: Text('المواصفات', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+            child: Text(tr('المواصفات'), style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
           ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Table(
-              border: TableBorder.all(color: const Color(0xFFE3E6E6)),
+              border: TableBorder.all(color: AppColors.border),
               columnWidths: const {0: FlexColumnWidth(2), 1: FlexColumnWidth(3)},
               children: [
                 for (final s in p.specs)
                   TableRow(
                     children: [
                       Container(
-                        color: const Color(0xFFF3F3F3),
+                        color: AppColors.soft,
                         padding: const EdgeInsets.all(10),
                         child: Text(s.key, style: const TextStyle(fontWeight: FontWeight.w700)),
                       ),
@@ -298,6 +304,7 @@ class _ProductScreenState extends State<ProductScreen> {
             },
           ),
         ],
+        QuestionsSection(productId: p.id),
         for (final b in _blocks)
           if (toList(b['products']).isNotEmpty)
             Container(
@@ -375,41 +382,56 @@ class _ProductScreenState extends State<ProductScreen> {
   }
 
   Widget _stockLine(ProductDetail p) {
+    if (p.isPreorder) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            tr('متاح للحجز المسبق'),
+            style: TextStyle(color: AppColors.warn, fontWeight: FontWeight.w800, fontSize: 15),
+          ),
+          Text(
+            p.preorderNote.isEmpty ? tr('اطلبه الآن ونشحنه لك أول ما يتوفر.') : p.preorderNote,
+            style: TextStyle(color: AppColors.muted, fontSize: 13),
+          ),
+        ],
+      );
+    }
     if (!p.inStock) {
-      return const Text(
-        'نفدت الكمية حالياً',
+      return Text(
+        tr('نفدت الكمية حالياً'),
         style: TextStyle(color: AppColors.sale, fontWeight: FontWeight.w700, fontSize: 15),
       );
     }
     if (p.stock <= 5) {
       return Text(
-        p.stock == 1 ? 'متبقي قطعة واحدة فقط — اطلب الآن' : 'متبقي ${p.stock} قطع فقط',
-        style: const TextStyle(color: AppColors.sale, fontWeight: FontWeight.w700),
+        p.stock == 1 ? tr('متبقي قطعة واحدة فقط — اطلب الآن') : tr('متبقي {0} قطع فقط', [p.stock]),
+        style: TextStyle(color: AppColors.sale, fontWeight: FontWeight.w700),
       );
     }
-    return const Text(
-      'متوفر',
+    return Text(
+      tr('متوفر'),
       style: TextStyle(color: AppColors.green, fontWeight: FontWeight.w700, fontSize: 15),
     );
   }
 
   Widget _bottomBar(ProductDetail p) {
     return Container(
-      decoration: const BoxDecoration(
-        color: Colors.white,
+      decoration: BoxDecoration(
+        color: AppColors.card,
         boxShadow: [BoxShadow(color: Color(0x14000000), blurRadius: 10, offset: Offset(0, -2))],
       ),
       child: SafeArea(
         top: false,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
-          child: p.inStock
+          child: p.canBuy
               ? Row(
                   children: [
                     Expanded(
                       child: _ActionButton(
-                        icon: Icons.add_shopping_cart_rounded,
-                        label: 'أضف للسلة',
+                        icon: p.isPreorder ? Icons.event_available_outlined : Icons.add_shopping_cart_rounded,
+                        label: p.isPreorder ? tr('احجز الآن') : tr('أضف للسلة'),
                         color: const Color(0xFFFFD814),
                         onTap: () => _add(p, buyNow: false),
                       ),
@@ -418,7 +440,7 @@ class _ProductScreenState extends State<ProductScreen> {
                     Expanded(
                       child: _ActionButton(
                         icon: Icons.bolt_rounded,
-                        label: 'اشترِ الآن',
+                        label: p.isPreorder ? tr('احجز واطلب') : tr('اشترِ الآن'),
                         color: const Color(0xFFFFA41C),
                         onTap: () => _add(p, buyNow: true),
                       ),
@@ -427,8 +449,8 @@ class _ProductScreenState extends State<ProductScreen> {
                 )
               : _ActionButton(
                   icon: Icons.notifications_active_outlined,
-                  label: 'أعلمني عند التوفر',
-                  color: const Color(0xFFF2F4F5),
+                  label: tr('أعلمني عند التوفر'),
+                  color: AppColors.soft,
                   onTap: () => _notify(p),
                 ),
         ),
@@ -446,7 +468,7 @@ class _ProductScreenState extends State<ProductScreen> {
     if (added > 0) {
       CartPopup.show(context, product: p.toProduct(), qty: added);
     } else {
-      toast(context, 'لديك كل الكمية المتوفرة في السلة');
+      toast(context, tr('لديك كل الكمية المتوفرة في السلة'));
     }
   }
 
@@ -454,7 +476,7 @@ class _ProductScreenState extends State<ProductScreen> {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.card,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
       builder: (_) => _NotifySheet(product: p, email: context.read<Auth>().customer?.email ?? ''),
     );
@@ -485,7 +507,7 @@ class _NotifySheetState extends State<_NotifySheet> {
 
   Future<void> _send(String via) async {
     if (via == 'email' && !validEmail(_email.text)) {
-      setState(() => _error = 'اكتب بريداً إلكترونياً صحيحاً');
+      setState(() => _error = tr('اكتب بريداً إلكترونياً صحيحاً'));
       return;
     }
     FocusScope.of(context).unfocus();
@@ -518,10 +540,10 @@ class _NotifySheetState extends State<_NotifySheet> {
           children: [
             Row(
               children: [
-                const Icon(Icons.notifications_active_outlined, color: AppColors.orange),
+                Icon(Icons.notifications_active_outlined, color: AppColors.orange),
                 const SizedBox(width: 8),
-                const Expanded(
-                  child: Text('أعلمني عند التوفر', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+                Expanded(
+                  child: Text(tr('أعلمني عند التوفر'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
                 ),
                 IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close)),
               ],
@@ -530,24 +552,24 @@ class _NotifySheetState extends State<_NotifySheet> {
               widget.product.name,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: AppColors.muted, height: 1.4),
+              style: TextStyle(color: AppColors.muted, height: 1.4),
             ),
             const SizedBox(height: 14),
             if (_done != null) ...[
               FormMessage(_done, success: true),
-              FilledButton(onPressed: () => Navigator.pop(context), child: const Text('تمام')),
+              FilledButton(onPressed: () => Navigator.pop(context), child: Text(tr('تمام'))),
             ] else ...[
               FormMessage(_error),
               if (canPush) ...[
-                BusyButton(label: '🔔 إشعار على جوالي', busy: _busy == 'push', onPressed: () => _send('push')),
-                const Padding(
+                BusyButton(label: tr('🔔 إشعار على جوالي'), busy: _busy == 'push', onPressed: () => _send('push')),
+                Padding(
                   padding: EdgeInsets.symmetric(vertical: 12),
                   child: Row(
                     children: [
                       Expanded(child: Divider()),
                       Padding(
                         padding: EdgeInsets.symmetric(horizontal: 10),
-                        child: Text('أو بالبريد', style: TextStyle(color: AppColors.muted)),
+                        child: Text(tr('أو بالبريد'), style: TextStyle(color: AppColors.muted)),
                       ),
                       Expanded(child: Divider()),
                     ],
@@ -556,7 +578,7 @@ class _NotifySheetState extends State<_NotifySheet> {
               ],
               AppField(
                 controller: _email,
-                label: 'البريد الإلكتروني',
+                label: tr('البريد الإلكتروني'),
                 hint: 'name@email.com',
                 keyboard: TextInputType.emailAddress,
                 ltr: true,
@@ -570,7 +592,7 @@ class _NotifySheetState extends State<_NotifySheet> {
                 onPressed: _busy != null ? null : () => _send('email'),
                 child: _busy == 'email'
                     ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Text('أرسل لي بريداً'),
+                    : Text(tr('أرسل لي بريداً')),
               ),
             ],
           ],
@@ -599,7 +621,7 @@ class _WhatsAppButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final url = '${AppConfig.baseUrl}/p/${Uri.encodeComponent(product.slug)}';
-    final text = 'مرحباً، أستفسر عن هذا المنتج:\n${product.name}\n$url';
+    final text = tr('مرحباً، أستفسر عن هذا المنتج:\n{0}\n{1}', [product.name, url]);
     return OutlinedButton.icon(
       style: OutlinedButton.styleFrom(
         foregroundColor: const Color(0xFF128C7E),
@@ -609,7 +631,7 @@ class _WhatsAppButton extends StatelessWidget {
       ),
       onPressed: () => openExternal('https://wa.me/$number?text=${Uri.encodeComponent(text)}'),
       icon: const Icon(Icons.chat_rounded, color: Color(0xFF25D366)),
-      label: const Text('اسأل عن المنتج على واتساب', style: TextStyle(fontWeight: FontWeight.w700)),
+      label: Text(tr('اسأل عن المنتج على واتساب'), style: TextStyle(fontWeight: FontWeight.w700)),
     );
   }
 }
@@ -626,7 +648,7 @@ class _BrandRow extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Material(
-        color: const Color(0xFFF7F8F8),
+        color: AppColors.soft,
         borderRadius: BorderRadius.circular(12),
         child: InkWell(
           borderRadius: BorderRadius.circular(12),
@@ -642,11 +664,11 @@ class _BrandRow extends StatelessWidget {
                   height: 44,
                   padding: const EdgeInsets.all(4),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: AppColors.card,
                     borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: const Color(0xFFE7E9EC)),
+                    border: Border.all(color: AppColors.border),
                   ),
-                  child: logo.isEmpty ? const Icon(Icons.verified_outlined, color: AppColors.muted) : NetImage(logo),
+                  child: logo.isEmpty ? Icon(Icons.verified_outlined, color: AppColors.muted) : NetImage(logo),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
@@ -657,14 +679,14 @@ class _BrandRow extends StatelessWidget {
                         p.brandName!,
                         style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5, height: 1.3),
                       ),
-                      const Text(
-                        'تصفّح كل منتجات العلامة',
+                      Text(
+                        tr('تصفّح كل منتجات العلامة'),
                         style: TextStyle(color: AppColors.link, fontSize: 12, height: 1.3),
                       ),
                     ],
                   ),
                 ),
-                const Icon(Icons.chevron_left_rounded, color: AppColors.muted),
+                Icon(L.en ? Icons.chevron_right_rounded : Icons.chevron_left_rounded, color: AppColors.muted),
               ],
             ),
           ),
@@ -723,7 +745,7 @@ class _ActionButton extends StatelessWidget {
             const SizedBox(width: 6),
             Text(
               label,
-              style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: AppColors.text, height: 1.3),
+              style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: AppColors.text, height: 1.3),
             ),
           ],
         ),
@@ -735,7 +757,7 @@ class _ActionButton extends StatelessWidget {
 class _Divider extends StatelessWidget {
   const _Divider();
   @override
-  Widget build(BuildContext context) => const Padding(
+  Widget build(BuildContext context) => Padding(
     padding: EdgeInsets.symmetric(vertical: 12),
     child: Divider(thickness: 6, color: AppColors.page),
   );
@@ -763,7 +785,7 @@ class QtyStepper extends StatelessWidget {
         children: [
           IconButton(
             visualDensity: VisualDensity.compact,
-            tooltip: 'زيادة',
+            tooltip: tr('زيادة'),
             onPressed: value < max ? () => onChanged(value + 1) : null,
             icon: const Icon(Icons.add, size: 20),
           ),
@@ -777,7 +799,7 @@ class QtyStepper extends StatelessWidget {
           ),
           IconButton(
             visualDensity: VisualDensity.compact,
-            tooltip: atMin && onRemove != null ? 'حذف' : 'إنقاص',
+            tooltip: atMin && onRemove != null ? tr('حذف') : tr('إنقاص'),
             onPressed: atMin ? onRemove : () => onChanged(value - 1),
             icon: Icon(atMin && onRemove != null ? Icons.delete_outline : Icons.remove, size: 20),
           ),

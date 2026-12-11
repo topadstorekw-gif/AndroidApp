@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../core/api.dart';
+import '../core/i18n.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
 import '../widgets/common.dart';
@@ -14,7 +15,7 @@ class CategoriesScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('الأقسام')),
+    appBar: AppBar(title: Text(tr('الأقسام'))),
     body: AsyncLoader<List<Category>>(
       load: () async => toList((await Api.instance.get('categories'))['categories']).map(Category.fromJson).toList(),
       builder: (context, cats, reload) => RefreshIndicator(
@@ -25,13 +26,13 @@ class CategoriesScreen extends StatelessWidget {
           children: [
             _Shortcut(
               icon: Icons.local_offer_outlined,
-              title: 'العروض والتخفيضات',
+              title: tr('العروض والتخفيضات'),
               onTap: () => openListing(context, ListingKind.deals, ''),
             ),
             const SizedBox(height: 8),
             _Shortcut(
               icon: Icons.verified_outlined,
-              title: 'كل العلامات التجارية',
+              title: tr('كل العلامات التجارية'),
               onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const BrandsScreen())),
             ),
             const SizedBox(height: 14),
@@ -59,7 +60,7 @@ class _Shortcut extends StatelessWidget {
     child: ListTile(
       leading: Icon(icon, color: AppColors.orange),
       title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
-      trailing: const Icon(Icons.chevron_left),
+      trailing: Icon(L.en ? Icons.chevron_right : Icons.chevron_left),
       onTap: onTap,
     ),
   );
@@ -82,7 +83,7 @@ class _CategoryTile extends StatelessWidget {
           shrinkWrap: true,
           children: [
             ListTile(
-              title: Text('كل ${category.name}', style: const TextStyle(fontWeight: FontWeight.w700)),
+              title: Text(tr('كل {0}', [category.name]), style: const TextStyle(fontWeight: FontWeight.w700)),
               onTap: () {
                 Navigator.pop(sheet);
                 openListing(context, ListingKind.category, category.slug, title: category.name);

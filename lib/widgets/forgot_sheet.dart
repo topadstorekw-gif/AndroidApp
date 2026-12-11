@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../core/api.dart';
+import '../core/i18n.dart';
 import '../core/models.dart';
 import '../core/store_settings.dart';
 import '../core/theme.dart';
@@ -20,7 +21,7 @@ Future<ForgotResult?> showForgotSheet(BuildContext context, {String email = '', 
   return showModalBottomSheet<ForgotResult>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: Colors.white,
+    backgroundColor: AppColors.card,
     shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
     builder: (_) => _ForgotSheet(email: email, whatsapp: s?['reset_whatsapp'] == true, startPhone: byPhone),
   );
@@ -92,7 +93,7 @@ class _ForgotSheetState extends State<_ForgotSheet> {
     final r = await Api.instance.post('account/forgot', {'email': _email.text.trim()});
     if (!mounted) return;
     Navigator.pop(context, (
-      message: '${toS(r['message'])}\nافتح الرابط من بريدك واختر كلمة مرور جديدة، ثم سجّل دخولك هنا.',
+      message: tr('{0}\nافتح الرابط من بريدك واختر كلمة مرور جديدة، ثم سجّل دخولك هنا.', [toS(r['message'])]),
       email: _email.text.trim(),
       changed: false,
     ));
@@ -118,7 +119,7 @@ class _ForgotSheetState extends State<_ForgotSheet> {
     final r = await Api.instance.post('account/reset', {'password': _pass.text, 'password_confirmation': _pass2.text});
     if (!mounted) return;
     Navigator.pop(context, (
-      message: toS(r['message']).isEmpty ? 'تم تغيير كلمة المرور بنجاح. سجّل دخولك' : toS(r['message']),
+      message: toS(r['message']).isEmpty ? tr('تم تغيير كلمة المرور بنجاح. سجّل دخولك') : toS(r['message']),
       email: toS(r['email']).isEmpty ? null : toS(r['email']),
       changed: true,
     ));
@@ -138,16 +139,16 @@ class _ForgotSheetState extends State<_ForgotSheet> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  _step == _Step.password ? 'كلمة مرور جديدة' : 'نسيت كلمة المرور؟',
+                  _step == _Step.password ? tr('كلمة مرور جديدة') : tr('نسيت كلمة المرور؟'),
                   style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 12),
                 if (widget.whatsapp && _step == _Step.start) ...[
                   SegmentedButton<bool>(
                     showSelectedIcon: false,
-                    segments: const [
-                      ButtonSegment(value: false, label: Text('البريد الإلكتروني')),
-                      ButtonSegment(value: true, label: Text('واتساب')),
+                    segments: [
+                      ButtonSegment(value: false, label: Text(tr('البريد الإلكتروني'))),
+                      ButtonSegment(value: true, label: Text(tr('واتساب'))),
                     ],
                     selected: {_byPhone},
                     onSelectionChanged: (v) => setState(() {
@@ -173,29 +174,29 @@ class _ForgotSheetState extends State<_ForgotSheet> {
     switch (_step) {
       case _Step.start when !_byPhone:
         return [
-          const Padding(
+          Padding(
             padding: EdgeInsets.only(bottom: 12),
             child: Text(
-              'اكتب بريدك الإلكتروني، ونرسل لك رابطاً لاختيار كلمة مرور جديدة.',
+              tr('اكتب بريدك الإلكتروني، ونرسل لك رابطاً لاختيار كلمة مرور جديدة.'),
               style: TextStyle(color: AppColors.muted, height: 1.5),
             ),
           ),
           AppField(
             controller: _email,
-            label: 'البريد الإلكتروني',
+            label: tr('البريد الإلكتروني'),
             keyboard: TextInputType.emailAddress,
             ltr: true,
             serverError: _fields['email'],
-            validator: (v) => validEmail(v ?? '') ? null : 'اكتب بريداً إلكترونياً صحيحاً',
+            validator: (v) => validEmail(v ?? '') ? null : tr('اكتب بريداً إلكترونياً صحيحاً'),
           ),
-          BusyButton(label: 'إرسال الرابط', busy: _busy, onPressed: _sendEmail),
+          BusyButton(label: tr('إرسال الرابط'), busy: _busy, onPressed: _sendEmail),
         ];
       case _Step.start:
         return [
-          const Padding(
+          Padding(
             padding: EdgeInsets.only(bottom: 12),
             child: Text(
-              'اكتب رقم جوالك المسجّل في حسابك، ونرسل لك رمزاً من 6 أرقام على واتساب.',
+              tr('اكتب رقم جوالك المسجّل في حسابك، ونرسل لك رمزاً من 6 أرقام على واتساب.'),
               style: TextStyle(color: AppColors.muted, height: 1.5),
             ),
           ),
@@ -205,20 +206,21 @@ class _ForgotSheetState extends State<_ForgotSheet> {
             onCountry: (c) => setState(() => _country = c),
             serverError: _fields['phone'],
           ),
-          BusyButton(label: 'إرسال الرمز', busy: _busy, onPressed: _sendCode),
+          BusyButton(label: tr('إرسال الرمز'), busy: _busy, onPressed: _sendCode),
         ];
       case _Step.code:
         return [
           AppField(
             controller: _code,
-            label: 'رمز التحقق (6 أرقام)',
+            label: tr('رمز التحقق (6 أرقام)'),
             keyboard: TextInputType.number,
             ltr: true,
             autofill: const [AutofillHints.oneTimeCode],
             serverError: _fields['code'],
-            validator: (v) => RegExp(r'^\d{6}$').hasMatch(localPhone(v ?? '')) ? null : 'اكتب الرمز المكوّن من 6 أرقام',
+            validator: (v) =>
+                RegExp(r'^\d{6}$').hasMatch(localPhone(v ?? '')) ? null : tr('اكتب الرمز المكوّن من 6 أرقام'),
           ),
-          BusyButton(label: 'تأكيد الرمز', busy: _busy, onPressed: _verify),
+          BusyButton(label: tr('تأكيد الرمز'), busy: _busy, onPressed: _verify),
           TextButton(
             style: TextButton.styleFrom(foregroundColor: AppColors.link),
             onPressed: _busy
@@ -228,7 +230,7 @@ class _ForgotSheetState extends State<_ForgotSheet> {
                     _info = null;
                     _code.clear();
                   }),
-            child: const Text('تغيير الرقم أو إرسال رمز جديد'),
+            child: Text(tr('تغيير الرقم أو إرسال رمز جديد')),
           ),
         ];
       case _Step.password:
@@ -236,11 +238,11 @@ class _ForgotSheetState extends State<_ForgotSheet> {
           PasswordField(controller: _pass, isNew: true, validator: passwordRule, serverError: _fields['password']),
           PasswordField(
             controller: _pass2,
-            label: 'تأكيد كلمة المرور',
+            label: tr('تأكيد كلمة المرور'),
             isNew: true,
-            validator: (v) => v == _pass.text ? null : 'كلمتا المرور غير متطابقتين',
+            validator: (v) => v == _pass.text ? null : tr('كلمتا المرور غير متطابقتين'),
           ),
-          BusyButton(label: 'حفظ كلمة المرور', busy: _busy, onPressed: _save),
+          BusyButton(label: tr('حفظ كلمة المرور'), busy: _busy, onPressed: _save),
         ];
     }
   }

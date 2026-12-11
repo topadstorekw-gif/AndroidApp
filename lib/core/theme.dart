@@ -1,37 +1,71 @@
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// ألوان الموقع نفسها
+/// ألوان الموقع نفسها — ومجموعة ثانية للوضع الليلي (AppColors.dark يضبطه AppPrefs)
 class AppColors {
-  static const header = Color(0xFF131921);
-  static const nav = Color(0xFF232F3E);
-  static const accent = Color(0xFFFEBD69);
-  static const accentDark = Color(0xFFF3A847);
-  static const orange = Color(0xFFFF9900);
-  static const page = Color(0xFFEAEDED);
-  static const text = Color(0xFF0F1111);
-  static const muted = Color(0xFF565959);
-  static const sale = Color(0xFFCC0C39);
-  static const green = Color(0xFF007600);
-  static const link = Color(0xFF007185);
-  static const border = Color(0xFFD5D9D9);
+  AppColors._();
+  static bool dark = false;
+
+  static Color _p(int light, int night) => Color(dark ? night : light);
+
+  static Color get header => _p(0xFF131921, 0xFF0D1117);
+  static Color get nav => _p(0xFF232F3E, 0xFF1C2633);
+  static Color get accent => const Color(0xFFFEBD69);
+  static Color get accentDark => const Color(0xFFF3A847);
+  static Color get orange => const Color(0xFFFF9900);
+  static Color get page => _p(0xFFEAEDED, 0xFF0B0E12);
+  static Color get text => _p(0xFF0F1111, 0xFFE8EAED);
+  static Color get muted => _p(0xFF565959, 0xFF9AA1A9);
+  static Color get sale => _p(0xFFCC0C39, 0xFFFF5C7A);
+  static Color get green => _p(0xFF007600, 0xFF4CCB6E);
+  static Color get link => _p(0xFF007185, 0xFF5BC8DC);
+  static Color get border => _p(0xFFD5D9D9, 0xFF2D3540);
+
+  /// خلفية البطاقات والصفحات البيضاء
+  static Color get card => _p(0xFFFFFFFF, 0xFF161B22);
+
+  /// خلفية رمادية فاتحة (صناديق، شرائح)
+  static Color get soft => _p(0xFFF7F8F8, 0xFF1F252D);
+
+  /// أخضر الخصومات والعروض، برتقالي التنبيهات، أزرق المعلومات
+  static Color get success => _p(0xFF067D62, 0xFF4CCB9A);
+  static Color get warn => _p(0xFFB26A00, 0xFFF0B04A);
+  static Color get info => _p(0xFF0066C0, 0xFF6AB4F5);
+  static Color get infoText => _p(0xFF0B3A66, 0xFFA9CFF5);
+
+  /// خلفيات ملوّنة فاتحة (تنبيه، عرض، معلومة) بنسخة داكنة لليل
+  static Color get warnBg => _p(0xFFFFF7E6, 0xFF2E2614);
+  static Color get warnBgStrong => _p(0xFFFFE9C2, 0xFF3A2E1C);
+  static Color get successBg => _p(0xFFEAF6F2, 0xFF13291F);
+  static Color get infoBg => _p(0xFFF0F7FF, 0xFF132235);
+
+  /// أيقونات القوائم
+  static Color get icon => _p(0xFF232F3E, 0xFFF3A847);
+
+  /// لون الأزرار الأساسية الداكنة (نص أبيض فوقها)
+  static Color get onAccent => const Color(0xFF0F1111);
 }
 
 bool get _apple => defaultTargetPlatform == TargetPlatform.iOS || defaultTargetPlatform == TargetPlatform.macOS;
 
 ThemeData buildTheme() {
+  final dark = AppColors.dark;
   final scheme = ColorScheme.fromSeed(
     seedColor: AppColors.orange,
-    primary: AppColors.nav,
+    brightness: dark ? Brightness.dark : Brightness.light,
+    primary: dark ? AppColors.accent : AppColors.nav,
+    onPrimary: dark ? AppColors.onAccent : Colors.white,
     secondary: AppColors.accent,
-    surface: Colors.white,
+    surface: AppColors.card,
+    onSurface: AppColors.text,
   );
   return ThemeData(
+    brightness: dark ? Brightness.dark : Brightness.light,
     // الآيفون: خط النظام نفسه (SF). أندرويد: Noto Sans Arabic المضمّن في التطبيق (أقرب خط مجاني له)
     fontFamily: _apple ? null : 'NotoSansArabic',
     colorScheme: scheme,
     scaffoldBackgroundColor: AppColors.page,
-    appBarTheme: const AppBarTheme(
+    appBarTheme: AppBarTheme(
       backgroundColor: AppColors.header,
       foregroundColor: Colors.white,
       elevation: 0,
@@ -42,7 +76,7 @@ ThemeData buildTheme() {
       style: FilledButton.styleFrom(
         backgroundColor: AppColors.accent,
         foregroundColor: AppColors.text,
-        disabledBackgroundColor: const Color(0xFFE7E9EC),
+        disabledBackgroundColor: dark ? const Color(0xFF2A3038) : const Color(0xFFE7E9EC),
         minimumSize: const Size.fromHeight(48),
         textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
@@ -50,16 +84,16 @@ ThemeData buildTheme() {
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: Colors.white,
+      fillColor: AppColors.card,
       isDense: true,
       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(8),
-        borderSide: const BorderSide(color: Color(0xFF888C8C)),
+        borderSide: BorderSide(color: dark ? AppColors.border : const Color(0xFF888C8C)),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(8),
-        borderSide: const BorderSide(color: Color(0xFF888C8C)),
+        borderSide: BorderSide(color: dark ? AppColors.border : const Color(0xFF888C8C)),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(8),
@@ -67,7 +101,7 @@ ThemeData buildTheme() {
       ),
     ),
     cardTheme: CardThemeData(
-      color: Colors.white,
+      color: AppColors.card,
       elevation: 0,
       margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -76,10 +110,13 @@ ThemeData buildTheme() {
       backgroundColor: AppColors.nav,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
     ),
-    dividerTheme: const DividerThemeData(color: Color(0xFFEAEDED), thickness: 1),
-    listTileTheme: const ListTileThemeData(iconColor: AppColors.nav),
+    dividerTheme: DividerThemeData(color: dark ? AppColors.border : const Color(0xFFEAEDED), thickness: 1),
+    listTileTheme: ListTileThemeData(iconColor: dark ? AppColors.accent : AppColors.nav, textColor: AppColors.text),
+    bottomSheetTheme: BottomSheetThemeData(backgroundColor: AppColors.card),
+    dialogTheme: DialogThemeData(backgroundColor: AppColors.card),
+    popupMenuTheme: PopupMenuThemeData(color: AppColors.card),
     navigationBarTheme: NavigationBarThemeData(
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.card,
       indicatorColor: AppColors.accent.withValues(alpha: 0.45),
       labelTextStyle: WidgetStateProperty.all(const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
     ),

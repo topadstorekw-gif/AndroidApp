@@ -22,8 +22,8 @@ class AppBottomBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      decoration: const BoxDecoration(
-        color: Colors.white,
+      decoration: BoxDecoration(
+        color: AppColors.card,
         boxShadow: [BoxShadow(color: Color(0x1A000000), blurRadius: 16, offset: Offset(0, -3))],
       ),
       child: SafeArea(
@@ -70,7 +70,7 @@ class _Tab extends StatelessWidget {
               width: selected ? 54 : 40,
               height: 30,
               decoration: BoxDecoration(
-                color: selected ? const Color(0xFFFFE9C2) : Colors.transparent,
+                color: selected ? AppColors.warnBgStrong : Colors.transparent,
                 borderRadius: BorderRadius.circular(15),
               ),
               alignment: Alignment.center,

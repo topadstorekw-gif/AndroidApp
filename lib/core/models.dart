@@ -1,19 +1,22 @@
+import 'i18n.dart';
+
 double toD(dynamic v) => v is num ? v.toDouble() : double.tryParse('$v') ?? 0;
 double? toDN(dynamic v) => v == null ? null : toD(v);
 int toI(dynamic v) => v is num ? v.toInt() : int.tryParse('$v') ?? 0;
 String toS(dynamic v) => v == null ? '' : '$v';
 List<Map<String, dynamic>> toList(dynamic v) =>
     v is List ? v.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList() : [];
+Map<String, dynamic> toMap(dynamic v) => v is Map ? Map<String, dynamic>.from(v) : {};
 
 /// السعر بالدينار الكويتي بثلاث خانات، مثل الموقع
-String kwd(num n) => '${n.toStringAsFixed(3)} د.ك';
+String kwd(num n) => L.en ? 'KWD ${n.toStringAsFixed(3)}' : '${n.toStringAsFixed(3)} د.ك';
 
 /// منتج في القوائم والبطاقات
 class Product {
   Product({
     required this.id,
     required this.slug,
-    required this.name,
+    required String name,
     required this.price,
     this.old,
     required this.stock,
@@ -21,11 +24,16 @@ class Product {
     this.brand = '',
     this.subs = const [],
     this.created = '',
-  });
+    this.preorder = false,
+    this.nameEn = '',
+  }) : nameAr = name;
 
   final int id;
   final String slug;
-  final String name;
+
+  /// الاسم العربي، و name يرجع الإنجليزي إذا كانت لغة التطبيق إنجليزية وله اسم إنجليزي
+  final String nameAr;
+  String get name => pickName(nameAr, nameEn);
   final double price;
   final double? old;
   final int stock;
@@ -34,19 +42,27 @@ class Product {
   final List<int> subs;
   final String created;
 
+  /// الحجز المسبق: المنتج نافد لكن يمكن طلبه ويُشحن عند توفره
+  final bool preorder;
+  final String nameEn;
+
   bool get inStock => stock > 0;
+  bool get canBuy => stock > 0 || preorder;
+  bool get isPreorder => stock <= 0 && preorder;
   bool get onSale => old != null && old! > price;
   int get discountPercent => onSale ? (((old! - price) / old!) * 100).round() : 0;
 
   Map<String, dynamic> toJson() => {
     'id': id,
     'slug': slug,
-    'name': name,
+    'name': nameAr,
     'price': price,
     'old': old,
     'stock': stock,
     'image': image,
     'brand': brand,
+    'preorder': preorder,
+    'name_en': nameEn,
   };
 
   factory Product.fromJson(Map<String, dynamic> j) => Product(
@@ -60,6 +76,8 @@ class Product {
     brand: j['brand'] is String ? j['brand'] as String : '',
     subs: j['subs'] is List ? (j['subs'] as List).map(toI).toList() : const [],
     created: toS(j['created']),
+    preorder: j['preorder'] == true,
+    nameEn: toS(j['name_en']),
   );
 }
 
@@ -68,7 +86,7 @@ class ProductDetail {
   ProductDetail({
     required this.id,
     required this.slug,
-    required this.name,
+    required String name,
     required this.nameEn,
     required this.shortDescription,
     required this.description,
@@ -85,11 +103,14 @@ class ProductDetail {
     required this.categories,
     this.ratingAvg,
     this.ratingCount = 0,
-  });
+    this.preorder = false,
+    this.preorderNote = '',
+  }) : nameAr = name;
 
   final int id;
   final String slug;
-  final String name;
+  final String nameAr;
+  String get name => pickName(nameAr, nameEn);
   final String nameEn;
   final String shortDescription;
   final String description;
@@ -110,18 +131,25 @@ class ProductDetail {
   final int ratingCount;
   bool get hasReviews => ratingAvg != null;
 
+  final bool preorder;
+  final String preorderNote;
+
   bool get inStock => stock > 0;
+  bool get isPreorder => stock <= 0 && preorder;
+  bool get canBuy => stock > 0 || preorder;
   bool get onSale => old != null && old! > price;
   int get discountPercent => onSale ? (((old! - price) / old!) * 100).round() : 0;
 
   Product toProduct() => Product(
     id: id,
     slug: slug,
-    name: name,
+    name: nameAr,
     price: price,
     old: old,
     stock: stock,
     image: images.isEmpty ? '' : images.first,
+    preorder: preorder,
+    nameEn: nameEn,
   );
 
   factory ProductDetail.fromJson(Map<String, dynamic> j) {
@@ -149,6 +177,8 @@ class ProductDetail {
       categories: toList(j['categories']),
       ratingAvg: j['rating'] is Map ? toD((j['rating'] as Map)['average']) : null,
       ratingCount: j['rating'] is Map ? toI((j['rating'] as Map)['count']) : 0,
+      preorder: j['preorder'] == true,
+      preorderNote: toS(j['preorder_note']),
     );
   }
 }

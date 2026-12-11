@@ -6,6 +6,8 @@ import 'package:local_auth/local_auth.dart';
 import 'package:local_auth_android/local_auth_android.dart';
 import 'package:local_auth_darwin/local_auth_darwin.dart';
 
+import 'i18n.dart';
+
 /// الدخول بالبصمة أو بصمة الوجه:
 /// بعد دخول ناجح بكلمة المرور نسأل العميل إن أراد التفعيل، فنحفظ بيانات الدخول مشفّرة في خزنة الجوال
 /// (Keychain على الآيفون، Keystore على أندرويد)، ولا تُقرأ إلا بعد نجاح البصمة.
@@ -30,9 +32,9 @@ class Biometric {
   static Future<String> label() async {
     try {
       final types = await _auth.getAvailableBiometrics();
-      if (types.contains(BiometricType.face)) return 'بصمة الوجه';
+      if (types.contains(BiometricType.face)) return tr('بصمة الوجه');
     } catch (_) {}
-    return 'البصمة';
+    return tr('البصمة');
   }
 
   /// بيانات الدخول المحفوظة (بدون كلمة المرور) لعرض «ادخل كـ …»
@@ -63,15 +65,15 @@ class Biometric {
   static Future<Map<String, dynamic>?> unlock() async {
     try {
       final ok = await _auth.authenticate(
-        localizedReason: 'سجّل دخولك إلى توباد',
+        localizedReason: tr('سجّل دخولك إلى توباد'),
         biometricOnly: true,
-        authMessages: const [
+        authMessages: [
           AndroidAuthMessages(
             signInTitle: 'الدخول إلى توباد',
-            signInHint: 'ضع إصبعك على مستشعر البصمة',
-            cancelButton: 'إلغاء',
+            signInHint: tr('ضع إصبعك على مستشعر البصمة'),
+            cancelButton: tr('إلغاء'),
           ),
-          IOSAuthMessages(localizedFallbackTitle: 'استخدم كلمة المرور'),
+          IOSAuthMessages(localizedFallbackTitle: tr('استخدم كلمة المرور')),
         ],
       );
       if (!ok) return null;

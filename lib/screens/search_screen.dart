@@ -3,9 +3,11 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/api.dart';
+import '../core/i18n.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
 import '../widgets/common.dart';
+import '../widgets/filter_sheet.dart';
 import '../widgets/product_card.dart';
 import '../widgets/voice_search.dart';
 import 'listing_screen.dart';
@@ -32,6 +34,7 @@ class _SearchScreenState extends State<SearchScreen> {
   String _query = '';
   List<Product> _products = [];
   List<Map<String, dynamic>> _categories = [];
+  final _filter = ProductFilter();
 
   @override
   void initState() {
@@ -102,7 +105,7 @@ class _SearchScreenState extends State<SearchScreen> {
           onChanged: _onChanged,
           onSubmitted: _search,
           decoration: InputDecoration(
-            hintText: 'ابحث عن منتج، علامة أو قسم',
+            hintText: tr('ابحث عن منتج، علامة أو قسم'),
             prefixIcon: const Icon(Icons.search),
             suffixIcon: Row(
               mainAxisSize: MainAxisSize.min,
@@ -134,18 +137,18 @@ class _SearchScreenState extends State<SearchScreen> {
     if (_loading && _products.isEmpty) return const LoadingView();
     if (_error != null) return ErrorView(message: _error!, onRetry: () => _search(_controller.text));
     if (_query.isEmpty) {
-      return const Center(
-        child: Text('اكتب اسم المنتج أو العلامة التجارية', style: TextStyle(color: AppColors.muted)),
+      return Center(
+        child: Text(tr('اكتب اسم المنتج أو العلامة التجارية'), style: TextStyle(color: AppColors.muted)),
       );
     }
     if (_products.isEmpty && _categories.isEmpty) {
       return Center(
-        child: Text('لا توجد نتائج لـ «$_query»', style: const TextStyle(color: AppColors.muted, fontSize: 15)),
+        child: Text(tr('لا توجد نتائج لـ «{0}»', [_query]), style: TextStyle(color: AppColors.muted, fontSize: 15)),
       );
     }
     return ListView(
       children: [
-        if (_loading) const LinearProgressIndicator(color: AppColors.orange, minHeight: 2),
+        if (_loading) LinearProgressIndicator(color: AppColors.orange, minHeight: 2),
         if (_categories.isNotEmpty)
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
@@ -162,11 +165,13 @@ class _SearchScreenState extends State<SearchScreen> {
               ],
             ),
           ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
-          child: Text('${_products.length} منتج', style: const TextStyle(fontWeight: FontWeight.w700)),
+        FilterBar(
+          count: _filter.apply(_products).length,
+          filter: _filter,
+          all: _products,
+          onChanged: () => setState(() {}),
         ),
-        ProductGrid(products: _products, shrink: true),
+        ProductGrid(products: _filter.apply(_products), shrink: true),
       ],
     );
   }

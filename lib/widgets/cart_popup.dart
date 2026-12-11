@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../core/cart.dart';
+import '../core/i18n.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
 import '../screens/cart_screen.dart';
@@ -101,7 +102,7 @@ class _CartPopupViewState extends State<_CartPopupView> with TickerProviderState
       left: 12,
       right: 12,
       child: Directionality(
-        textDirection: TextDirection.rtl,
+        textDirection: L.en ? TextDirection.ltr : TextDirection.rtl,
         child: SlideTransition(
           position: Tween(begin: const Offset(0, -1.3), end: Offset.zero).animate(slide),
           child: FadeTransition(
@@ -119,7 +120,7 @@ class _CartPopupViewState extends State<_CartPopupView> with TickerProviderState
                 onTapUp: (_) => _timer.forward(),
                 onTapCancel: () => _timer.forward(),
                 child: Material(
-                  color: Colors.white,
+                  color: AppColors.card,
                   elevation: 12,
                   shadowColor: const Color(0x55000000),
                   borderRadius: BorderRadius.circular(16),
@@ -135,20 +136,20 @@ class _CartPopupViewState extends State<_CartPopupView> with TickerProviderState
                             Container(
                               width: 24,
                               height: 24,
-                              decoration: const BoxDecoration(color: AppColors.green, shape: BoxShape.circle),
+                              decoration: BoxDecoration(color: AppColors.green, shape: BoxShape.circle),
                               child: const Icon(Icons.check_rounded, size: 17, color: Colors.white),
                             ),
                             const SizedBox(width: 8),
-                            const Expanded(
+                            Expanded(
                               child: Text(
-                                'تمت الإضافة إلى السلة بنجاح',
+                                tr('تمت الإضافة إلى السلة بنجاح'),
                                 style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5, height: 1.3),
                               ),
                             ),
                             IconButton(
-                              tooltip: 'إغلاق',
+                              tooltip: tr('إغلاق'),
                               visualDensity: VisualDensity.compact,
-                              icon: const Icon(Icons.close_rounded, size: 20, color: AppColors.muted),
+                              icon: Icon(Icons.close_rounded, size: 20, color: AppColors.muted),
                               onPressed: _close,
                             ),
                           ],
@@ -162,10 +163,7 @@ class _CartPopupViewState extends State<_CartPopupView> with TickerProviderState
                               width: 58,
                               height: 58,
                               padding: const EdgeInsets.all(4),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFF7F8F8),
-                                borderRadius: BorderRadius.circular(10),
-                              ),
+                              decoration: BoxDecoration(color: AppColors.soft, borderRadius: BorderRadius.circular(10)),
                               child: NetImage(p.image),
                             ),
                             const SizedBox(width: 10),
@@ -189,8 +187,8 @@ class _CartPopupViewState extends State<_CartPopupView> with TickerProviderState
                                       if (widget.qty > 1) ...[
                                         const SizedBox(width: 8),
                                         Text(
-                                          'الكمية: ${widget.qty}',
-                                          style: const TextStyle(color: AppColors.muted, fontSize: 12, height: 1.3),
+                                          tr('الكمية: {0}', [widget.qty]),
+                                          style: TextStyle(color: AppColors.muted, fontSize: 12, height: 1.3),
                                         ),
                                       ],
                                     ],
@@ -209,13 +207,13 @@ class _CartPopupViewState extends State<_CartPopupView> with TickerProviderState
                               child: OutlinedButton(
                                 style: OutlinedButton.styleFrom(
                                   foregroundColor: AppColors.text,
-                                  side: const BorderSide(color: AppColors.border),
+                                  side: BorderSide(color: AppColors.border),
                                   minimumSize: const Size.fromHeight(40),
                                   shape: const StadiumBorder(),
                                   textStyle: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
                                 ),
                                 onPressed: _close,
-                                child: const Text('متابعة التسوق'),
+                                child: Text(tr('متابعة التسوق')),
                               ),
                             ),
                             const SizedBox(width: 10),
@@ -231,7 +229,7 @@ class _CartPopupViewState extends State<_CartPopupView> with TickerProviderState
                                   _close();
                                   widget.onCart();
                                 },
-                                child: Text('التوجه للسلة (${widget.cartCount})'),
+                                child: Text(tr('التوجه للسلة ({0})', [widget.cartCount])),
                               ),
                             ),
                           ],
@@ -244,7 +242,7 @@ class _CartPopupViewState extends State<_CartPopupView> with TickerProviderState
                           value: 1 - _timer.value,
                           minHeight: 3,
                           color: AppColors.orange,
-                          backgroundColor: const Color(0xFFF2F4F5),
+                          backgroundColor: AppColors.soft,
                         ),
                       ),
                     ],

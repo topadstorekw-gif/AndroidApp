@@ -1,23 +1,32 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:quick_actions/quick_actions.dart';
 
 import 'core/api.dart';
 import 'core/auth.dart';
 import 'core/cart.dart';
 import 'core/config.dart';
 import 'core/deep_links.dart';
+import 'core/i18n.dart';
 import 'core/library.dart';
+import 'core/prefs.dart';
 import 'core/push.dart';
 import 'core/theme.dart';
 import 'screens/account_screen.dart';
 import 'screens/cart_screen.dart';
 import 'screens/categories_screen.dart';
+import 'screens/favorites_screen.dart';
 import 'screens/home_screen.dart';
+import 'screens/search_screen.dart';
+import 'screens/track_screen.dart';
+import 'widgets/app_gate.dart';
 import 'widgets/bottom_bar.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Api.instance.init();
+  await AppPrefs.instance.load(); // الوضع الليلي واللغة
   final cart = Cart();
   final auth = Auth();
   await cart.load();
@@ -27,6 +36,7 @@ Future<void> main() async {
   Push.watchCart(cart); // تذكير السلة المتروكة
   final library = Library();
   await library.load();
+  Push.watchFavorites(library); // تنبيه نزول السعر للمفضلة
   runApp(
     MultiProvider(
       providers: [
@@ -41,26 +51,58 @@ Future<void> main() async {
   DeepLinks.init(); // روابط الموقع المشتركة تفتح في التطبيق
 }
 
-class TopadApp extends StatelessWidget {
+class TopadApp extends StatefulWidget {
   const TopadApp({super.key});
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
-    title: AppConfig.appName,
-    navigatorKey: Push.navigatorKey,
-    debugShowCheckedModeBanner: false,
-    theme: buildTheme(),
-    locale: const Locale('ar'),
-    builder: (context, child) => Directionality(
-      textDirection: TextDirection.rtl,
-      // يوزّع المسافة فوق وتحت النص بالتساوي (الخط العربي يبدو نازلاً بدونها)
-      child: DefaultTextHeightBehavior(
-        textHeightBehavior: const TextHeightBehavior(leadingDistribution: TextLeadingDistribution.even),
-        child: child!,
+  State<TopadApp> createState() => _TopadAppState();
+}
+
+class _TopadAppState extends State<TopadApp> {
+  @override
+  void initState() {
+    super.initState();
+    AppPrefs.instance.addListener(_changed);
+  }
+
+  @override
+  void dispose() {
+    AppPrefs.instance.removeListener(_changed);
+    super.dispose();
+  }
+
+  /// تغيّر الوضع الليلي أو اللغة: الألوان والنصوص تُقرأ عند البناء، فنعيد بناء كل الشاشات المفتوحة
+  void _changed() {
+    setState(() {});
+    void rebuild(Element e) {
+      e.markNeedsBuild();
+      e.visitChildren(rebuild);
+    }
+
+    WidgetsBinding.instance.addPostFrameCallback((_) => (context as Element).visitChildren(rebuild));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final en = AppPrefs.instance.isEnglish;
+    return MaterialApp(
+      title: AppConfig.appName,
+      navigatorKey: Push.navigatorKey,
+      debugShowCheckedModeBanner: false,
+      theme: buildTheme(),
+      themeAnimationDuration: Duration.zero,
+      locale: Locale(en ? 'en' : 'ar'),
+      builder: (context, child) => Directionality(
+        textDirection: en ? TextDirection.ltr : TextDirection.rtl,
+        // يوزّع المسافة فوق وتحت النص بالتساوي (الخط العربي يبدو نازلاً بدونها)
+        child: DefaultTextHeightBehavior(
+          textHeightBehavior: const TextHeightBehavior(leadingDistribution: TextLeadingDistribution.even),
+          child: AppGate(child: child!),
+        ),
       ),
-    ),
-    home: const Shell(),
-  );
+      home: const Shell(),
+    );
+  }
 }
 
 /// التبويبات: الرئيسية، الأقسام، السلة، حسابي
@@ -76,6 +118,55 @@ class _ShellState extends State<Shell> {
   final _visited = <int>{0};
 
   static const _pages = [HomeScreen(), CategoriesScreen(), CartScreen(inTab: true), AccountScreen()];
+
+  @override
+  void initState() {
+    super.initState();
+    _initShortcuts();
+    AppPrefs.instance.addListener(_initShortcuts); // تتغير أسماؤها مع اللغة
+  }
+
+  @override
+  void dispose() {
+    AppPrefs.instance.removeListener(_initShortcuts);
+    super.dispose();
+  }
+
+  /// اختصارات أيقونة التطبيق (ضغطة مطوّلة على الأيقونة): بحث، السلة، تتبع الطلب، المفضلة
+  void _initShortcuts() {
+    if (kIsWeb) return;
+    try {
+      const qa = QuickActions();
+      qa.initialize(_shortcut);
+      qa.setShortcutItems([
+        ShortcutItem(type: 'search', localizedTitle: tr('بحث'), icon: 'ic_sc_search'),
+        ShortcutItem(type: 'cart', localizedTitle: tr('السلة'), icon: 'ic_sc_cart'),
+        ShortcutItem(type: 'track', localizedTitle: tr('تتبع طلبك'), icon: 'ic_sc_track'),
+        ShortcutItem(type: 'favorites', localizedTitle: tr('المفضلة'), icon: 'ic_sc_favorite'),
+      ]);
+    } catch (_) {}
+  }
+
+  void _shortcut(String type) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final ctx = Push.navigatorKey.currentContext;
+      if (ctx == null || !mounted) return;
+      Navigator.of(ctx).popUntil((r) => r.isFirst);
+      switch (type) {
+        case 'search':
+          openSearch(ctx);
+        case 'cart':
+          setState(() {
+            _tab = 2;
+            _visited.add(2);
+          });
+        case 'track':
+          Navigator.of(ctx).push(MaterialPageRoute(builder: (_) => const TrackOrderScreen()));
+        case 'favorites':
+          Navigator.of(ctx).push(MaterialPageRoute(builder: (_) => const FavoritesScreen()));
+      }
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -97,10 +188,10 @@ class _ShellState extends State<Shell> {
             _visited.add(i);
           }),
           items: [
-            const BottomItem(Icons.home_outlined, Icons.home_rounded, 'الرئيسية'),
-            const BottomItem(Icons.grid_view_outlined, Icons.grid_view_rounded, 'الأقسام'),
-            BottomItem(Icons.shopping_cart_outlined, Icons.shopping_cart_rounded, 'السلة', badge: count),
-            const BottomItem(Icons.person_outline_rounded, Icons.person_rounded, 'حسابي'),
+            BottomItem(Icons.home_outlined, Icons.home_rounded, tr('الرئيسية')),
+            BottomItem(Icons.grid_view_outlined, Icons.grid_view_rounded, tr('الأقسام')),
+            BottomItem(Icons.shopping_cart_outlined, Icons.shopping_cart_rounded, tr('السلة'), badge: count),
+            BottomItem(Icons.person_outline_rounded, Icons.person_rounded, tr('حسابي')),
           ],
         ),
       ),

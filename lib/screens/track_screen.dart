@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../core/api.dart';
+import '../core/i18n.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
 import '../widgets/common.dart';
@@ -108,7 +109,7 @@ class _TrackOrderScreenState extends State<TrackOrderScreen> {
   Widget build(BuildContext context) {
     final orders = _orders;
     return Scaffold(
-      appBar: AppBar(title: const Text('تتبع طلبك')),
+      appBar: AppBar(title: Text(tr('تتبع طلبك'))),
       body: ListView(
         padding: const EdgeInsets.all(12),
         children: [
@@ -117,7 +118,7 @@ class _TrackOrderScreenState extends State<TrackOrderScreen> {
               children: [
                 Expanded(
                   child: Text(
-                    orders.isEmpty ? 'لا توجد طلبات' : 'طلباتك (${orders.length})',
+                    orders.isEmpty ? tr('لا توجد طلبات') : tr('طلباتك ({0})', [orders.length]),
                     style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
                   ),
                 ),
@@ -128,7 +129,7 @@ class _TrackOrderScreenState extends State<TrackOrderScreen> {
                     _codeSent = false;
                     _code.clear();
                   }),
-                  child: const Text('بحث جديد'),
+                  child: Text(tr('بحث جديد')),
                 ),
               ],
             ),
@@ -141,16 +142,16 @@ class _TrackOrderScreenState extends State<TrackOrderScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Text(
-                      'اعرف حالة طلبك ورقم تتبع الشحنة',
+                    Text(
+                      tr('اعرف حالة طلبك ورقم تتبع الشحنة'),
                       style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
                     ),
                     const SizedBox(height: 12),
                     SegmentedButton<bool>(
                       showSelectedIcon: false,
-                      segments: const [
-                        ButtonSegment(value: true, label: Text('برقم الطلب')),
-                        ButtonSegment(value: false, label: Text('بدون رقم الطلب')),
+                      segments: [
+                        ButtonSegment(value: true, label: Text(tr('برقم الطلب'))),
+                        ButtonSegment(value: false, label: Text(tr('بدون رقم الطلب'))),
                       ],
                       selected: {_withNumber},
                       onSelectionChanged: (v) => setState(() {
@@ -175,53 +176,53 @@ class _TrackOrderScreenState extends State<TrackOrderScreen> {
   List<Widget> _numberForm() => [
     AppField(
       controller: _order,
-      label: 'رقم الطلب',
-      hint: 'مثال: 482915',
+      label: tr('رقم الطلب'),
+      hint: tr('مثال: 482915'),
       keyboard: TextInputType.number,
       ltr: true,
       action: TextInputAction.next,
     ),
     AppField(
       controller: _contact,
-      label: 'الجوال أو البريد المستخدم في الطلب',
-      hint: '9xxxxxxx أو name@email.com',
+      label: tr('الجوال أو البريد المستخدم في الطلب'),
+      hint: tr('9xxxxxxx أو name@email.com'),
       keyboard: TextInputType.emailAddress,
       ltr: true,
     ),
-    BusyButton(label: 'تتبع الطلب', busy: _busy, onPressed: _lookup),
+    BusyButton(label: tr('تتبع الطلب'), busy: _busy, onPressed: _lookup),
   ];
 
   List<Widget> _codeForm() => [
-    const Padding(
+    Padding(
       padding: EdgeInsets.only(bottom: 12),
       child: Text(
-        'نسيت رقم الطلب؟ أدخل جوالك أو بريدك وسنرسل لك رمز تحقق (واتساب للجوال) لعرض كل طلباتك.',
+        tr('نسيت رقم الطلب؟ أدخل جوالك أو بريدك وسنرسل لك رمز تحقق (واتساب للجوال) لعرض كل طلباتك.'),
         style: TextStyle(color: AppColors.muted, height: 1.5),
       ),
     ),
     AppField(
       controller: _contact2,
-      label: 'الجوال أو البريد الإلكتروني',
-      hint: '9xxxxxxx أو name@email.com',
+      label: tr('الجوال أو البريد الإلكتروني'),
+      hint: tr('9xxxxxxx أو name@email.com'),
       keyboard: TextInputType.emailAddress,
       ltr: true,
     ),
     if (_codeSent) ...[
       AppField(
         controller: _code,
-        label: 'رمز التحقق (6 أرقام)',
+        label: tr('رمز التحقق (6 أرقام)'),
         keyboard: TextInputType.number,
         ltr: true,
         autofill: const [AutofillHints.oneTimeCode],
       ),
-      BusyButton(label: 'تأكيد الرمز', busy: _busy, onPressed: _verify),
+      BusyButton(label: tr('تأكيد الرمز'), busy: _busy, onPressed: _verify),
       TextButton(
         style: TextButton.styleFrom(foregroundColor: AppColors.link),
         onPressed: _busy ? null : _send,
-        child: const Text('إرسال رمز جديد'),
+        child: Text(tr('إرسال رمز جديد')),
       ),
     ] else
-      BusyButton(label: 'إرسال الرمز', busy: _busy, onPressed: _send),
+      BusyButton(label: tr('إرسال الرمز'), busy: _busy, onPressed: _send),
   ];
 
   Widget _orderCard(Map<String, dynamic> o) {
@@ -239,7 +240,7 @@ class _TrackOrderScreenState extends State<TrackOrderScreen> {
             children: [
               Row(
                 children: [
-                  Text('الطلب $n', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                  Text(tr('الطلب {0}', [n]), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
                   const Spacer(),
                   StatusChip(status: toS(o['status']), label: toS(o['status_ar'])),
                 ],
@@ -249,8 +250,8 @@ class _TrackOrderScreenState extends State<TrackOrderScreen> {
                 children: [
                   Expanded(
                     child: Text(
-                      '${orderDate(toS(o['created_at']))} · ${toI(o['items'])} منتج',
-                      style: const TextStyle(color: AppColors.muted, fontSize: 12.5),
+                      tr('{0} · {1} منتج', [orderDate(toS(o['created_at'])), toI(o['items'])]),
+                      style: TextStyle(color: AppColors.muted, fontSize: 12.5),
                     ),
                   ),
                   if (_opening == n)
@@ -261,9 +262,9 @@ class _TrackOrderScreenState extends State<TrackOrderScreen> {
               ),
               if (ship != null) ...[const SizedBox(height: 10), ShipmentBox(shipment: ship, compact: true)],
               const SizedBox(height: 6),
-              const Align(
+              Align(
                 alignment: AlignmentDirectional.centerEnd,
-                child: Text('عرض التفاصيل ←', style: TextStyle(color: AppColors.link, fontSize: 13)),
+                child: Text(tr('عرض التفاصيل ←'), style: TextStyle(color: AppColors.link, fontSize: 13)),
               ),
             ],
           ),

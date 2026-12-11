@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../core/i18n.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
 import 'common.dart';
@@ -45,7 +46,7 @@ class CategoryTile extends StatelessWidget {
         AspectRatio(
           aspectRatio: 1,
           child: Container(
-            decoration: BoxDecoration(color: const Color(0xFFF3F4F6), borderRadius: BorderRadius.circular(12)),
+            decoration: BoxDecoration(color: AppColors.soft, borderRadius: BorderRadius.circular(12)),
             padding: const EdgeInsets.all(6),
             child: NetImage(image),
           ),
@@ -83,7 +84,7 @@ class BrandGridTile extends StatelessWidget {
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: const Color(0xFFE7E9EC)),
+              border: Border.all(color: AppColors.border),
             ),
             padding: const EdgeInsets.all(8),
             alignment: Alignment.center,
@@ -105,7 +106,7 @@ class BrandGridTile extends StatelessWidget {
           style: const TextStyle(fontSize: 11.5, height: 1.3, fontWeight: FontWeight.w500),
         ),
         if (showCount)
-          Text('${brand.count} منتج', style: const TextStyle(fontSize: 10.5, height: 1.2, color: AppColors.muted)),
+          Text(tr('{0} منتج', [brand.count]), style: TextStyle(fontSize: 10.5, height: 1.2, color: AppColors.muted)),
       ],
     ),
   );

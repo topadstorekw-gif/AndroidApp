@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/i18n.dart';
 import '../core/links.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
@@ -83,8 +84,8 @@ class _HomeSliderState extends State<HomeSlider> {
       width: double.infinity,
       height: double.infinity,
       fadeInDuration: const Duration(milliseconds: 150),
-      placeholder: (_, _) => const ColoredBox(color: Color(0xFFDFE3E3)),
-      errorWidget: (_, _, _) => const ColoredBox(color: Color(0xFFDFE3E3)),
+      placeholder: (_, _) => ColoredBox(color: AppColors.soft),
+      errorWidget: (_, _, _) => ColoredBox(color: AppColors.soft),
     );
     // حركات الانتقال التي يختارها المدير (الأساسية منها)
     switch (_effect) {
@@ -242,7 +243,7 @@ class _Card extends StatelessWidget {
     final perRow = wide ? 4 : 2;
     return Container(
       padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8)),
+      decoration: BoxDecoration(color: AppColors.card, borderRadius: BorderRadius.circular(8)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -267,9 +268,9 @@ class _Card extends StatelessWidget {
           if (link.isNotEmpty)
             InkWell(
               onTap: () => openLink(context, link),
-              child: const Padding(
+              child: Padding(
                 padding: EdgeInsets.only(top: 8, bottom: 2),
-                child: Text('عرض المزيد', style: TextStyle(color: AppColors.link, fontSize: 13)),
+                child: Text(tr('عرض المزيد'), style: TextStyle(color: AppColors.link, fontSize: 13)),
               ),
             ),
         ],

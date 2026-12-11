@@ -1,12 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 
+import '../core/i18n.dart';
 import '../core/theme.dart';
 
 /// البحث الصوتي 🎤: نافذة «تكلّم الآن» تحوّل الكلام العربي إلى نص (خدمة التعرف على الكلام في الجوال)
 Future<String?> listenForSearch(BuildContext context) => showModalBottomSheet<String>(
   context: context,
-  backgroundColor: Colors.white,
+  backgroundColor: AppColors.card,
   shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
   builder: (_) => const _VoiceSheet(),
 );
@@ -20,7 +21,7 @@ class VoiceSearchButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => IconButton(
-    tooltip: 'البحث بالصوت',
+    tooltip: tr('البحث بالصوت'),
     icon: Icon(Icons.mic_none_rounded, color: color),
     onPressed: () async {
       final t = await listenForSearch(context);
@@ -63,8 +64,8 @@ class _VoiceSheetState extends State<_VoiceSheet> with SingleTickerProviderState
           setState(() {
             _listening = false;
             _error = e.errorMsg.contains('no_match') || e.errorMsg.contains('speech_timeout')
-                ? 'لم أسمع شيئاً. اضغط على الميكروفون وجرّب مرة ثانية.'
-                : 'تعذّر التعرف على الصوت. حاول مرة أخرى.';
+                ? tr('لم أسمع شيئاً. اضغط على الميكروفون وجرّب مرة ثانية.')
+                : tr('تعذّر التعرف على الصوت. حاول مرة أخرى.');
           });
         },
         onStatus: (s) {
@@ -77,7 +78,7 @@ class _VoiceSheetState extends State<_VoiceSheet> with SingleTickerProviderState
       );
       if (!ok) {
         if (mounted) {
-          setState(() => _error = 'البحث الصوتي غير متاح. اسمح للتطبيق باستخدام الميكروفون من إعدادات الجوال.');
+          setState(() => _error = tr('البحث الصوتي غير متاح. اسمح للتطبيق باستخدام الميكروفون من إعدادات الجوال.'));
         }
         return;
       }
@@ -106,7 +107,7 @@ class _VoiceSheetState extends State<_VoiceSheet> with SingleTickerProviderState
         ),
       );
     } catch (_) {
-      if (mounted) setState(() => _error = 'البحث الصوتي غير متاح على هذا الجهاز.');
+      if (mounted) setState(() => _error = tr('البحث الصوتي غير متاح على هذا الجهاز.'));
     }
   }
 
@@ -128,12 +129,12 @@ class _VoiceSheetState extends State<_VoiceSheet> with SingleTickerProviderState
         children: [
           Text(
             textAlign: TextAlign.center,
-            _error != null ? 'البحث بالصوت' : (_listening ? 'تكلّم الآن…' : 'جاري التجهيز…'),
+            _error != null ? tr('البحث بالصوت') : (_listening ? tr('تكلّم الآن…') : tr('جاري التجهيز…')),
             style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 6),
-          const Text(
-            'قل اسم المنتج، مثل: «سماعة بلوتوث»',
+          Text(
+            tr('قل اسم المنتج، مثل: «سماعة بلوتوث»'),
             textAlign: TextAlign.center,
             style: TextStyle(color: AppColors.muted),
           ),
@@ -172,7 +173,7 @@ class _VoiceSheetState extends State<_VoiceSheet> with SingleTickerProviderState
             Text(
               _error!,
               textAlign: TextAlign.center,
-              style: const TextStyle(color: AppColors.sale, height: 1.5),
+              style: TextStyle(color: AppColors.sale, height: 1.5),
             )
           else
             Text(

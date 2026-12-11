@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../core/cart.dart';
+import '../core/i18n.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
 import '../screens/product_screen.dart';
@@ -22,7 +23,7 @@ class ProductCard extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: const BorderSide(color: Color(0xFFE7E9EC)),
+        side: BorderSide(color: AppColors.border),
       ),
       child: InkWell(
         onTap: () => openProduct(context, p.slug, preview: p),
@@ -49,13 +50,26 @@ class ProductCard extends StatelessWidget {
                         ),
                       ),
                     ),
-                  if (!p.inStock)
+                  if (p.isPreorder)
+                    PositionedDirectional(
+                      bottom: 6,
+                      start: 6,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(color: AppColors.warn, borderRadius: BorderRadius.circular(6)),
+                        child: Text(
+                          tr('حجز مسبق'),
+                          style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                    )
+                  else if (!p.inStock)
                     Positioned.fill(
                       child: Container(
-                        color: Colors.white.withValues(alpha: 0.6),
+                        color: AppColors.card.withValues(alpha: 0.6),
                         alignment: Alignment.center,
-                        child: const Text(
-                          'نفدت الكمية',
+                        child: Text(
+                          tr('نفدت الكمية'),
                           style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.sale),
                         ),
                       ),
@@ -82,7 +96,7 @@ class ProductCard extends StatelessWidget {
                         Expanded(
                           child: PriceView(price: p.price, old: p.old, size: 15),
                         ),
-                        if (p.inStock) _AddButton(product: p),
+                        if (p.canBuy) _AddButton(product: p),
                       ],
                     ),
                   ],
@@ -116,10 +130,10 @@ class _AddButton extends StatelessWidget {
             if (added > 0) {
               CartPopup.show(context, product: product);
             } else {
-              toast(context, 'لا توجد كمية إضافية متوفرة');
+              toast(context, tr('لا توجد كمية إضافية متوفرة'));
             }
           },
-          child: const Icon(Icons.add_shopping_cart, size: 19, color: AppColors.text),
+          child: Icon(Icons.add_shopping_cart, size: 19, color: AppColors.text),
         ),
       ),
     );

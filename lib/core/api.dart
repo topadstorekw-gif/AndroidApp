@@ -1,9 +1,13 @@
+import 'dart:io' show Platform;
+
 import 'package:cookie_jar/cookie_jar.dart';
 import 'package:dio/dio.dart';
 import 'package:dio_cookie_manager/dio_cookie_manager.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:path_provider/path_provider.dart';
 
 import 'config.dart';
+import 'i18n.dart';
 
 /// خطأ من الخادم برسالة عربية جاهزة للعرض
 class ApiException implements Exception {
@@ -46,12 +50,26 @@ class Api {
         baseUrl: '${AppConfig.baseUrl}/api/',
         connectTimeout: const Duration(seconds: 15),
         receiveTimeout: const Duration(seconds: 25),
-        headers: {'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest'},
+        headers: {
+          'Accept': 'application/json',
+          'X-Requested-With': 'XMLHttpRequest',
+          // يعرف المتجر أن الطلب من التطبيق (إحصاءات «طلبات التطبيق» في لوحة التحكم)
+          if (!kIsWeb && (Platform.isAndroid || Platform.isIOS)) 'X-App-Platform': Platform.isIOS ? 'ios' : 'android',
+        },
         responseType: ResponseType.json,
         validateStatus: (_) => true,
       ),
     );
     _dio.interceptors.add(CookieManager(_jar));
+    // لغة التطبيق (المتجر يرد بالعربي حالياً، وهذا يجهّزه للرد بالإنجليزية)
+    _dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (o, h) {
+          o.headers['Accept-Language'] = L.en ? 'en' : 'ar';
+          h.next(o);
+        },
+      ),
+    );
   }
 
   Future<String?> _xsrf() async {
@@ -94,7 +112,7 @@ class Api {
         options: Options(method: method, headers: headers),
       );
     } on DioException {
-      throw ApiException('تعذّر الاتصال بالخادم. تحقق من الإنترنت وحاول مرة أخرى.');
+      throw ApiException(tr('تعذّر الاتصال بالخادم. تحقق من الإنترنت وحاول مرة أخرى.'));
     }
     final status = res.statusCode ?? 500;
     final data = res.data is Map ? Map<String, dynamic>.from(res.data as Map) : <String, dynamic>{};
@@ -106,7 +124,7 @@ class Api {
     if (status >= 400) {
       final err = data['error'] is Map ? data['error'] as Map : const {};
       throw ApiException(
-        (err['message'] ?? data['message'] ?? 'حدث خطأ. حاول مرة أخرى.').toString(),
+        (err['message'] ?? data['message'] ?? tr('حدث خطأ. حاول مرة أخرى.')).toString(),
         status: status,
         code: err['code']?.toString(),
         issues: err['issues'] is List ? err['issues'] as List : const [],
@@ -131,7 +149,7 @@ class Api {
       if ((res.statusCode ?? 500) >= 400 || !ct.contains(type) || res.data == null) return null;
       return res.data;
     } on DioException {
-      throw ApiException('تعذّر الاتصال بالخادم. تحقق من الإنترنت وحاول مرة أخرى.');
+      throw ApiException(tr('تعذّر الاتصال بالخادم. تحقق من الإنترنت وحاول مرة أخرى.'));
     }
   }
 

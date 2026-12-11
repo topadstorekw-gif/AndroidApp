@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../core/api.dart';
+import '../core/i18n.dart';
 import '../core/links.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
@@ -100,7 +101,7 @@ class HomeScreen extends StatelessWidget {
         if (products.isEmpty) return const SizedBox.shrink();
         final link = s['link'] as String?;
         return Container(
-          color: Colors.white,
+          color: AppColors.card,
           margin: const EdgeInsets.only(top: 8),
           padding: const EdgeInsets.only(bottom: 12),
           child: Column(
@@ -124,14 +125,14 @@ class HomeScreen extends StatelessWidget {
         final list = brands.where((b) => b.logo.isNotEmpty).toList();
         if (list.isEmpty) return const SizedBox.shrink();
         return Container(
-          color: Colors.white,
+          color: AppColors.card,
           margin: const EdgeInsets.only(top: 8),
           padding: const EdgeInsets.only(bottom: 12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               SectionHeader(
-                title: toS(s['title']).isEmpty ? 'العلامات التجارية' : toS(s['title']),
+                title: toS(s['title']).isEmpty ? tr('العلامات التجارية') : toS(s['title']),
                 onMore: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const BrandsScreen())),
               ),
               FourGrid(
@@ -155,7 +156,7 @@ class _SearchBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-    color: Colors.white,
+    color: AppColors.card,
     borderRadius: BorderRadius.circular(8),
     child: InkWell(
       borderRadius: BorderRadius.circular(8),
@@ -165,14 +166,14 @@ class _SearchBox extends StatelessWidget {
         child: Row(
           children: [
             const SizedBox(width: 12),
-            const Icon(Icons.search, color: AppColors.muted),
+            Icon(Icons.search, color: AppColors.muted),
             const SizedBox(width: 8),
-            const Expanded(
-              child: Text('ابحث عن منتج…', style: TextStyle(color: AppColors.muted, fontSize: 15)),
+            Expanded(
+              child: Text(tr('ابحث عن منتج…'), style: TextStyle(color: AppColors.muted, fontSize: 15)),
             ),
             // البحث الصوتي 🎤
             VoiceSearchButton(
-              color: AppColors.nav,
+              color: AppColors.icon,
               onText: (t) => openSearch(context, query: t),
             ),
           ],
@@ -194,7 +195,7 @@ class _Hero extends StatelessWidget {
     return Container(
       constraints: const BoxConstraints(minHeight: 190),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
+        gradient: LinearGradient(
           colors: [AppColors.nav, AppColors.header],
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
@@ -250,7 +251,7 @@ class _CardTile extends StatelessWidget {
           child: Container(
             decoration: BoxDecoration(
               color: Colors.white,
-              border: Border.all(color: const Color(0xFFEEEEEE)),
+              border: Border.all(color: AppColors.border),
               borderRadius: BorderRadius.circular(4),
             ),
             padding: const EdgeInsets.all(6),

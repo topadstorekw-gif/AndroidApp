@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- أيقونات تُستخدم بالاسم من الكود (اختصارات الأيقونة والإشعارات): لا تُحذف عند تصغير البناء -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@drawable/ic_sc_*,@drawable/ic_stat_topad,@mipmap/ic_stat_topad" />

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../core/countries.dart';
+import '../core/i18n.dart';
 import '../core/theme.dart';
 
 /// تحويل الأرقام العربية إلى إنجليزية وحذف أي شيء غير الأرقام
@@ -17,9 +18,9 @@ bool validEmail(String s) => RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(s.tr
 /// كلمة المرور: 8 أحرف على الأقل، فيها حرف ورقم (نفس شرط الموقع)
 String? passwordRule(String? v) {
   final p = v ?? '';
-  if (p.length < 8) return 'كلمة المرور 8 أحرف على الأقل';
-  if (!RegExp(r'\d').hasMatch(p)) return 'أضف رقماً واحداً على الأقل';
-  if (!RegExp(r'[^\d\s]').hasMatch(p)) return 'أضف حرفاً واحداً على الأقل';
+  if (p.length < 8) return tr('كلمة المرور 8 أحرف على الأقل');
+  if (!RegExp(r'\d').hasMatch(p)) return tr('أضف رقماً واحداً على الأقل');
+  if (!RegExp(r'[^\d\s]').hasMatch(p)) return tr('أضف حرفاً واحداً على الأقل');
   return null;
 }
 
@@ -93,7 +94,7 @@ InputDecoration siteDecoration({String? hint, String? error, Widget? suffix, Box
       errorMaxLines: 2,
       errorStyle: const TextStyle(color: _fieldError, fontSize: 12),
       filled: true,
-      fillColor: Colors.white,
+      fillColor: AppColors.card,
       isDense: true,
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
       suffixIcon: suffix,
@@ -123,7 +124,7 @@ class FieldLabel extends StatelessWidget {
   );
 }
 
-const _fieldText = TextStyle(fontSize: 16, color: AppColors.text);
+final _fieldText = TextStyle(fontSize: 16, color: AppColors.text);
 
 /// حقل نص موحّد الشكل
 class AppField extends StatelessWidget {
@@ -209,18 +210,18 @@ class _PasswordFieldState extends State<PasswordField> {
   @override
   Widget build(BuildContext context) => AppField(
     controller: widget.controller,
-    label: widget.label,
+    label: tr(widget.label),
     obscure: _hidden,
     ltr: true,
     validator: widget.validator,
     serverError: widget.serverError,
     autofill: [widget.isNew ? AutofillHints.newPassword : AutofillHints.password],
     suffix: IconButton(
-      tooltip: _hidden ? 'إظهار' : 'إخفاء',
+      tooltip: _hidden ? tr('إظهار') : tr('إخفاء'),
       icon: Icon(
         _hidden ? Icons.visibility_outlined : Icons.visibility_off_outlined,
         size: 20,
-        color: _hidden ? const Color(0xFF6F7373) : _fieldFocus,
+        color: _hidden ? AppColors.muted : _fieldFocus,
       ),
       onPressed: () => setState(() => _hidden = !_hidden),
     ),
@@ -263,7 +264,7 @@ class PhoneInput extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          FieldLabel(label),
+          FieldLabel(tr(label)),
           TextFormField(
             controller: controller,
             keyboardType: TextInputType.phone,
@@ -275,7 +276,7 @@ class PhoneInput extends StatelessWidget {
             validator: (v) {
               final d = localPhone(v ?? '');
               if (d.isEmpty && !required) return null;
-              return c.validPhone(d) ? null : 'الرقم ${c.len} أرقام ويبدأ بـ ${c.hint.substring(0, 1)}';
+              return c.validPhone(d) ? null : tr('الرقم {0} أرقام ويبدأ بـ {1}', [c.len, c.hint.substring(0, 1)]);
             },
             // زر الدولة داخل الحقل على اليسار: العلم والرمز، بخلفية رمادية فاتحة وفاصل (مثل الموقع)
             decoration: siteDecoration(
@@ -285,7 +286,7 @@ class PhoneInput extends StatelessWidget {
               suffix: Padding(
                 padding: const EdgeInsets.all(1),
                 child: Material(
-                  color: const Color(0xFFF7F8F8),
+                  color: AppColors.soft,
                   borderRadius: const BorderRadiusDirectional.horizontal(end: Radius.circular(_fieldRadius - 1)),
                   clipBehavior: Clip.antiAlias,
                   child: InkWell(
@@ -293,8 +294,8 @@ class PhoneInput extends StatelessWidget {
                     child: Container(
                       height: 46,
                       padding: const EdgeInsets.symmetric(horizontal: 10),
-                      decoration: const BoxDecoration(
-                        border: BorderDirectional(start: BorderSide(color: Color(0xFFE3E6E6))),
+                      decoration: BoxDecoration(
+                        border: BorderDirectional(start: BorderSide(color: AppColors.border)),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
@@ -305,11 +306,11 @@ class PhoneInput extends StatelessWidget {
                           Text(
                             '+${c.dial}',
                             textDirection: TextDirection.ltr,
-                            style: const TextStyle(color: AppColors.text, fontSize: 15, fontWeight: FontWeight.w600),
+                            style: TextStyle(color: AppColors.text, fontSize: 15, fontWeight: FontWeight.w600),
                           ),
                           if (canPick) ...[
                             const SizedBox(width: 2),
-                            const Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: Color(0xFF6F7373)),
+                            Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: AppColors.muted),
                           ],
                         ],
                       ),
@@ -329,15 +330,15 @@ class PhoneInput extends StatelessWidget {
     final v = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.card,
       builder: (ctx) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Padding(
+            Padding(
               padding: EdgeInsets.fromLTRB(20, 0, 20, 8),
-              child: Text('اختر الدولة', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+              child: Text(tr('اختر الدولة'), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
             ),
             Flexible(
               child: ListView(
@@ -347,14 +348,14 @@ class PhoneInput extends StatelessWidget {
                     ListTile(
                       onTap: () => Navigator.pop(ctx, x.code),
                       leading: Text(flagOf(x.code), style: const TextStyle(fontSize: 26)),
-                      title: Text(x.name, style: const TextStyle(fontSize: 15)),
+                      title: Text(x.label, style: const TextStyle(fontSize: 15)),
                       trailing: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
                             '+${x.dial}',
                             textDirection: TextDirection.ltr,
-                            style: const TextStyle(color: AppColors.muted, fontSize: 15),
+                            style: TextStyle(color: AppColors.muted, fontSize: 15),
                           ),
                           const SizedBox(width: 8),
                           Icon(
@@ -391,11 +392,7 @@ class BusyButton extends StatelessWidget {
     style: color == null ? null : FilledButton.styleFrom(backgroundColor: color),
     onPressed: busy ? null : onPressed,
     child: busy
-        ? const SizedBox(
-            width: 22,
-            height: 22,
-            child: CircularProgressIndicator(strokeWidth: 2.5, color: AppColors.text),
-          )
+        ? SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: AppColors.text))
         : Text(label),
   );
 }

@@ -5,6 +5,7 @@ import '../core/api.dart';
 import '../core/auth.dart';
 import '../core/biometric.dart';
 import '../core/countries.dart';
+import '../core/i18n.dart';
 import '../core/links.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
@@ -39,10 +40,10 @@ class _AuthScreenState extends State<AuthScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.card,
       appBar: AppBar(
         leading: IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(context, false)),
-        title: Text(_verifyEmail != null ? 'تفعيل الحساب' : (_register ? 'إنشاء حساب' : 'تسجيل الدخول')),
+        title: Text(_verifyEmail != null ? tr('تفعيل الحساب') : (_register ? tr('إنشاء حساب') : tr('تسجيل الدخول'))),
       ),
       body: SafeArea(
         child: ListView(
@@ -110,7 +111,7 @@ class _Toggle extends StatelessWidget {
             duration: const Duration(milliseconds: 180),
             padding: const EdgeInsets.symmetric(vertical: 11),
             decoration: BoxDecoration(
-              color: selected ? Colors.white : Colors.transparent,
+              color: selected ? AppColors.card : Colors.transparent,
               borderRadius: BorderRadius.circular(9),
               boxShadow: selected
                   ? const [BoxShadow(color: Color(0x22000000), blurRadius: 4, offset: Offset(0, 1))]
@@ -131,8 +132,8 @@ class _Toggle extends StatelessWidget {
 
     return Container(
       padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(color: const Color(0xFFF0F2F2), borderRadius: BorderRadius.circular(12)),
-      child: Row(children: [tab('تسجيل الدخول', false), tab('حساب جديد', true)]),
+      decoration: BoxDecoration(color: AppColors.soft, borderRadius: BorderRadius.circular(12)),
+      child: Row(children: [tab(tr('تسجيل الدخول'), false), tab(tr('حساب جديد'), true)]),
     );
   }
 }
@@ -159,7 +160,7 @@ class _LoginFormState extends State<_LoginForm> {
   /// الدخول بالبصمة: الحساب المحفوظ (بدون كلمة المرور) ونوع البصمة في الجهاز
   Map<String, dynamic>? _bio;
   bool _bioDevice = false;
-  String _bioLabel = 'البصمة';
+  String _bioLabel = tr('البصمة');
 
   @override
   void initState() {
@@ -239,7 +240,7 @@ class _LoginFormState extends State<_LoginForm> {
         }
         if (!mounted) return;
       }
-      toast(context, msg.isEmpty ? 'أهلاً بعودتك!' : msg);
+      toast(context, msg.isEmpty ? tr('أهلاً بعودتك!') : msg);
       Navigator.pop(context, true);
     } on ApiException catch (e) {
       if (!mounted) return;
@@ -261,7 +262,7 @@ class _LoginFormState extends State<_LoginForm> {
       setState(() {
         _busy = false;
         _error = fromBio && (e.status == 401 || e.status == 422)
-            ? 'تغيّرت كلمة المرور. ادخل بكلمة المرور الجديدة ثم فعّل $_bioLabel من جديد.'
+            ? tr('تغيّرت كلمة المرور. ادخل بكلمة المرور الجديدة ثم فعّل {0} من جديد.', [_bioLabel])
             : e.message;
       });
     }
@@ -272,21 +273,23 @@ class _LoginFormState extends State<_LoginForm> {
         context: context,
         builder: (d) => AlertDialog(
           icon: Icon(
-            _bioLabel == 'بصمة الوجه' ? Icons.face_retouching_natural : Icons.fingerprint,
+            _bioLabel == tr('بصمة الوجه') ? Icons.face_retouching_natural : Icons.fingerprint,
             size: 44,
             color: AppColors.orange,
           ),
-          title: Text('الدخول ب$_bioLabel؟'),
+          title: Text(tr('الدخول ب{0}؟', [_bioLabel])),
           content: Text(
-            'في المرة القادمة ادخل لحسابك ب$_bioLabel بدون كتابة كلمة المرور. تُحفظ بياناتك مشفّرة في جوالك فقط.',
+            tr('في المرة القادمة ادخل لحسابك ب{0} بدون كتابة كلمة المرور. تُحفظ بياناتك مشفّرة في جوالك فقط.', [
+              _bioLabel,
+            ]),
             style: const TextStyle(height: 1.6),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('ليس الآن')),
+            TextButton(onPressed: () => Navigator.pop(d, false), child: Text(tr('ليس الآن'))),
             FilledButton(
               style: FilledButton.styleFrom(minimumSize: const Size(100, 42)),
               onPressed: () => Navigator.pop(d, true),
-              child: const Text('تفعيل'),
+              child: Text(tr('تفعيل')),
             ),
           ],
         ),
@@ -327,14 +330,14 @@ class _LoginFormState extends State<_LoginForm> {
                 busy: _busy,
                 onTap: _bioLogin,
               ),
-              const Padding(
+              Padding(
                 padding: EdgeInsets.symmetric(vertical: 14),
                 child: Row(
                   children: [
                     Expanded(child: Divider()),
                     Padding(
                       padding: EdgeInsets.symmetric(horizontal: 10),
-                      child: Text('أو بكلمة المرور', style: TextStyle(color: AppColors.muted)),
+                      child: Text(tr('أو بكلمة المرور'), style: TextStyle(color: AppColors.muted)),
                     ),
                     Expanded(child: Divider()),
                   ],
@@ -346,12 +349,12 @@ class _LoginFormState extends State<_LoginForm> {
             else
               AppField(
                 controller: _email,
-                label: 'البريد الإلكتروني',
+                label: tr('البريد الإلكتروني'),
                 keyboard: TextInputType.emailAddress,
                 ltr: true,
                 action: TextInputAction.next,
                 autofill: const [AutofillHints.email],
-                validator: (v) => validEmail(v ?? '') ? null : 'اكتب بريداً إلكترونياً صحيحاً',
+                validator: (v) => validEmail(v ?? '') ? null : tr('اكتب بريداً إلكترونياً صحيحاً'),
               ),
             Align(
               alignment: AlignmentDirectional.centerStart,
@@ -359,23 +362,23 @@ class _LoginFormState extends State<_LoginForm> {
                 style: TextButton.styleFrom(foregroundColor: AppColors.link, padding: EdgeInsets.zero),
                 onPressed: () => setState(() => _byPhone = !_byPhone),
                 icon: Icon(_byPhone ? Icons.alternate_email : Icons.smartphone, size: 18),
-                label: Text(_byPhone ? 'الدخول بالبريد الإلكتروني' : 'الدخول برقم الجوال'),
+                label: Text(_byPhone ? tr('الدخول بالبريد الإلكتروني') : tr('الدخول برقم الجوال')),
               ),
             ),
             const SizedBox(height: 4),
-            PasswordField(controller: _password, validator: (v) => (v ?? '').isEmpty ? 'اكتب كلمة المرور' : null),
+            PasswordField(controller: _password, validator: (v) => (v ?? '').isEmpty ? tr('اكتب كلمة المرور') : null),
             Align(
               alignment: AlignmentDirectional.centerEnd,
               child: TextButton(
                 style: TextButton.styleFrom(foregroundColor: AppColors.link),
                 onPressed: _forgot,
-                child: const Text('نسيت كلمة المرور؟'),
+                child: Text(tr('نسيت كلمة المرور؟')),
               ),
             ),
             const SizedBox(height: 8),
             FormMessage(_notice, success: true),
             FormMessage(_error),
-            BusyButton(label: 'تسجيل الدخول', busy: _busy, onPressed: _submit),
+            BusyButton(label: tr('تسجيل الدخول'), busy: _busy, onPressed: _submit),
           ],
         ),
       ),
@@ -417,7 +420,7 @@ class _RegisterFormState extends State<_RegisterForm> {
     setState(() => _fields = {});
     if (!(_form.currentState?.validate() ?? false)) return;
     if (!_terms) {
-      setState(() => _error = 'يجب الموافقة على الشروط والأحكام.');
+      setState(() => _error = tr('يجب الموافقة على الشروط والأحكام.'));
       return;
     }
     setState(() {
@@ -436,7 +439,7 @@ class _RegisterFormState extends State<_RegisterForm> {
       if (r == RegisterResult.verifyEmail) {
         widget.onVerify(_email.text.trim().toLowerCase());
       } else {
-        toast(context, 'تم إنشاء حسابك. أهلاً بك!');
+        toast(context, tr('تم إنشاء حسابك. أهلاً بك!'));
         Navigator.pop(context, true);
       }
     } on ApiException catch (e) {
@@ -459,21 +462,21 @@ class _RegisterFormState extends State<_RegisterForm> {
           children: [
             AppField(
               controller: _name,
-              label: 'الاسم الكامل',
+              label: tr('الاسم الكامل'),
               action: TextInputAction.next,
               autofill: const [AutofillHints.name],
               serverError: _fields['full_name'],
-              validator: (v) => (v ?? '').trim().length < 2 ? 'اكتب اسمك' : null,
+              validator: (v) => (v ?? '').trim().length < 2 ? tr('اكتب اسمك') : null,
             ),
             AppField(
               controller: _email,
-              label: 'البريد الإلكتروني',
+              label: tr('البريد الإلكتروني'),
               keyboard: TextInputType.emailAddress,
               ltr: true,
               action: TextInputAction.next,
               autofill: const [AutofillHints.email],
               serverError: _fields['email'],
-              validator: (v) => validEmail(v ?? '') ? null : 'اكتب بريداً إلكترونياً صحيحاً',
+              validator: (v) => validEmail(v ?? '') ? null : tr('اكتب بريداً إلكترونياً صحيحاً'),
             ),
             PhoneInput(
               controller: _phone,
@@ -489,22 +492,22 @@ class _RegisterFormState extends State<_RegisterForm> {
             ),
             PasswordField(
               controller: _password2,
-              label: 'تأكيد كلمة المرور',
+              label: tr('تأكيد كلمة المرور'),
               isNew: true,
-              validator: (v) => v == _password.text ? null : 'كلمتا المرور غير متطابقتين',
+              validator: (v) => v == _password.text ? null : tr('كلمتا المرور غير متطابقتين'),
             ),
-            const Text('8 أحرف على الأقل، وفيها حرف ورقم.', style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
+            Text(tr('8 أحرف على الأقل، وفيها حرف ورقم.'), style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
             const SizedBox(height: 10),
             InkWell(
               onTap: () => setState(() => _terms = !_terms),
               child: Row(
                 children: [
                   Checkbox(value: _terms, onChanged: (v) => setState(() => _terms = v ?? false)),
-                  const Text('أوافق على '),
+                  Text(tr('أوافق على ')),
                   GestureDetector(
                     onTap: () => openExternal(Api.page('/page/terms')),
-                    child: const Text(
-                      'الشروط والأحكام',
+                    child: Text(
+                      tr('الشروط والأحكام'),
                       style: TextStyle(color: AppColors.link, decoration: TextDecoration.underline),
                     ),
                   ),
@@ -513,7 +516,7 @@ class _RegisterFormState extends State<_RegisterForm> {
             ),
             const SizedBox(height: 10),
             FormMessage(_error),
-            BusyButton(label: 'إنشاء الحساب', busy: _busy, onPressed: _submit),
+            BusyButton(label: tr('إنشاء الحساب'), busy: _busy, onPressed: _submit),
           ],
         ),
       ),
@@ -564,10 +567,10 @@ class _VerifyPanelState extends State<_VerifyPanel> {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      const Icon(Icons.mark_email_unread_outlined, size: 56, color: AppColors.orange),
+      Icon(Icons.mark_email_unread_outlined, size: 56, color: AppColors.orange),
       const SizedBox(height: 12),
       Text(
-        widget.justRegistered ? 'خطوة أخيرة!' : 'حسابك غير مفعّل بعد',
+        widget.justRegistered ? tr('خطوة أخيرة!') : tr('حسابك غير مفعّل بعد'),
         textAlign: TextAlign.center,
         style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
       ),
@@ -575,25 +578,25 @@ class _VerifyPanelState extends State<_VerifyPanel> {
       Text.rich(
         TextSpan(
           children: [
-            const TextSpan(text: 'أرسلنا رابط التفعيل إلى\n'),
+            TextSpan(text: tr('أرسلنا رابط التفعيل إلى\n')),
             TextSpan(
               text: widget.email,
               style: const TextStyle(fontWeight: FontWeight.w700),
             ),
-            const TextSpan(text: '\n\nافتح الرسالة واضغط «تفعيل حسابي»، ثم ارجع هنا وسجّل دخولك.'),
+            TextSpan(text: tr('\n\nافتح الرسالة واضغط «تفعيل حسابي»، ثم ارجع هنا وسجّل دخولك.')),
           ],
         ),
         textAlign: TextAlign.center,
-        style: const TextStyle(height: 1.6, color: AppColors.muted),
+        style: TextStyle(height: 1.6, color: AppColors.muted),
       ),
       const SizedBox(height: 20),
       FormMessage(_msg, success: _ok),
-      FilledButton(onPressed: widget.onBack, child: const Text('فعّلت حسابي، سجّل الدخول')),
+      FilledButton(onPressed: widget.onBack, child: Text(tr('فعّلت حسابي، سجّل الدخول'))),
       const SizedBox(height: 10),
       OutlinedButton(
         style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(46)),
         onPressed: _busy ? null : _resend,
-        child: Text(_busy ? 'جارٍ الإرسال…' : 'لم تصلك الرسالة؟ أعد الإرسال'),
+        child: Text(_busy ? tr('جارٍ الإرسال…') : tr('لم تصلك الرسالة؟ أعد الإرسال')),
       ),
     ],
   );
@@ -616,7 +619,7 @@ class BioLoginButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-    color: const Color(0xFFFFF7E6),
+    color: AppColors.warnBg,
     shape: RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(14),
       side: const BorderSide(color: Color(0xFFF5C26B)),
@@ -631,9 +634,9 @@ class BioLoginButton extends StatelessWidget {
             Container(
               width: 50,
               height: 50,
-              decoration: const BoxDecoration(color: AppColors.orange, shape: BoxShape.circle),
+              decoration: BoxDecoration(color: AppColors.orange, shape: BoxShape.circle),
               child: Icon(
-                label == 'بصمة الوجه' ? Icons.face_retouching_natural : Icons.fingerprint,
+                label == tr('بصمة الوجه') ? Icons.face_retouching_natural : Icons.fingerprint,
                 color: Colors.white,
                 size: 30,
               ),
@@ -643,16 +646,16 @@ class BioLoginButton extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('الدخول ب$label', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                  Text(tr('الدخول ب{0}', [label]), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
                   Text(
                     account,
                     textDirection: TextDirection.ltr,
-                    style: const TextStyle(color: AppColors.muted, fontSize: 13),
+                    style: TextStyle(color: AppColors.muted, fontSize: 13),
                   ),
                 ],
               ),
             ),
-            const Icon(Icons.chevron_left_rounded, color: AppColors.muted),
+            Icon(L.en ? Icons.chevron_right_rounded : Icons.chevron_left_rounded, color: AppColors.muted),
           ],
         ),
       ),

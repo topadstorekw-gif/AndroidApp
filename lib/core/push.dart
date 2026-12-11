@@ -2,14 +2,15 @@ import 'dart:async';
 import 'dart:io' show Platform;
 
 import 'package:firebase_core/firebase_core.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../widgets/push_banner.dart';
 import 'api.dart';
 import 'cart.dart';
+import 'library.dart';
 import 'links.dart';
 import 'models.dart';
 
@@ -22,7 +23,7 @@ class Push {
   Push._();
 
   static final navigatorKey = GlobalKey<NavigatorState>();
-  static const _version = '0.10.0';
+  static const version = '0.11.0';
   static const _prefsKey = 'push_config';
 
   static bool _started = false;
@@ -30,6 +31,9 @@ class Push {
   static int? _customerId;
 
   static String get _platform => Platform.isIOS ? 'ios' : 'android';
+
+  /// android | ios (يُرسل مع الطلب ليعرف المتجر أنه من التطبيق)، أو null على الويب
+  static String? get platform => kIsWeb ? null : (Platform.isIOS ? 'ios' : (Platform.isAndroid ? 'android' : null));
 
   /// رمز الجهاز (لـ «أعلمني عند التوفر» بالإشعار)، أو null إذا الإشعارات غير مفعّلة/مرفوضة
   static String? get token => _token;
@@ -61,6 +65,31 @@ class Push {
     try {
       await Api.instance.post('app/cart', body);
       _cartSent = key;
+    } catch (_) {}
+  }
+
+  // ===== تنبيه نزول السعر: نرسل أرقام منتجات المفضلة للمتجر (يحفظ السعر الحالي ويرسل إشعاراً إذا نزل) =====
+  static Library? _library;
+  static Timer? _favTimer;
+  static String? _favSent;
+
+  static void watchFavorites(Library library) {
+    _library = library;
+    library.addListener(() {
+      _favTimer?.cancel();
+      _favTimer = Timer(const Duration(seconds: 3), _syncFavorites);
+    });
+  }
+
+  static Future<void> _syncFavorites() async {
+    final l = _library, t = _token;
+    if (l == null || t == null) return;
+    final ids = l.favorites.map((p) => p.id).toList()..sort();
+    final key = ids.join(',');
+    if (key == _favSent) return;
+    try {
+      await Api.instance.post('app/favorites', {'token': t, 'ids': ids});
+      _favSent = key;
     } catch (_) {}
   }
 
@@ -103,6 +132,7 @@ class Push {
       _token = await fm.getToken();
       await _register();
       await _syncCart();
+      await _syncFavorites();
     } catch (e) {
       debugPrint('push: $e');
     }
@@ -149,7 +179,7 @@ class Push {
     final t = _token;
     if (t == null || t.isEmpty) return;
     try {
-      await Api.instance.post('app/devices', {'token': t, 'platform': _platform, 'app_version': _version});
+      await Api.instance.post('app/devices', {'token': t, 'platform': _platform, 'app_version': version});
     } catch (e) {
       debugPrint('push register: $e');
     }

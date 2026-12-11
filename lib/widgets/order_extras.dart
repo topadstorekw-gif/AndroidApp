@@ -2,12 +2,13 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:provider/provider.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../core/api.dart';
 import '../core/cart.dart';
+import '../core/i18n.dart';
 import '../core/links.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
@@ -37,7 +38,7 @@ Future<Map<String, dynamic>?> fetchOrderView(BuildContext context, String n, Str
     final ok = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.card,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
       builder: (_) => _VerifySheet(number: n, message: e.message),
     );
@@ -93,29 +94,29 @@ class _VerifySheetState extends State<_VerifySheet> {
         children: [
           Row(
             children: [
-              const Icon(Icons.lock_outline, color: AppColors.nav),
+              Icon(Icons.lock_outline, color: AppColors.nav),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  'الطلب ${widget.number}',
+                  tr('الطلب {0}', [widget.number]),
                   style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
                 ),
               ),
             ],
           ),
           const SizedBox(height: 8),
-          Text(widget.message, style: const TextStyle(color: AppColors.muted, height: 1.5)),
+          Text(widget.message, style: TextStyle(color: AppColors.muted, height: 1.5)),
           const SizedBox(height: 14),
           FormMessage(_error),
           AppField(
             controller: _contact,
-            label: 'الجوال أو البريد المستخدم في الطلب',
-            hint: '9xxxxxxx أو name@email.com',
+            label: tr('الجوال أو البريد المستخدم في الطلب'),
+            hint: tr('9xxxxxxx أو name@email.com'),
             keyboard: TextInputType.emailAddress,
             ltr: true,
           ),
           const SizedBox(height: 14),
-          BusyButton(label: 'عرض الطلب', busy: _busy, onPressed: _submit),
+          BusyButton(label: tr('عرض الطلب'), busy: _busy, onPressed: _submit),
         ],
       ),
     ),
@@ -151,7 +152,7 @@ class _InvoicePdfButtonState extends State<InvoicePdfButton> {
       );
       if (!mounted) return;
       if (bytes == null) {
-        toast(context, 'تعذّر تحميل الفاتورة. حاول مرة أخرى.');
+        toast(context, tr('تعذّر تحميل الفاتورة. حاول مرة أخرى.'));
         return;
       }
       final dir = await getTemporaryDirectory();
@@ -160,7 +161,7 @@ class _InvoicePdfButtonState extends State<InvoicePdfButton> {
       await SharePlus.instance.share(
         ShareParams(
           files: [XFile(file.path, mimeType: 'application/pdf', name: 'invoice-${widget.number}.pdf')],
-          title: 'فاتورة الطلب ${widget.number}',
+          title: tr('فاتورة الطلب {0}', [widget.number]),
           sharePositionOrigin: origin,
         ),
       );
@@ -176,14 +177,14 @@ class _InvoicePdfButtonState extends State<InvoicePdfButton> {
     style: OutlinedButton.styleFrom(
       foregroundColor: AppColors.text,
       minimumSize: const Size.fromHeight(46),
-      side: const BorderSide(color: AppColors.border),
+      side: BorderSide(color: AppColors.border),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
     ),
     onPressed: _busy ? null : _download,
     icon: _busy
         ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
         : const Icon(Icons.picture_as_pdf_outlined, color: Color(0xFFC62828)),
-    label: Text(_busy ? 'جاري تحميل الفاتورة…' : 'تحميل الفاتورة PDF'),
+    label: Text(_busy ? tr('جاري تحميل الفاتورة…') : tr('تحميل الفاتورة PDF')),
   );
 }
 
@@ -205,7 +206,7 @@ class ShipmentBox extends StatelessWidget {
     return Container(
       padding: EdgeInsets.all(compact ? 10 : 12),
       decoration: BoxDecoration(
-        color: const Color(0xFFF0F7FF),
+        color: AppColors.infoBg,
         border: Border.all(color: const Color(0xFFB6D4F5)),
         borderRadius: BorderRadius.circular(10),
       ),
@@ -214,15 +215,12 @@ class ShipmentBox extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(
-                courier ? Icons.delivery_dining_outlined : Icons.local_shipping_outlined,
-                color: const Color(0xFF0066C0),
-              ),
+              Icon(courier ? Icons.delivery_dining_outlined : Icons.local_shipping_outlined, color: AppColors.info),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  courier ? 'الشحن مع مندوب المتجر' : 'شركة الشحن: ${toS(s['carrier_name'])}',
-                  style: const TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF0B3A66)),
+                  courier ? tr('الشحن مع مندوب المتجر') : tr('شركة الشحن: {0}', [toS(s['carrier_name'])]),
+                  style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.infoText),
                 ),
               ),
             ],
@@ -231,7 +229,7 @@ class ShipmentBox extends StatelessWidget {
             const SizedBox(height: 6),
             Row(
               children: [
-                const Text('رقم التتبع: ', style: TextStyle(color: AppColors.muted)),
+                Text(tr('رقم التتبع: '), style: TextStyle(color: AppColors.muted)),
                 Flexible(
                   child: SelectableText(
                     number,
@@ -240,12 +238,12 @@ class ShipmentBox extends StatelessWidget {
                   ),
                 ),
                 IconButton(
-                  tooltip: 'نسخ رقم التتبع',
+                  tooltip: tr('نسخ رقم التتبع'),
                   visualDensity: VisualDensity.compact,
-                  icon: const Icon(Icons.copy_rounded, size: 18, color: AppColors.link),
+                  icon: Icon(Icons.copy_rounded, size: 18, color: AppColors.link),
                   onPressed: () async {
                     await Clipboard.setData(ClipboardData(text: number));
-                    if (context.mounted) toast(context, 'تم نسخ رقم التتبع');
+                    if (context.mounted) toast(context, tr('تم نسخ رقم التتبع'));
                   },
                 ),
               ],
@@ -255,13 +253,13 @@ class ShipmentBox extends StatelessWidget {
             const SizedBox(height: 6),
             FilledButton.icon(
               style: FilledButton.styleFrom(
-                backgroundColor: const Color(0xFF0066C0),
+                backgroundColor: AppColors.info,
                 foregroundColor: Colors.white,
                 minimumSize: const Size.fromHeight(42),
               ),
               onPressed: () => openExternal(url),
               icon: const Icon(Icons.open_in_new, size: 18),
-              label: const Text('تتبع الشحنة'),
+              label: Text(tr('تتبع الشحنة')),
             ),
           ],
         ],
@@ -315,12 +313,12 @@ class _ReorderButtonState extends State<ReorderButton> {
       await showDialog<void>(
         context: context,
         builder: (d) => AlertDialog(
-          title: Text(added > 0 ? 'أضفنا المتوفر للسلة' : 'المنتجات غير متوفرة حالياً'),
+          title: Text(added > 0 ? tr('أضفنا المتوفر للسلة') : tr('المنتجات غير متوفرة حالياً')),
           content: Text(
-            'غير متوفر الآن:\n${missing.map((m) => '• $m').join('\n')}',
+            tr('غير متوفر الآن:\n{0}', [missing.map((m) => '• $m').join('\n')]),
             style: const TextStyle(height: 1.6),
           ),
-          actions: [TextButton(onPressed: () => Navigator.pop(d), child: const Text('حسناً'))],
+          actions: [TextButton(onPressed: () => Navigator.pop(d), child: Text(tr('حسناً')))],
         ),
       );
       if (!mounted) return;
@@ -341,6 +339,6 @@ class _ReorderButtonState extends State<ReorderButton> {
     icon: _busy
         ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
         : const Icon(Icons.replay_rounded),
-    label: Text(_busy ? 'جاري الإضافة للسلة…' : 'اطلب مرة ثانية'),
+    label: Text(_busy ? tr('جاري الإضافة للسلة…') : tr('اطلب مرة ثانية')),
   );
 }

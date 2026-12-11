@@ -15,6 +15,7 @@ class CartItem {
     this.old,
     required this.qty,
     required this.stock,
+    this.preorder = false,
   });
 
   final int id;
@@ -25,6 +26,9 @@ class CartItem {
   double? old;
   int qty;
   int stock;
+
+  /// حجز مسبق: المنتج نافد ويُشحن عند توفره
+  bool preorder;
 
   /// رقم المنتج بالشكل الذي يفهمه الخادم
   String get key => 'db-$id';
@@ -39,6 +43,7 @@ class CartItem {
     'old': old,
     'qty': qty,
     'stock': stock,
+    'preorder': preorder,
   };
 
   factory CartItem.fromJson(Map<String, dynamic> j) => CartItem(
@@ -50,6 +55,7 @@ class CartItem {
     old: toDN(j['old']),
     qty: toI(j['qty']).clamp(1, 99),
     stock: toI(j['stock']),
+    preorder: j['preorder'] == true,
   );
 }
 
@@ -106,10 +112,11 @@ class Cart extends ChangeNotifier {
   /// يرجع الكمية التي أُضيفت فعلاً (قد تكون أقل إذا المخزون لا يكفي)
   int add(Product p, int qty) {
     final existing = _items.where((i) => i.id == p.id).firstOrNull;
-    final max = _max(p.stock);
+    final max = p.isPreorder ? 10 : _max(p.stock);
     if (existing != null) {
       final before = existing.qty;
       existing
+        ..preorder = p.isPreorder
         ..stock = p.stock
         ..price = p.price
         ..old = p.old
@@ -129,6 +136,7 @@ class Cart extends ChangeNotifier {
         old: p.old,
         qty: q,
         stock: p.stock,
+        preorder: p.isPreorder,
       ),
     );
     _save();
@@ -142,7 +150,7 @@ class Cart extends ChangeNotifier {
       remove(productId);
       return;
     }
-    final max = _max(item.stock);
+    final max = item.preorder ? 10 : _max(item.stock);
     item.qty = qty.clamp(1, max == 0 ? 99 : max);
     _save();
   }

@@ -1,3 +1,5 @@
+import 'i18n.dart';
+
 /// الدول المتاحة وأرقام الجوال والمحافظات (نفس قائمة الموقع)
 class Country {
   const Country(
@@ -13,7 +15,12 @@ class Country {
   ]);
 
   final String code;
+
+  /// الاسم العربي (للإرسال والعرض بالعربي)
   final String name;
+
+  /// اسم الدولة بلغة التطبيق
+  String get label => L.en ? (_countryEn[code] ?? name) : name;
   final String dial;
   final int len;
   final String pattern;
@@ -24,6 +31,21 @@ class Country {
 
   bool validPhone(String local) => RegExp(pattern).hasMatch(local);
 }
+
+const _countryEn = {
+  'KW': 'Kuwait',
+  'SA': 'Saudi Arabia',
+  'AE': 'United Arab Emirates',
+  'QA': 'Qatar',
+  'OM': 'Oman',
+  'BH': 'Bahrain',
+  'JO': 'Jordan',
+  'EG': 'Egypt',
+  'IQ': 'Iraq',
+  'LB': 'Lebanon',
+  'US': 'United States',
+  'GB': 'United Kingdom',
+};
 
 const countries = <Country>[
   Country('KW', 'الكويت', '965', 8, r'^[4569]\d{7}$', '5XXXXXXX', [

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../core/api.dart';
+import '../core/i18n.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
 import '../screens/auth_screen.dart';
@@ -9,21 +10,21 @@ import 'common.dart';
 /// تقييمات المنتج (مثل الموقع): يقيّم فقط من اشترى المنتج واستلمه، وتُنشر بعد موافقة المتجر
 
 const _starColor = Color(0xFFFFA41C);
-const _labels = {1: 'سيئ', 2: 'مقبول', 3: 'جيد', 4: 'جيد جداً', 5: 'ممتاز'};
-const _months = [
-  'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', //
-  'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر',
+Map<int, String> get _labels => {1: tr('سيئ'), 2: tr('مقبول'), 3: tr('جيد'), 4: tr('جيد جداً'), 5: tr('ممتاز')};
+List<String> get _months => [
+  tr('يناير'), tr('فبراير'), tr('مارس'), tr('أبريل'), tr('مايو'), tr('يونيو'), //
+  tr('يوليو'), tr('أغسطس'), tr('سبتمبر'), tr('أكتوبر'), tr('نوفمبر'), tr('ديسمبر'),
 ];
 
 String ratingNum(num v) => v.toStringAsFixed(1);
 
 String reviewsWord(int n) => n == 1
-    ? 'تقييم واحد'
+    ? tr('تقييم واحد')
     : n == 2
-    ? 'تقييمان'
+    ? tr('تقييمان')
     : n >= 3 && n <= 10
-    ? '$n تقييمات'
-    : '$n تقييم';
+    ? tr('{0} تقييمات', [n])
+    : tr('{0} تقييم', [n]);
 
 String _date(String iso) {
   final d = DateTime.tryParse(iso)?.toLocal();
@@ -41,7 +42,7 @@ class Stars extends StatelessWidget {
   Widget build(BuildContext context) {
     final v = value.clamp(0, 5).toDouble();
     return Semantics(
-      label: '${ratingNum(v)} من 5 نجوم',
+      label: tr('{0} من 5 نجوم', [ratingNum(v)]),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         textDirection: TextDirection.ltr,
@@ -93,9 +94,9 @@ class RatingLine extends StatelessWidget {
           if (count > 0) ...[
             Text(ratingNum(average), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
             const SizedBox(width: 4),
-            Text('(${reviewsWord(count)})', style: const TextStyle(color: AppColors.link, fontSize: 13)),
+            Text('(${reviewsWord(count)})', style: TextStyle(color: AppColors.link, fontSize: 13)),
           ] else
-            const Text('لا توجد تقييمات بعد', style: TextStyle(color: AppColors.muted, fontSize: 13)),
+            Text(tr('لا توجد تقييمات بعد'), style: TextStyle(color: AppColors.muted, fontSize: 13)),
         ],
       ),
     ),
@@ -179,7 +180,7 @@ class _ReviewsSectionState extends State<ReviewsSection> {
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.card,
       builder: (_) => _ReviewForm(productId: widget.productId, existing: existing),
     );
     if (saved != null && mounted) {
@@ -192,13 +193,13 @@ class _ReviewsSectionState extends State<ReviewsSection> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('حذف تقييمك؟'),
-        content: const Text('سيُحذف تقييمك لهذا المنتج نهائياً.'),
+        title: Text(tr('حذف تقييمك؟')),
+        content: Text(tr('سيُحذف تقييمك لهذا المنتج نهائياً.')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('إلغاء'))),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('حذف', style: TextStyle(color: AppColors.sale)),
+            child: Text(tr('حذف'), style: TextStyle(color: AppColors.sale)),
           ),
         ],
       ),
@@ -207,7 +208,7 @@ class _ReviewsSectionState extends State<ReviewsSection> {
     try {
       final res = await Api.instance.send('DELETE', 'reviews/${toI(r['id'])}');
       if (!mounted) return;
-      toast(context, toS(res['message']).isEmpty ? 'تم حذف تقييمك.' : toS(res['message']));
+      toast(context, toS(res['message']).isEmpty ? tr('تم حذف تقييمك.') : toS(res['message']));
       _load();
     } catch (e) {
       if (mounted) toast(context, e.toString());
@@ -222,15 +223,15 @@ class _ReviewsSectionState extends State<ReviewsSection> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text('تقييمات العملاء', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+          Text(tr('تقييمات العملاء'), style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
           const SizedBox(height: 10),
           if (_loading && _reviews.isEmpty && _summary.isEmpty)
-            const Padding(
+            Padding(
               padding: EdgeInsets.all(20),
               child: Center(child: CircularProgressIndicator(color: AppColors.orange)),
             )
           else if (_error != null && _summary.isEmpty)
-            Text(_error!, style: const TextStyle(color: AppColors.sale))
+            Text(_error!, style: TextStyle(color: AppColors.sale))
           else ...[
             _summaryView(),
             const SizedBox(height: 14),
@@ -238,10 +239,10 @@ class _ReviewsSectionState extends State<ReviewsSection> {
             const SizedBox(height: 16),
             if (_total > 1) _sortBar(),
             if (_total == 0)
-              const Padding(
+              Padding(
                 padding: EdgeInsets.symmetric(vertical: 8),
                 child: Text(
-                  'لا توجد تقييمات بعد. كن أول من يقيّم هذا المنتج بعد شرائه.',
+                  tr('لا توجد تقييمات بعد. كن أول من يقيّم هذا المنتج بعد شرائه.'),
                   style: TextStyle(color: AppColors.muted, height: 1.5),
                 ),
               ),
@@ -253,7 +254,7 @@ class _ReviewsSectionState extends State<ReviewsSection> {
                   onPressed: _more ? null : () => _load(append: true),
                   child: _more
                       ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                      : const Text('عرض المزيد من التقييمات'),
+                      : Text(tr('عرض المزيد من التقييمات')),
                 ),
               ),
           ],
@@ -281,9 +282,9 @@ class _ReviewsSectionState extends State<ReviewsSection> {
               Stars(count > 0 ? avg : 0, size: 17),
               const SizedBox(height: 4),
               Text(
-                count > 0 ? reviewsWord(count) : 'لا توجد تقييمات',
+                count > 0 ? reviewsWord(count) : tr('لا توجد تقييمات'),
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: AppColors.muted, fontSize: 12),
+                style: TextStyle(color: AppColors.muted, fontSize: 12),
               ),
             ],
           ),
@@ -301,11 +302,11 @@ class _ReviewsSectionState extends State<ReviewsSection> {
                         width: 50,
                         child: Text(
                           '$n ${n == 1
-                              ? 'نجمة'
+                              ? tr('نجمة')
                               : n == 2
-                              ? 'نجمتان'
-                              : 'نجوم'}',
-                          style: const TextStyle(fontSize: 12, color: AppColors.link),
+                              ? tr('نجمتان')
+                              : tr('نجوم')}',
+                          style: TextStyle(fontSize: 12, color: AppColors.link),
                         ),
                       ),
                       Expanded(
@@ -315,7 +316,7 @@ class _ReviewsSectionState extends State<ReviewsSection> {
                             value: count > 0 ? toI(dist['$n']) / count : 0,
                             minHeight: 12,
                             color: _starColor,
-                            backgroundColor: const Color(0xFFF0F2F2),
+                            backgroundColor: AppColors.soft,
                           ),
                         ),
                       ),
@@ -324,7 +325,7 @@ class _ReviewsSectionState extends State<ReviewsSection> {
                         child: Text(
                           '${count > 0 ? (toI(dist['$n']) / count * 100).round() : 0}%',
                           textAlign: TextAlign.end,
-                          style: const TextStyle(fontSize: 12, color: AppColors.muted),
+                          style: TextStyle(fontSize: 12, color: AppColors.muted),
                         ),
                       ),
                     ],
@@ -343,10 +344,10 @@ class _ReviewsSectionState extends State<ReviewsSection> {
     if (mine != null) return _mine(mine);
     final reason = toS(_me['reason']).isEmpty ? 'login' : toS(_me['reason']);
     final (title, text) = switch (_me['can_review'] == true ? 'can' : reason) {
-      'can' => ('شاركنا رأيك', 'اشتريت هذا المنتج؟ ساعد غيرك من العملاء بتقييمك.'),
-      'not_delivered' => ('طلبك في الطريق', 'تستطيع تقييم المنتج بعد استلام طلبك.'),
-      'not_purchased' => ('قيّم هذا المنتج', 'التقييم متاح فقط للعملاء الذين اشتروا هذا المنتج من متجرنا.'),
-      _ => ('قيّم هذا المنتج', 'هل اشتريت هذا المنتج؟ سجّل دخولك لتكتب تقييمك.'),
+      'can' => (tr('شاركنا رأيك'), tr('اشتريت هذا المنتج؟ ساعد غيرك من العملاء بتقييمك.')),
+      'not_delivered' => (tr('طلبك في الطريق'), tr('تستطيع تقييم المنتج بعد استلام طلبك.')),
+      'not_purchased' => (tr('قيّم هذا المنتج'), tr('التقييم متاح فقط للعملاء الذين اشتروا هذا المنتج من متجرنا.')),
+      _ => (tr('قيّم هذا المنتج'), tr('هل اشتريت هذا المنتج؟ سجّل دخولك لتكتب تقييمك.')),
     };
     return _box(
       Column(
@@ -354,13 +355,13 @@ class _ReviewsSectionState extends State<ReviewsSection> {
         children: [
           Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
           const SizedBox(height: 4),
-          Text(text, style: const TextStyle(color: AppColors.muted, height: 1.5)),
+          Text(text, style: TextStyle(color: AppColors.muted, height: 1.5)),
           if (_me['can_review'] == true) ...[
             const SizedBox(height: 10),
             FilledButton(
               style: FilledButton.styleFrom(backgroundColor: const Color(0xFFFFD814), foregroundColor: AppColors.text),
               onPressed: () => _write(null),
-              child: const Text('اكتب تقييماً'),
+              child: Text(tr('اكتب تقييماً')),
             ),
           ] else if (reason == 'login') ...[
             const SizedBox(height: 10),
@@ -368,7 +369,7 @@ class _ReviewsSectionState extends State<ReviewsSection> {
               onPressed: () async {
                 if (await openAuth(context) && mounted) _load();
               },
-              child: const Text('تسجيل الدخول'),
+              child: Text(tr('تسجيل الدخول')),
             ),
           ],
         ],
@@ -379,15 +380,15 @@ class _ReviewsSectionState extends State<ReviewsSection> {
   Widget _mine(Map<String, dynamic> r) {
     final status = toS(r['status']);
     final (label, color) = switch (status) {
-      'approved' => ('✓ منشور', AppColors.green),
-      'rejected' => ('لم يُنشر', AppColors.sale),
-      _ => ('⏳ قيد المراجعة', const Color(0xFF8A6D00)),
+      'approved' => (tr('✓ منشور'), AppColors.green),
+      'rejected' => (tr('لم يُنشر'), AppColors.sale),
+      _ => (tr('⏳ قيد المراجعة'), const Color(0xFF8A6D00)),
     };
     return _box(
       Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('تقييمك', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+          Text(tr('تقييمك'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
           const SizedBox(height: 6),
           Row(
             children: [
@@ -410,10 +411,10 @@ class _ReviewsSectionState extends State<ReviewsSection> {
           const SizedBox(height: 4),
           Text(toS(r['body']), style: const TextStyle(height: 1.5)),
           if (status == 'pending')
-            const Padding(
+            Padding(
               padding: EdgeInsets.only(top: 6),
               child: Text(
-                'سيظهر للعملاء بعد مراجعته من المتجر.',
+                tr('سيظهر للعملاء بعد مراجعته من المتجر.'),
                 style: TextStyle(color: AppColors.muted, fontSize: 12.5),
               ),
             ),
@@ -421,8 +422,10 @@ class _ReviewsSectionState extends State<ReviewsSection> {
             Padding(
               padding: const EdgeInsets.only(top: 6),
               child: Text(
-                'لم يُنشر تقييمك${toS(r['reject_reason']).isNotEmpty ? ': ${toS(r['reject_reason'])}' : ''}. تستطيع تعديله وإرساله مرة أخرى.',
-                style: const TextStyle(color: AppColors.sale, fontSize: 12.5, height: 1.5),
+                tr('لم يُنشر تقييمك{0}. تستطيع تعديله وإرساله مرة أخرى.', [
+                  toS(r['reject_reason']).isNotEmpty ? ': ${toS(r['reject_reason'])}' : '',
+                ]),
+                style: TextStyle(color: AppColors.sale, fontSize: 12.5, height: 1.5),
               ),
             ),
           if (toS(r['reply']).isNotEmpty) _reply(r),
@@ -430,14 +433,14 @@ class _ReviewsSectionState extends State<ReviewsSection> {
           Row(
             children: [
               Expanded(
-                child: OutlinedButton(onPressed: () => _write(r), child: const Text('تعديل')),
+                child: OutlinedButton(onPressed: () => _write(r), child: Text(tr('تعديل'))),
               ),
               const SizedBox(width: 10),
               Expanded(
                 child: OutlinedButton(
                   style: OutlinedButton.styleFrom(foregroundColor: AppColors.sale),
                   onPressed: () => _delete(r),
-                  child: const Text('حذف'),
+                  child: Text(tr('حذف')),
                 ),
               ),
             ],
@@ -450,9 +453,9 @@ class _ReviewsSectionState extends State<ReviewsSection> {
   Widget _box(Widget child) => Container(
     padding: const EdgeInsets.all(14),
     decoration: BoxDecoration(
-      color: const Color(0xFFF7F8F8),
+      color: AppColors.soft,
       borderRadius: BorderRadius.circular(12),
-      border: Border.all(color: const Color(0xFFE7E9EC)),
+      border: Border.all(color: AppColors.border),
     ),
     child: child,
   );
@@ -462,12 +465,12 @@ class _ReviewsSectionState extends State<ReviewsSection> {
     child: Wrap(
       spacing: 8,
       children: [
-        for (final s in const [('new', 'الأحدث'), ('top', 'الأعلى تقييماً'), ('low', 'الأقل تقييماً')])
+        for (final s in [('new', tr('الأحدث')), ('top', tr('الأعلى تقييماً')), ('low', tr('الأقل تقييماً'))])
           ChoiceChip(
             label: Text(s.$2),
             selected: _sort == s.$1,
             showCheckmark: false,
-            selectedColor: const Color(0xFFFFF3D6),
+            selectedColor: AppColors.warnBgStrong,
             onSelected: (_) {
               if (_sort == s.$1) return;
               setState(() => _sort = s.$1);
@@ -482,8 +485,8 @@ class _ReviewsSectionState extends State<ReviewsSection> {
     final author = toS(r['author']).trim();
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 12),
-      decoration: const BoxDecoration(
-        border: Border(top: BorderSide(color: Color(0xFFEEEEEE))),
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: AppColors.border)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -492,10 +495,10 @@ class _ReviewsSectionState extends State<ReviewsSection> {
             children: [
               CircleAvatar(
                 radius: 15,
-                backgroundColor: const Color(0xFFE7E9EC),
+                backgroundColor: AppColors.border,
                 child: Text(
-                  author.isEmpty ? '؟' : String.fromCharCode(author.runes.first),
-                  style: const TextStyle(color: AppColors.text, fontWeight: FontWeight.w700, fontSize: 13),
+                  author.isEmpty ? tr('؟') : String.fromCharCode(author.runes.first),
+                  style: TextStyle(color: AppColors.text, fontWeight: FontWeight.w700, fontSize: 13),
                 ),
               ),
               const SizedBox(width: 8),
@@ -518,18 +521,18 @@ class _ReviewsSectionState extends State<ReviewsSection> {
           ),
           const SizedBox(height: 3),
           Text(
-            'تمت المراجعة في ${_date(toS(r['date']))}${r['edited'] == true ? ' · معدّل' : ''}',
-            style: const TextStyle(color: AppColors.muted, fontSize: 12),
+            tr('تمت المراجعة في {0}{1}', [_date(toS(r['date'])), r['edited'] == true ? ' · معدّل' : '']),
+            style: TextStyle(color: AppColors.muted, fontSize: 12),
           ),
           if (r['verified'] == true)
-            const Padding(
+            Padding(
               padding: EdgeInsets.only(top: 3),
               child: Row(
                 children: [
                   Icon(Icons.verified_user_outlined, size: 14, color: Color(0xFFC45500)),
                   SizedBox(width: 4),
                   Text(
-                    'شراء موثّق',
+                    tr('شراء موثّق'),
                     style: TextStyle(color: Color(0xFFC45500), fontSize: 12, fontWeight: FontWeight.w700),
                   ),
                 ],
@@ -548,15 +551,15 @@ class _ReviewsSectionState extends State<ReviewsSection> {
     margin: const EdgeInsets.only(top: 8),
     padding: const EdgeInsets.all(10),
     decoration: BoxDecoration(
-      color: Colors.white,
+      color: AppColors.card,
       borderRadius: BorderRadius.circular(8),
-      border: const BorderDirectional(start: BorderSide(color: AppColors.orange, width: 3)),
+      border: BorderDirectional(start: BorderSide(color: AppColors.orange, width: 3)),
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'رد المتجر${toS(r['reply_date']).isNotEmpty ? ' · ${_date(toS(r['reply_date']))}' : ''}',
+          tr('رد المتجر{0}', [toS(r['reply_date']).isNotEmpty ? ' · ${_date(toS(r['reply_date']))}' : '']),
           style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
         ),
         const SizedBox(height: 3),
@@ -593,8 +596,8 @@ class _ReviewFormState extends State<_ReviewForm> {
 
   Future<void> _save() async {
     final e = <String, String>{};
-    if (_rating < 1) e['rating'] = 'اختر عدد النجوم.';
-    if (_body.text.trim().length < 10) e['body'] = 'اكتب رأيك بتفصيل أكثر (10 أحرف على الأقل).';
+    if (_rating < 1) e['rating'] = tr('اختر عدد النجوم.');
+    if (_body.text.trim().length < 10) e['body'] = tr('اكتب رأيك بتفصيل أكثر (10 أحرف على الأقل).');
     setState(() => _errors = e);
     if (e.isNotEmpty) return;
     setState(() => _busy = true);
@@ -604,7 +607,7 @@ class _ReviewFormState extends State<_ReviewForm> {
       final r = ex == null
           ? await Api.instance.post('products/${widget.productId}/reviews', data)
           : await Api.instance.send('PUT', 'reviews/${toI(ex['id'])}', data);
-      if (mounted) Navigator.pop(context, toS(r['message']).isEmpty ? 'تم حفظ تقييمك.' : toS(r['message']));
+      if (mounted) Navigator.pop(context, toS(r['message']).isEmpty ? tr('تم حفظ تقييمك.') : toS(r['message']));
     } on ApiException catch (err) {
       if (!mounted) return;
       setState(() => _errors = err.fields.isEmpty ? {'form': err.message} : Map.of(err.fields));
@@ -623,11 +626,11 @@ class _ReviewFormState extends State<_ReviewForm> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              widget.existing == null ? 'اكتب تقييمك' : 'تعديل تقييمك',
+              widget.existing == null ? tr('اكتب تقييمك') : tr('تعديل تقييمك'),
               style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 14),
-            const Text('تقييمك العام', style: TextStyle(fontWeight: FontWeight.w600)),
+            Text(tr('تقييمك العام'), style: TextStyle(fontWeight: FontWeight.w600)),
             const SizedBox(height: 4),
             Row(
               children: [
@@ -637,7 +640,7 @@ class _ReviewFormState extends State<_ReviewForm> {
                   children: [
                     for (var i = 1; i <= 5; i++)
                       IconButton(
-                        tooltip: '$i من 5',
+                        tooltip: tr('{0} من 5', [i]),
                         padding: EdgeInsets.zero,
                         visualDensity: VisualDensity.compact,
                         onPressed: () => setState(() {
@@ -657,12 +660,12 @@ class _ReviewFormState extends State<_ReviewForm> {
               ],
             ),
             if (_errors['rating'] != null)
-              Text(_errors['rating']!, style: const TextStyle(color: AppColors.sale, fontSize: 12.5)),
+              Text(_errors['rating']!, style: TextStyle(color: AppColors.sale, fontSize: 12.5)),
             const SizedBox(height: 12),
             TextField(
               controller: _title,
               maxLength: 100,
-              decoration: InputDecoration(labelText: 'عنوان التقييم (اختياري)', errorText: _errors['title']),
+              decoration: InputDecoration(labelText: tr('عنوان التقييم (اختياري)'), errorText: _errors['title']),
             ),
             const SizedBox(height: 4),
             TextField(
@@ -671,8 +674,8 @@ class _ReviewFormState extends State<_ReviewForm> {
               minLines: 4,
               maxLines: 8,
               decoration: InputDecoration(
-                labelText: 'رأيك في المنتج',
-                hintText: 'ما الذي أعجبك أو لم يعجبك؟ كيف كان استخدامك للمنتج؟',
+                labelText: tr('رأيك في المنتج'),
+                hintText: tr('ما الذي أعجبك أو لم يعجبك؟ كيف كان استخدامك للمنتج؟'),
                 alignLabelWithHint: true,
                 errorText: _errors['body'],
               ),
@@ -680,10 +683,10 @@ class _ReviewFormState extends State<_ReviewForm> {
             if (_errors['form'] != null)
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
-                child: Text(_errors['form']!, style: const TextStyle(color: AppColors.sale, height: 1.5)),
+                child: Text(_errors['form']!, style: TextStyle(color: AppColors.sale, height: 1.5)),
               ),
-            const Text(
-              'يظهر تقييمك باسمك المختصر بعد مراجعته من المتجر.',
+            Text(
+              tr('يظهر تقييمك باسمك المختصر بعد مراجعته من المتجر.'),
               style: TextStyle(color: AppColors.muted, fontSize: 12.5),
             ),
             const SizedBox(height: 12),
@@ -692,7 +695,7 @@ class _ReviewFormState extends State<_ReviewForm> {
               onPressed: _busy ? null : _save,
               child: _busy
                   ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                  : Text(widget.existing == null ? 'إرسال التقييم' : 'حفظ التعديل'),
+                  : Text(widget.existing == null ? tr('إرسال التقييم') : tr('حفظ التعديل')),
             ),
           ],
         ),

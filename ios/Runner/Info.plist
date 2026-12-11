@@ -69,6 +69,10 @@
 	<!-- إشعارات العروض والطلبات (Firebase) -->
 	<key>NSFaceIDUsageDescription</key>
 	<string>لتسجيل الدخول إلى حسابك ببصمة الوجه بدل كتابة كلمة المرور.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>لإرفاق صور المنتج مع طلب الإرجاع أو الاستبدال.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>لتصوير المنتج وإرفاقه مع طلب الإرجاع أو الاستبدال.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>للبحث عن المنتجات بالصوت.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>

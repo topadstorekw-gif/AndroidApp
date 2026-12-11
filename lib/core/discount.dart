@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'api.dart';
 import 'cart.dart';
+import 'i18n.dart';
 import 'models.dart';
 
 /// الخصم في السلة والدفع: كود الخصم أو أفضل «عرض تلقائي» — الحساب كله في الخادم
@@ -106,8 +107,8 @@ class DiscountState extends ChangeNotifier {
   /// تطبيق كود جديد ← null عند النجاح أو رسالة الخطأ
   Future<String?> applyCode(Cart cart, String raw, {String? country, String? phone, String? email}) async {
     final code = raw.trim().toUpperCase();
-    if (code.isEmpty) return 'اكتب كود الخصم.';
-    if (cart.isEmpty) return 'أضف منتجات إلى السلة أولاً.';
+    if (code.isEmpty) return tr('اكتب كود الخصم.');
+    if (cart.isEmpty) return tr('أضف منتجات إلى السلة أولاً.');
     _timer?.cancel();
     final my = ++_seq;
     loading = true;
@@ -123,7 +124,7 @@ class DiscountState extends ChangeNotifier {
         return null;
       }
       _codesEnabled = r['codes_enabled'] != false;
-      return toS(r['error']).isEmpty ? 'هذا الكود غير صحيح أو منتهي.' : toS(r['error']);
+      return toS(r['error']).isEmpty ? tr('هذا الكود غير صحيح أو منتهي.') : toS(r['error']);
     } catch (e) {
       return e.toString();
     } finally {

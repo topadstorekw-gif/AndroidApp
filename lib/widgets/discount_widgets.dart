@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import '../core/cart.dart';
 import '../core/discount.dart';
+import '../core/i18n.dart';
 import '../core/models.dart';
 import '../core/store_settings.dart';
 import '../core/theme.dart';
@@ -68,7 +69,7 @@ class _DeliveryNoticeState extends State<DeliveryNotice> {
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: const Color(0xFFFFF7E6),
+        color: AppColors.warnBg,
         border: Border.all(color: const Color(0xFFF5C26B)),
         borderRadius: BorderRadius.circular(10),
       ),
@@ -154,19 +155,19 @@ class _CouponBoxState extends State<CouponBox> {
           Container(
             padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
             decoration: BoxDecoration(
-              color: const Color(0xFFEAF6F2),
+              color: AppColors.successBg,
               border: Border.all(color: const Color(0xFF9FD3C2)),
               borderRadius: BorderRadius.circular(10),
             ),
             child: Row(
               children: [
-                const Icon(Icons.local_offer_outlined, color: Color(0xFF067D62), size: 20),
+                Icon(Icons.local_offer_outlined, color: AppColors.success, size: 20),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text.rich(
                     TextSpan(
                       children: [
-                        const TextSpan(text: 'تم تطبيق '),
+                        TextSpan(text: tr('تم تطبيق ')),
                         TextSpan(
                           text: toS(c['code']),
                           style: const TextStyle(fontWeight: FontWeight.w800),
@@ -175,7 +176,7 @@ class _CouponBoxState extends State<CouponBox> {
                         if (toS(c['label']).isNotEmpty && c['label'] != c['title']) TextSpan(text: ' (${c['label']})'),
                       ],
                     ),
-                    style: const TextStyle(color: Color(0xFF067D62), fontWeight: FontWeight.w600, height: 1.4),
+                    style: TextStyle(color: AppColors.success, fontWeight: FontWeight.w600, height: 1.4),
                   ),
                 ),
                 TextButton(
@@ -186,13 +187,13 @@ class _CouponBoxState extends State<CouponBox> {
                     phone: widget.phone?.call(),
                     email: widget.email?.call(),
                   ),
-                  child: const Text('إزالة'),
+                  child: Text(tr('إزالة')),
                 ),
               ],
             ),
           )
         else ...[
-          const FieldLabel('كود الخصم'),
+          FieldLabel(tr('كود الخصم')),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -206,7 +207,7 @@ class _CouponBoxState extends State<CouponBox> {
                   textInputAction: TextInputAction.done,
                   onSubmitted: (_) => _apply(),
                   style: const TextStyle(fontSize: 16),
-                  decoration: siteDecoration(hint: 'أدخل الكود'),
+                  decoration: siteDecoration(hint: tr('أدخل الكود')),
                 ),
               ),
               const SizedBox(width: 8),
@@ -226,7 +227,7 @@ class _CouponBoxState extends State<CouponBox> {
                           height: 20,
                           child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white),
                         )
-                      : const Text('تطبيق'),
+                      : Text(tr('تطبيق')),
                 ),
               ),
             ],
@@ -246,7 +247,7 @@ class _CouponBoxState extends State<CouponBox> {
                         visualDensity: VisualDensity.compact,
                       ),
                       onPressed: () => d.removeCode(cart, country: widget.country),
-                      child: const Text('إزالة'),
+                      child: Text(tr('إزالة')),
                     ),
                 ],
               ),
@@ -270,7 +271,7 @@ class OfferLine extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 6),
       child: Row(
         children: [
-          const Icon(Icons.celebration_outlined, size: 18, color: Color(0xFF067D62)),
+          Icon(Icons.celebration_outlined, size: 18, color: AppColors.success),
           const SizedBox(width: 6),
           Expanded(
             child: Text(
@@ -278,11 +279,42 @@ class OfferLine extends StatelessWidget {
                 toS(o['title']),
                 if (toS(o['label']).isNotEmpty && o['label'] != o['title']) toS(o['label']),
               ].join(' — '),
-              style: const TextStyle(color: Color(0xFF067D62), fontWeight: FontWeight.w600, fontSize: 13.5),
+              style: TextStyle(color: AppColors.success, fontWeight: FontWeight.w600, fontSize: 13.5),
             ),
           ),
         ],
       ),
     );
   }
+}
+
+/// «الحد الأدنى للطلب … أضف منتجات بقيمة …»
+class MinOrderNote extends StatelessWidget {
+  const MinOrderNote({super.key, required this.min, required this.subtotal});
+
+  final double min;
+  final double subtotal;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    margin: const EdgeInsets.only(top: 10),
+    padding: const EdgeInsets.all(12),
+    decoration: BoxDecoration(
+      color: AppColors.warnBg,
+      borderRadius: BorderRadius.circular(10),
+      border: Border.all(color: AppColors.dark ? const Color(0xFF6B5420) : const Color(0xFFF5D38A)),
+    ),
+    child: Row(
+      children: [
+        Icon(Icons.info_outline, color: AppColors.warn),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            tr('الحد الأدنى للطلب {0} — أضف منتجات بقيمة {1} لإتمام الطلب.', [kwd(min), kwd(min - subtotal)]),
+            style: TextStyle(color: AppColors.text, height: 1.5, fontSize: 13.5),
+          ),
+        ),
+      ],
+    ),
+  );
 }

@@ -4,15 +4,18 @@ import 'package:provider/provider.dart';
 import '../core/api.dart';
 import '../core/auth.dart';
 import '../core/config.dart';
+import '../core/i18n.dart';
 import '../core/links.dart';
 import '../core/models.dart';
+import '../core/prefs.dart';
+import '../core/push.dart';
 import '../core/theme.dart';
 import '../widgets/common.dart';
 import '../widgets/order_extras.dart';
 import 'addresses_screen.dart';
 import 'auth_screen.dart';
-import 'order_screen.dart';
 import 'favorites_screen.dart';
+import 'order_screen.dart';
 import 'profile_screen.dart';
 import 'track_screen.dart';
 
@@ -25,7 +28,7 @@ class AccountScreen extends StatelessWidget {
     final auth = context.watch<Auth>();
     final c = auth.customer;
     return Scaffold(
-      appBar: AppBar(automaticallyImplyLeading: false, title: const Text('حسابي')),
+      appBar: AppBar(automaticallyImplyLeading: false, title: Text(tr('حسابي'))),
       body: RefreshIndicator(
         color: AppColors.orange,
         onRefresh: auth.refresh,
@@ -45,57 +48,61 @@ class AccountScreen extends StatelessWidget {
                 if (c == null)
                   _Item(
                     icon: Icons.receipt_long_outlined,
-                    title: 'طلباتي على هذا الجهاز',
-                    subtitle: 'الطلبات التي أرسلتها بدون حساب',
+                    title: tr('طلباتي على هذا الجهاز'),
+                    subtitle: tr('الطلبات التي أرسلتها بدون حساب'),
                     onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MyOrdersScreen())),
                   ),
                 _Item(
                   icon: Icons.favorite_border_rounded,
-                  title: 'المفضلة',
-                  subtitle: 'المنتجات التي حفظتها بالقلب ♡',
+                  title: tr('المفضلة'),
+                  subtitle: tr('المنتجات التي حفظتها بالقلب ♡'),
                   onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const FavoritesScreen())),
                 ),
                 _Item(
                   icon: Icons.local_shipping_outlined,
-                  title: 'تتبع طلبك',
-                  subtitle: 'برقم الطلب أو بجوالك/بريدك',
+                  title: tr('تتبع طلبك'),
+                  subtitle: tr('برقم الطلب أو بجوالك/بريدك'),
                   onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TrackOrderScreen())),
                 ),
               ],
             ),
+            const _Prefs(),
             const _Support(),
             if (c != null)
               _Group(
                 children: [
                   _Item(
                     icon: Icons.logout,
-                    title: 'تسجيل الخروج',
+                    title: tr('تسجيل الخروج'),
                     danger: true,
                     onTap: () async {
                       final ok = await showDialog<bool>(
                         context: context,
                         builder: (d) => AlertDialog(
-                          content: const Text('تريد تسجيل الخروج من حسابك؟'),
+                          content: Text(tr('تريد تسجيل الخروج من حسابك؟')),
                           actions: [
-                            TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('إلغاء')),
+                            TextButton(onPressed: () => Navigator.pop(d, false), child: Text(tr('إلغاء'))),
                             TextButton(
                               onPressed: () => Navigator.pop(d, true),
-                              child: const Text('تسجيل الخروج', style: TextStyle(color: AppColors.sale)),
+                              child: Text(tr('تسجيل الخروج'), style: TextStyle(color: AppColors.sale)),
                             ),
                           ],
                         ),
                       );
                       if (ok == true && context.mounted) {
                         await context.read<Auth>().logout();
-                        if (context.mounted) toast(context, 'تم تسجيل الخروج');
+                        if (context.mounted) toast(context, tr('تم تسجيل الخروج'));
                       }
                     },
                   ),
                 ],
               ),
             const SizedBox(height: 8),
-            const Center(
-              child: Text('${AppConfig.appName} · الإصدار 0.5', style: TextStyle(color: AppColors.muted, fontSize: 12)),
+            Center(
+              child: Text(
+                tr('{0} · الإصدار {1}', [AppConfig.appName, Push.version]),
+                style: TextStyle(color: AppColors.muted, fontSize: 12),
+              ),
             ),
           ],
         ),
@@ -110,7 +117,7 @@ class _GuestHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.fromLTRB(20, 24, 20, 22),
-    decoration: const BoxDecoration(
+    decoration: BoxDecoration(
       gradient: LinearGradient(
         colors: [AppColors.header, AppColors.nav],
         begin: Alignment.topCenter,
@@ -120,17 +127,17 @@ class _GuestHeader extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text(
-          'أهلاً بك 👋',
+        Text(
+          tr('أهلاً بك 👋'),
           style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 6),
-        const Text(
-          'سجّل دخولك لمتابعة طلباتك، وحفظ عناوينك، والطلب بسرعة.',
+        Text(
+          tr('سجّل دخولك لمتابعة طلباتك، وحفظ عناوينك، والطلب بسرعة.'),
           style: TextStyle(color: Color(0xFFD5D9D9), height: 1.5),
         ),
         const SizedBox(height: 18),
-        FilledButton(onPressed: () => openAuth(context), child: const Text('تسجيل الدخول')),
+        FilledButton(onPressed: () => openAuth(context), child: Text(tr('تسجيل الدخول'))),
         const SizedBox(height: 10),
         OutlinedButton(
           style: OutlinedButton.styleFrom(
@@ -140,7 +147,7 @@ class _GuestHeader extends StatelessWidget {
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
           ),
           onPressed: () => openAuth(context, register: true),
-          child: const Text('إنشاء حساب جديد'),
+          child: Text(tr('إنشاء حساب جديد')),
         ),
       ],
     ),
@@ -154,7 +161,7 @@ class _CustomerHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.fromLTRB(20, 22, 20, 22),
-    decoration: const BoxDecoration(
+    decoration: BoxDecoration(
       gradient: LinearGradient(
         colors: [AppColors.header, AppColors.nav],
         begin: Alignment.topCenter,
@@ -167,8 +174,8 @@ class _CustomerHeader extends StatelessWidget {
           radius: 28,
           backgroundColor: AppColors.accent,
           child: Text(
-            customer.firstName.isEmpty ? '؟' : customer.firstName.characters.first,
-            style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: AppColors.text),
+            customer.firstName.isEmpty ? tr('؟') : customer.firstName.characters.first,
+            style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: AppColors.text),
           ),
         ),
         const SizedBox(width: 14),
@@ -177,7 +184,7 @@ class _CustomerHeader extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'أهلاً، ${customer.firstName}',
+                tr('أهلاً، {0}', [customer.firstName]),
                 style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 2),
@@ -202,10 +209,10 @@ class _Grid extends StatelessWidget {
   Widget build(BuildContext context) {
     void go(Widget w) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => w));
     final tiles = [
-      (Icons.inventory_2_outlined, 'طلباتي', 'تتبّع طلباتك', () => go(const AccountOrdersScreen())),
-      (Icons.location_on_outlined, 'عناويني', 'عناوين التوصيل', () => go(const AddressesScreen())),
-      (Icons.person_outline, 'معلوماتي', 'الاسم والجوال', () => go(const ProfileScreen())),
-      (Icons.lock_outline, 'الأمان', 'كلمة المرور والحساب', () => go(const SecurityScreen())),
+      (Icons.inventory_2_outlined, tr('طلباتي'), tr('تتبّع طلباتك'), () => go(const AccountOrdersScreen())),
+      (Icons.location_on_outlined, tr('عناويني'), tr('عناوين التوصيل'), () => go(const AddressesScreen())),
+      (Icons.person_outline, tr('معلوماتي'), tr('الاسم والجوال'), () => go(const ProfileScreen())),
+      (Icons.lock_outline, tr('الأمان'), tr('كلمة المرور والحساب'), () => go(const SecurityScreen())),
     ];
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -221,7 +228,7 @@ class _Grid extends StatelessWidget {
             Card(
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
-                side: const BorderSide(color: Color(0xFFE3E6E6)),
+                side: BorderSide(color: AppColors.border),
               ),
               clipBehavior: Clip.antiAlias,
               child: InkWell(
@@ -232,10 +239,10 @@ class _Grid extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(t.$1, color: AppColors.nav, size: 24),
+                      Icon(t.$1, color: AppColors.icon, size: 24),
                       const SizedBox(height: 6),
                       Text(t.$2, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
-                      Text(t.$3, style: const TextStyle(color: AppColors.muted, fontSize: 12)),
+                      Text(t.$3, style: TextStyle(color: AppColors.muted, fontSize: 12)),
                     ],
                   ),
                 ),
@@ -263,7 +270,7 @@ class _Group extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(4, 4, 4, 8),
             child: Text(
               title!,
-              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.muted),
+              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.muted),
             ),
           ),
         Card(
@@ -301,7 +308,7 @@ class _Item extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListTile(
-    leading: Icon(icon, color: danger ? AppColors.sale : AppColors.nav, size: 22),
+    leading: Icon(icon, color: danger ? AppColors.sale : AppColors.icon, size: 22),
     title: Text(
       title,
       style: TextStyle(fontWeight: FontWeight.w600, color: danger ? AppColors.sale : null),
@@ -309,9 +316,84 @@ class _Item extends StatelessWidget {
     subtitle: subtitle == null ? null : Text(subtitle!, style: const TextStyle(fontSize: 12.5)),
     trailing: danger
         ? null
-        : Icon(external ? Icons.open_in_new : Icons.chevron_left, size: external ? 18 : 22, color: AppColors.muted),
+        : Icon(
+            external ? Icons.open_in_new : (L.en ? Icons.chevron_right : Icons.chevron_left),
+            size: external ? 18 : 22,
+            color: AppColors.muted,
+          ),
     onTap: onTap,
   );
+}
+
+/// المظهر (فاتح / داكن / حسب الجهاز) واللغة (العربية / English)
+class _Prefs extends StatelessWidget {
+  const _Prefs();
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppPrefs.instance;
+    final themeName = switch (p.themeMode) {
+      ThemeMode.light => tr('فاتح'),
+      ThemeMode.dark => tr('داكن'),
+      _ => tr('حسب إعدادات الجوال'),
+    };
+    return _Group(
+      title: tr('المظهر واللغة'),
+      children: [
+        _Item(
+          icon: AppColors.dark ? Icons.dark_mode_outlined : Icons.light_mode_outlined,
+          title: tr('الوضع الليلي'),
+          subtitle: themeName,
+          onTap: () => _pick<ThemeMode>(context, tr('الوضع الليلي'), p.themeMode, {
+            ThemeMode.system: tr('حسب إعدادات الجوال'),
+            ThemeMode.light: tr('فاتح'),
+            ThemeMode.dark: tr('داكن'),
+          }, p.setTheme),
+        ),
+        _Item(
+          icon: Icons.translate_rounded,
+          title: tr('اللغة'),
+          subtitle: p.isEnglish ? 'English' : tr('العربية'),
+          onTap: () => _pick<String>(context, tr('اللغة'), p.lang, {'ar': 'العربية', 'en': 'English'}, p.setLang),
+        ),
+      ],
+    );
+  }
+
+  static Future<void> _pick<T>(
+    BuildContext context,
+    String title,
+    T current,
+    Map<T, String> options,
+    Future<void> Function(T) onPick,
+  ) async {
+    final v = await showModalBottomSheet<T>(
+      context: context,
+      showDragHandle: true,
+      backgroundColor: AppColors.card,
+      builder: (c) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 8),
+            RadioGroup<T>(
+              groupValue: current,
+              onChanged: (x) => Navigator.pop(c, x),
+              child: Column(
+                children: [
+                  for (final e in options.entries)
+                    RadioListTile<T>(value: e.key, title: Text(e.value), activeColor: AppColors.orange),
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+    if (v != null && v != current) await onPick(v);
+  }
 }
 
 /// التواصل والصفحات (من إعدادات الموقع)
@@ -347,19 +429,19 @@ class _Support extends StatelessWidget {
       return Column(
         children: [
           _Group(
-            title: 'تواصل معنا',
+            title: tr('تواصل معنا'),
             children: [
               if (phone.isNotEmpty)
                 _Item(
                   icon: Icons.call_outlined,
-                  title: 'اتصل بنا',
+                  title: tr('اتصل بنا'),
                   subtitle: '\u200E$phone', // اتجاه الرقم من اليسار
                   onTap: () => openExternal('tel:$phone'),
                 ),
               if (email.isNotEmpty)
                 _Item(
                   icon: Icons.mail_outline,
-                  title: 'البريد الإلكتروني',
+                  title: tr('البريد الإلكتروني'),
                   subtitle: email,
                   onTap: () => openExternal('mailto:$email'),
                 ),
@@ -374,7 +456,7 @@ class _Support extends StatelessWidget {
           ),
           if (pages.isNotEmpty)
             _Group(
-              title: 'معلومات',
+              title: tr('معلومات'),
               children: [
                 for (final p in pages)
                   _Item(
@@ -439,7 +521,7 @@ class _AccountOrdersScreenState extends State<AccountOrdersScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('طلباتي')),
+    appBar: AppBar(title: Text(tr('طلباتي'))),
     body: AsyncLoader<List<Map<String, dynamic>>>(
       load: () async => toList((await Api.instance.get('account/orders'))['orders']),
       builder: (context, orders, reload) => RefreshIndicator(
@@ -447,12 +529,12 @@ class _AccountOrdersScreenState extends State<AccountOrdersScreen> {
         onRefresh: reload,
         child: orders.isEmpty
             ? ListView(
-                children: const [
+                children: [
                   SizedBox(height: 140),
                   Icon(Icons.inventory_2_outlined, size: 64, color: Color(0xFFB0B5B5)),
                   SizedBox(height: 12),
                   Center(
-                    child: Text('لا توجد طلبات في حسابك بعد.', style: TextStyle(color: AppColors.muted)),
+                    child: Text(tr('لا توجد طلبات في حسابك بعد.'), style: TextStyle(color: AppColors.muted)),
                   ),
                 ],
               )
@@ -475,32 +557,35 @@ class _AccountOrdersScreenState extends State<AccountOrdersScreen> {
                           children: [
                             Row(
                               children: [
-                                Text('الطلب $n', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                                Text(
+                                  tr('الطلب {0}', [n]),
+                                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+                                ),
                                 const Spacer(),
                                 StatusChip(status: toS(o['status']), label: toS(o['status_ar'])),
                               ],
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              '${orderDate(toS(o['created_at']))} · ${toI(o['count'])} منتج',
-                              style: const TextStyle(color: AppColors.muted, fontSize: 12.5),
+                              tr('{0} · {1} منتج', [orderDate(toS(o['created_at'])), toI(o['count'])]),
+                              style: TextStyle(color: AppColors.muted, fontSize: 12.5),
                             ),
                             if (ShipmentBox.of(o['shipment']) case final ship?) ...[
                               const SizedBox(height: 6),
                               Row(
                                 children: [
-                                  const Icon(Icons.local_shipping_outlined, size: 16, color: Color(0xFF0066C0)),
+                                  Icon(Icons.local_shipping_outlined, size: 16, color: AppColors.info),
                                   const SizedBox(width: 6),
                                   Expanded(
                                     child: Text(
                                       ship['is_courier'] == true
-                                          ? 'مع مندوب المتجر'
+                                          ? tr('مع مندوب المتجر')
                                           : [
                                               toS(ship['carrier_name']),
                                               if (toS(ship['tracking_number']).isNotEmpty)
-                                                'رقم التتبع ${toS(ship['tracking_number'])}',
+                                                tr('رقم التتبع {0}', [toS(ship['tracking_number'])]),
                                             ].join(' · '),
-                                      style: const TextStyle(color: Color(0xFF0B3A66), fontSize: 12.5),
+                                      style: TextStyle(color: AppColors.infoText, fontSize: 12.5),
                                     ),
                                   ),
                                 ],
@@ -516,7 +601,7 @@ class _AccountOrdersScreenState extends State<AccountOrdersScreen> {
                                     margin: const EdgeInsetsDirectional.only(end: 6),
                                     padding: const EdgeInsets.all(4),
                                     decoration: BoxDecoration(
-                                      color: const Color(0xFFF7F8F8),
+                                      color: AppColors.soft,
                                       borderRadius: BorderRadius.circular(6),
                                     ),
                                     child: NetImage(img),

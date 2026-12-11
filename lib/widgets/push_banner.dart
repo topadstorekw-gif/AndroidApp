@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../core/i18n.dart';
 import '../core/theme.dart';
 import 'common.dart';
 
@@ -85,7 +86,7 @@ class _BannerViewState extends State<_BannerView> with SingleTickerProviderState
       left: 12,
       right: 12,
       child: Directionality(
-        textDirection: TextDirection.rtl,
+        textDirection: L.en ? TextDirection.ltr : TextDirection.rtl,
         child: SlideTransition(
           position: Tween(begin: const Offset(0, -1.4), end: Offset.zero).animate(curve),
           child: Dismissible(
@@ -96,7 +97,7 @@ class _BannerViewState extends State<_BannerView> with SingleTickerProviderState
               widget.onClosed();
             },
             child: Material(
-              color: Colors.white,
+              color: AppColors.card,
               elevation: 12,
               shadowColor: const Color(0x55000000),
               borderRadius: BorderRadius.circular(16),
@@ -132,7 +133,7 @@ class _BannerViewState extends State<_BannerView> with SingleTickerProviderState
                                 widget.body,
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(color: AppColors.muted, fontSize: 13, height: 1.35),
+                                style: TextStyle(color: AppColors.muted, fontSize: 13, height: 1.35),
                               ),
                           ],
                         ),

@@ -2,6 +2,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/api.dart';
+import '../core/i18n.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
 
@@ -30,7 +31,7 @@ class NetImage extends StatelessWidget {
       width: width,
       height: height,
       fadeInDuration: const Duration(milliseconds: 150),
-      placeholder: (_, _) => const ColoredBox(color: Color(0xFFF7F7F7)),
+      placeholder: (_, _) => ColoredBox(color: AppColors.soft),
       errorWidget: (_, _, _) => const Icon(Icons.broken_image_outlined, color: Colors.black26),
     );
   }
@@ -69,7 +70,7 @@ class LoadingView extends StatelessWidget {
   const LoadingView({super.key});
 
   @override
-  Widget build(BuildContext context) => const Center(child: CircularProgressIndicator(color: AppColors.orange));
+  Widget build(BuildContext context) => Center(child: CircularProgressIndicator(color: AppColors.orange));
 }
 
 class ErrorView extends StatelessWidget {
@@ -85,11 +86,17 @@ class ErrorView extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(Icons.wifi_off_rounded, size: 48, color: AppColors.muted),
+          Icon(
+            message == tr('تعذّر الاتصال بالخادم. تحقق من الإنترنت وحاول مرة أخرى.')
+                ? Icons.wifi_off_rounded
+                : Icons.error_outline_rounded,
+            size: 48,
+            color: AppColors.muted,
+          ),
           const SizedBox(height: 12),
           Text(message, textAlign: TextAlign.center, style: const TextStyle(fontSize: 15)),
           const SizedBox(height: 16),
-          OutlinedButton.icon(onPressed: onRetry, icon: const Icon(Icons.refresh), label: const Text('إعادة المحاولة')),
+          OutlinedButton.icon(onPressed: onRetry, icon: const Icon(Icons.refresh), label: Text(tr('إعادة المحاولة'))),
         ],
       ),
     ),
@@ -132,7 +139,7 @@ class MoreButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-    color: const Color(0xFFF2F4F5),
+    color: AppColors.soft,
     shape: const StadiumBorder(),
     child: InkWell(
       customBorder: const StadiumBorder(),
@@ -143,11 +150,11 @@ class MoreButton extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              label,
-              style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.nav, height: 1.3),
+              tr(label),
+              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.icon, height: 1.3),
             ),
             const SizedBox(width: 2),
-            const Icon(Icons.chevron_left_rounded, size: 18, color: AppColors.nav),
+            Icon(L.en ? Icons.chevron_right_rounded : Icons.chevron_left_rounded, size: 18, color: AppColors.icon),
           ],
         ),
       ),

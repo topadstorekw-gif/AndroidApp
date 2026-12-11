@@ -1,10 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../core/i18n.dart';
+import '../core/links.dart';
 import '../core/local_store.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
 import '../widgets/common.dart';
 import '../widgets/order_extras.dart';
+import '../widgets/order_requests.dart';
 import 'product_screen.dart';
 
 String orderDate(String iso) {
@@ -23,11 +26,11 @@ class StatusChip extends StatelessWidget {
 
   static Color colorOf(String s) => switch (s) {
     'completed' => AppColors.green,
-    'shipped' => const Color(0xFF0066C0),
+    'shipped' => AppColors.info,
     'processing' => const Color(0xFFC45500),
     'cancelled' || 'refunded' => AppColors.sale,
     'on_hold' => const Color(0xFF8A6D00),
-    _ => AppColors.nav,
+    _ => AppColors.icon,
   };
 
   @override
@@ -51,11 +54,11 @@ class _Timeline extends StatelessWidget {
   final String status;
   final List<Map<String, dynamic>> history;
 
-  static const _steps = [
-    ('new', 'تم الطلب'),
-    ('processing', 'جاري التجهيز'),
-    ('shipped', 'تم الشحن'),
-    ('completed', 'تم التوصيل'),
+  static List<(String, String)> get _steps => [
+    ('new', tr('تم الطلب')),
+    ('processing', tr('جاري التجهيز')),
+    ('shipped', tr('تم الشحن')),
+    ('completed', tr('تم التوصيل')),
   ];
 
   @override
@@ -74,8 +77,7 @@ class _Timeline extends StatelessWidget {
             style: TextStyle(fontWeight: FontWeight.w700, color: StatusChip.colorOf(status)),
           ),
           const Spacer(),
-          if (last != null)
-            Text(orderDate(toS(last['at'])), style: const TextStyle(color: AppColors.muted, fontSize: 12)),
+          if (last != null) Text(orderDate(toS(last['at'])), style: TextStyle(color: AppColors.muted, fontSize: 12)),
         ],
       );
     }
@@ -99,7 +101,7 @@ class _Timeline extends StatelessWidget {
                       height: 22,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: i <= reached ? AppColors.green : Colors.white,
+                        color: i <= reached ? AppColors.green : AppColors.card,
                         border: Border.all(color: i <= reached ? AppColors.green : AppColors.border, width: 2),
                       ),
                       child: i <= reached ? const Icon(Icons.check, size: 14, color: Colors.white) : null,
@@ -123,7 +125,7 @@ class _Timeline extends StatelessWidget {
                         ),
                         const Spacer(),
                         if (at(_steps[i].$1) != null)
-                          Text(at(_steps[i].$1)!, style: const TextStyle(color: AppColors.muted, fontSize: 12)),
+                          Text(at(_steps[i].$1)!, style: TextStyle(color: AppColors.muted, fontSize: 12)),
                       ],
                     ),
                   ),
@@ -137,7 +139,7 @@ class _Timeline extends StatelessWidget {
 }
 
 /// تفاصيل طلب (بعد الطلب مباشرة، أو من «طلباتي»)
-class OrderScreen extends StatelessWidget {
+class OrderScreen extends StatefulWidget {
   const OrderScreen({
     super.key,
     required this.order,
@@ -162,27 +164,49 @@ class OrderScreen extends StatelessWidget {
   final Map<String, String> reviews;
 
   @override
+  State<OrderScreen> createState() => _OrderScreenState();
+}
+
+class _OrderScreenState extends State<OrderScreen> {
+  late Map<String, dynamic> _order = widget.order;
+
+  bool get justPlaced => widget.justPlaced;
+  String? get viewN => widget.viewN;
+  String? get viewK => widget.viewK;
+  String? get invoicePath => widget.invoicePath;
+  Map<String, String> get reviews => widget.reviews;
+
+  /// مفتاح رابط الطلب (للإلغاء والإرجاع)
+  ({String n, String k})? get _keys {
+    if ((viewK ?? '').isNotEmpty) return (n: viewN ?? toS(_order['number']), k: viewK!);
+    final k = orderKeys(invoicePath) ?? orderKeys(toS(_order['invoice_pdf_url'])) ?? orderKeys(toS(_order['url']));
+    return k == null ? null : (n: k.n, k: k.k);
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final o = order;
+    final o = _order;
     final items = toList(o['items']);
     final addr = o['address'] is Map ? Map<String, dynamic>.from(o['address'] as Map) : <String, dynamic>{};
     final delivery = o['delivery'] is Map ? Map<String, dynamic>.from(o['delivery'] as Map) : null;
     final status = toS(o['status']);
     final shipment = status == 'cancelled' || status == 'refunded' ? null : ShipmentBox.of(o['shipment']);
     final canPdf = (viewK ?? '').isNotEmpty || orderKeys(invoicePath) != null;
+    final pickup = addr['pickup'] == true;
+    final keys = _keys;
     final addressLine = [
       addr['country_name'],
       addr['governorate'],
       addr['city'],
       addr['area'],
-      if (addr['block'] != null) 'قطعة ${addr['block']}',
-      if (addr['street'] != null) 'شارع ${addr['street']}',
-      if (addr['avenue'] != null) 'جادة ${addr['avenue']}',
-      if (addr['building'] != null) 'منزل ${addr['building']}',
-    ].where((x) => x != null && '$x'.isNotEmpty).join('، ');
+      if (addr['block'] != null) tr('قطعة {0}', [addr['block']]),
+      if (addr['street'] != null) tr('شارع {0}', [addr['street']]),
+      if (addr['avenue'] != null) tr('جادة {0}', [addr['avenue']]),
+      if (addr['building'] != null) tr('منزل {0}', [addr['building']]),
+    ].where((x) => x != null && '$x'.isNotEmpty).join(tr('، '));
 
     return Scaffold(
-      appBar: AppBar(title: Text('الطلب ${toS(o['number'])}')),
+      appBar: AppBar(title: Text(tr('الطلب {0}', [toS(o['number'])]))),
       body: ListView(
         padding: const EdgeInsets.all(12),
         children: [
@@ -192,14 +216,14 @@ class OrderScreen extends StatelessWidget {
                 padding: const EdgeInsets.all(18),
                 child: Column(
                   children: [
-                    const Icon(Icons.check_circle, color: AppColors.green, size: 64),
+                    Icon(Icons.check_circle, color: AppColors.green, size: 64),
                     const SizedBox(height: 10),
-                    const Text('تم استلام طلبك بنجاح!', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+                    Text(tr('تم استلام طلبك بنجاح!'), style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
                     const SizedBox(height: 6),
-                    Text('رقم الطلب: ${toS(o['number'])}', style: const TextStyle(fontSize: 16)),
+                    Text(tr('رقم الطلب: {0}', [toS(o['number'])]), style: const TextStyle(fontSize: 16)),
                     const SizedBox(height: 6),
-                    const Text(
-                      'أرسلنا تأكيد الطلب والفاتورة إلى بريدك الإلكتروني.',
+                    Text(
+                      tr('أرسلنا تأكيد الطلب والفاتورة إلى بريدك الإلكتروني.'),
                       textAlign: TextAlign.center,
                       style: TextStyle(color: AppColors.muted),
                     ),
@@ -216,7 +240,7 @@ class OrderScreen extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      const Text('حالة الطلب', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                      Text(tr('حالة الطلب'), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
                       const Spacer(),
                       StatusChip(status: toS(o['status']), label: toS(o['status_ar'])),
                     ],
@@ -225,12 +249,12 @@ class OrderScreen extends StatelessWidget {
                   _Timeline(status: toS(o['status']), history: toList(o['history'])),
                   if (shipment != null) ...[ShipmentBox(shipment: shipment), const SizedBox(height: 8)],
                   const Divider(),
-                  _row('تاريخ الطلب', orderDate(toS(o['created_at']))),
-                  _row('طريقة الدفع', toS(o['payment_label'])),
-                  _row('حالة الدفع', toS(o['payment_status_ar'])),
+                  _row(tr('تاريخ الطلب'), orderDate(toS(o['created_at']))),
+                  _row(tr('طريقة الدفع'), toS(o['payment_label'])),
+                  _row(tr('حالة الدفع'), toS(o['payment_status_ar'])),
                   if (delivery != null)
                     _row(
-                      'التوصيل',
+                      tr('التوصيل'),
                       [toS(delivery['label']), toS(delivery['eta'])].where((s) => s.isNotEmpty).join(' · '),
                     ),
                 ],
@@ -244,7 +268,7 @@ class OrderScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('المنتجات', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                  Text(tr('المنتجات'), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
                   const SizedBox(height: 10),
                   for (final i in items)
                     Padding(
@@ -258,9 +282,14 @@ class OrderScreen extends StatelessWidget {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(toS(i['name']), maxLines: 2, overflow: TextOverflow.ellipsis),
+                                if (i['preorder'] == true)
+                                  Text(
+                                    tr('حجز مسبق — يُشحن عند توفره'),
+                                    style: TextStyle(color: AppColors.warn, fontSize: 12, fontWeight: FontWeight.w600),
+                                  ),
                                 Text(
                                   '${kwd(toD(i['price']))} × ${toI(i['qty'])}',
-                                  style: const TextStyle(color: AppColors.muted, fontSize: 12.5),
+                                  style: TextStyle(color: AppColors.muted, fontSize: 12.5),
                                 ),
                                 if (reviews[toS(i['slug'])] != null) _reviewLink(context, toS(i['slug'])),
                               ],
@@ -271,14 +300,14 @@ class OrderScreen extends StatelessWidget {
                       ),
                     ),
                   const Divider(),
-                  _row('المجموع الفرعي', kwd(toD(o['subtotal']))),
+                  _row(tr('المجموع الفرعي'), kwd(toD(o['subtotal']))),
                   if (toD(o['discount']) > 0)
                     _row(
-                      toS(o['coupon']).isEmpty ? 'الخصم' : 'الخصم (${toS(o['coupon'])})',
+                      toS(o['coupon']).isEmpty ? tr('الخصم') : tr('الخصم ({0})', [toS(o['coupon'])]),
                       '- ${kwd(toD(o['discount']))}',
                     ),
-                  _row('التوصيل', toD(o['shipping_fee']) == 0 ? 'مجاني' : kwd(toD(o['shipping_fee']))),
-                  _row('الإجمالي', kwd(toD(o['total'])), bold: true),
+                  _row(tr('التوصيل'), toD(o['shipping_fee']) == 0 ? tr('مجاني') : kwd(toD(o['shipping_fee']))),
+                  _row(tr('الإجمالي'), kwd(toD(o['total'])), bold: true),
                   if (!justPlaced && items.isNotEmpty) ...[const SizedBox(height: 10), ReorderButton(items: items)],
                   if (canPdf) ...[
                     const SizedBox(height: 10),
@@ -295,21 +324,38 @@ class OrderScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('عنوان التوصيل', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                  Text(
+                    pickup ? tr('الاستلام من المحل') : tr('عنوان التوصيل'),
+                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                  ),
                   const SizedBox(height: 8),
                   Text(toS(addr['recipient'])),
                   Text(toS(addr['phone']), textDirection: TextDirection.ltr),
                   const SizedBox(height: 4),
-                  Text(addressLine, style: const TextStyle(height: 1.5)),
+                  if (pickup) ...[
+                    Text(toS(delivery?['address']), style: const TextStyle(height: 1.5)),
+                    if (toS(delivery?['map_url']).isNotEmpty)
+                      TextButton.icon(
+                        style: TextButton.styleFrom(foregroundColor: AppColors.link, padding: EdgeInsets.zero),
+                        onPressed: () => openExternal(toS(delivery?['map_url'])),
+                        icon: const Icon(Icons.map_outlined, size: 18),
+                        label: Text(tr('الموقع على الخريطة')),
+                      ),
+                  ] else
+                    Text(addressLine, style: const TextStyle(height: 1.5)),
                 ],
               ),
             ),
           ),
+          if (keys != null) ...[
+            const SizedBox(height: 12),
+            OrderRequestsBox(order: o, n: keys.n, k: keys.k, onChanged: (x) => setState(() => _order = x)),
+          ],
           if (justPlaced) ...[
             const SizedBox(height: 16),
             FilledButton(
               onPressed: () => Navigator.of(context).popUntil((r) => r.isFirst),
-              child: const Text('متابعة التسوق'),
+              child: Text(tr('متابعة التسوق')),
             ),
           ],
         ],
@@ -320,10 +366,10 @@ class OrderScreen extends StatelessWidget {
   /// «قيّم المنتج» أو حالة تقييم العميل له (مثل صفحة طلباتي في الموقع)
   Widget _reviewLink(BuildContext context, String slug) {
     final (label, icon, color) = switch (reviews[slug]) {
-      'pending' => ('تقييمك قيد المراجعة', Icons.hourglass_top_rounded, AppColors.muted),
-      'approved' => ('تم نشر تقييمك', Icons.check_circle_outline_rounded, AppColors.green),
-      'rejected' => ('لم يُنشر تقييمك · عدّله', Icons.edit_outlined, AppColors.sale),
-      _ => ('قيّم المنتج', Icons.star_outline_rounded, AppColors.link),
+      'pending' => (tr('تقييمك قيد المراجعة'), Icons.hourglass_top_rounded, AppColors.muted),
+      'approved' => (tr('تم نشر تقييمك'), Icons.check_circle_outline_rounded, AppColors.green),
+      'rejected' => (tr('لم يُنشر تقييمك · عدّله'), Icons.edit_outlined, AppColors.sale),
+      _ => (tr('قيّم المنتج'), Icons.star_outline_rounded, AppColors.link),
     };
     return InkWell(
       onTap: () => openProduct(context, slug, writeReview: true),
@@ -351,7 +397,7 @@ class OrderScreen extends StatelessWidget {
       children: [
         SizedBox(
           width: 110,
-          child: Text(a, style: const TextStyle(color: AppColors.muted)),
+          child: Text(a, style: TextStyle(color: AppColors.muted)),
         ),
         Expanded(
           child: Text(
@@ -406,12 +452,12 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
   Widget build(BuildContext context) {
     final orders = _orders;
     return Scaffold(
-      appBar: AppBar(title: const Text('طلباتي')),
+      appBar: AppBar(title: Text(tr('طلباتي'))),
       body: orders == null
           ? const LoadingView()
           : orders.isEmpty
-          ? const Center(
-              child: Text('لا توجد طلبات من هذا الجهاز بعد.', style: TextStyle(color: AppColors.muted)),
+          ? Center(
+              child: Text(tr('لا توجد طلبات من هذا الجهاز بعد.'), style: TextStyle(color: AppColors.muted)),
             )
           : ListView.separated(
               padding: const EdgeInsets.all(12),
@@ -421,9 +467,9 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
                 final o = orders[i];
                 return Card(
                   child: ListTile(
-                    leading: const Icon(Icons.receipt_long_outlined, color: AppColors.orange),
-                    title: Text('الطلب ${toS(o['n'])}', style: const TextStyle(fontWeight: FontWeight.w700)),
-                    subtitle: Text('${orderDate(toS(o['created_at']))} · ${toI(o['count'])} منتج'),
+                    leading: Icon(Icons.receipt_long_outlined, color: AppColors.orange),
+                    title: Text(tr('الطلب {0}', [toS(o['n'])]), style: const TextStyle(fontWeight: FontWeight.w700)),
+                    subtitle: Text(tr('{0} · {1} منتج', [orderDate(toS(o['created_at'])), toI(o['count'])])),
                     trailing: _opening == o['n']
                         ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
                         : Text(kwd(toD(o['total'])), style: const TextStyle(fontWeight: FontWeight.w700)),

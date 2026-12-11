@@ -8,8 +8,11 @@ import '../core/auth.dart';
 import '../core/cart.dart';
 import '../core/countries.dart';
 import '../core/discount.dart';
+import '../core/i18n.dart';
+import '../core/links.dart';
 import '../core/local_store.dart';
 import '../core/models.dart';
+import '../core/push.dart';
 import '../core/store_settings.dart';
 import '../core/theme.dart';
 import '../widgets/common.dart';
@@ -58,6 +61,17 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   List<Map<String, dynamic>> _options = [];
   String? _delivery;
   int _quoteSeq = 0;
+
+  /// الحد الأدنى لقيمة المنتجات لهذه الدولة (0 = بدون)
+  double _minOrder = 0;
+
+  Map<String, dynamic>? get _deliveryOption {
+    final o = _options.where((o) => o['id'] == _delivery);
+    return o.isEmpty ? null : o.first;
+  }
+
+  /// الاستلام من المحل: لا نحتاج العنوان
+  bool get _isPickup => _deliveryOption?['pickup'] == true;
 
   bool _placing = false;
 
@@ -123,7 +137,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       if (st['purchase_enabled'] == false) {
         setState(() {
           _loading = false;
-          _fatal = toS(st['purchase_message']).isEmpty ? 'الطلبات متوقفة مؤقتاً.' : toS(st['purchase_message']);
+          _fatal = toS(st['purchase_message']).isEmpty ? tr('الطلبات متوقفة مؤقتاً.') : toS(st['purchase_message']);
         });
         return;
       }
@@ -184,15 +198,15 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   void _applyAddress(Map<String, dynamic> a) {
     final code = toS(a['country_code']);
     if (!_allowed.contains(code)) {
-      toast(context, 'الشحن إلى ${countryOf(code).name} غير متاح حالياً');
+      toast(context, tr('الشحن إلى {0} غير متاح حالياً', [countryOf(code).label]));
       return;
     }
     final changedCountry = code != _country;
     final house = [
       toS(a['building']),
-      if (toS(a['floor']).isNotEmpty) 'الدور ${a['floor']}',
-      if (toS(a['apartment']).isNotEmpty) 'شقة ${a['apartment']}',
-    ].join('، ');
+      if (toS(a['floor']).isNotEmpty) tr('الدور {0}', [a['floor']]),
+      if (toS(a['apartment']).isNotEmpty) tr('شقة {0}', [a['apartment']]),
+    ].join(tr('، '));
     setState(() {
       _country = code;
       _governorate = toS(a['city']).isEmpty ? null : toS(a['city']);
@@ -249,6 +263,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         _shipOk = r['available'] == true;
         _shipMsg = toS(r['message']);
         _options = opts;
+        _minOrder = toD(r['min_order']);
         if (!opts.any((o) => o['id'] == _delivery)) {
           final std = opts.where((o) => o['id'] == 'standard');
           _delivery = std.isNotEmpty ? 'standard' : (opts.isEmpty ? null : toS(opts.first['id']));
@@ -291,17 +306,22 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   Future<void> _place() async {
     final cart = context.read<Cart>();
     if (!(_form.currentState?.validate() ?? false)) {
-      toast(context, 'راجع الحقول المطلوبة');
+      toast(context, tr('راجع الحقول المطلوبة'));
       return;
     }
     if (_delivery == null || !_shipOk) {
-      toast(context, _shipMsg.isEmpty ? 'اختر طريقة التوصيل' : _shipMsg);
+      toast(context, _shipMsg.isEmpty ? tr('اختر طريقة التوصيل') : _shipMsg);
       return;
     }
     if (_payment == null) {
-      toast(context, 'لا توجد طريقة دفع متاحة لهذه الدولة');
+      toast(context, tr('لا توجد طريقة دفع متاحة لهذه الدولة'));
       return;
     }
+    if (_minOrder > 0 && cart.subtotal + 0.0005 < _minOrder) {
+      toast(context, tr('الحد الأدنى للطلب {0}', [kwd(_minOrder)]));
+      return;
+    }
+    final pickup = _isPickup;
     final c = countryOf(_country);
     final kw = _country == 'KW';
     final local = _digits(_phone.text);
@@ -318,14 +338,17 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       'name': _name.text.trim(),
       'phone': '+${c.dial}$local',
       'email': _email.text.trim(),
-      'governorate': _governorate,
-      'city': kw ? null : _city.text.trim(),
-      'area': _area.text.trim(),
-      'block': kw ? _block.text.trim() : null,
-      'street': _street.text.trim(),
-      'avenue': _avenue.text.trim(),
-      'house': _house.text.trim(),
+      if (!pickup) ...{
+        'governorate': _governorate,
+        'city': kw ? null : _city.text.trim(),
+        'area': _area.text.trim(),
+        'block': kw ? _block.text.trim() : null,
+        'street': _street.text.trim(),
+        'avenue': _avenue.text.trim(),
+        'house': _house.text.trim(),
+      },
       'notes': _notes.text.trim(),
+      'device_token': ?Push.token,
     };
     await LocalStore.saveAddress({
       'country': _country,
@@ -362,7 +385,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       if (e.code == 'cart_issues' && e.issues.isNotEmpty) {
         cart.applyIssues(e.issues);
         final lines = e.issues.whereType<Map>().map((i) => '• ${toS(i['name'])}: ${toS(i['message'])}').join('\n');
-        await _alert(e.message, '$lines\n\nحدّثنا سلتك. راجعها ثم أكّد الطلب مرة أخرى.');
+        await _alert(e.message, tr('{0}\n\nحدّثنا سلتك. راجعها ثم أكّد الطلب مرة أخرى.', [lines]));
         if (!mounted) return;
         if (cart.isEmpty) {
           Navigator.of(context).pop();
@@ -370,20 +393,23 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           _quote();
         }
       } else if (e.code == 'coupon') {
-        await _alert('كود الخصم', '${e.message}\n\nأزلنا الكود من الطلب. راجع الإجمالي ثم أكّد الطلب مرة أخرى.');
+        await _alert(
+          tr('كود الخصم'),
+          tr('{0}\n\nأزلنا الكود من الطلب. راجع الإجمالي ثم أكّد الطلب مرة أخرى.', [e.message]),
+        );
         if (!mounted) return;
         await _discount.removeCode(cart, country: _country, phone: _validPhone, email: _validEmail);
       } else if (e.code == 'total_changed' || e.code == 'delivery' || e.code == 'stock') {
-        await _alert('تنبيه', e.message);
+        await _alert(tr('تنبيه'), e.message);
         _quote();
         _refreshDiscount(now: true);
       } else {
-        await _alert('تعذّر إتمام الطلب', e.message);
+        await _alert(tr('تعذّر إتمام الطلب'), e.message);
       }
     } catch (e) {
       if (!mounted) return;
       setState(() => _placing = false);
-      await _alert('تعذّر إتمام الطلب', e.toString());
+      await _alert(tr('تعذّر إتمام الطلب'), e.toString());
     }
   }
 
@@ -392,7 +418,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     builder: (d) => AlertDialog(
       title: Text(title),
       content: Text(message, style: const TextStyle(height: 1.5)),
-      actions: [TextButton(onPressed: () => Navigator.pop(d), child: const Text('حسناً'))],
+      actions: [TextButton(onPressed: () => Navigator.pop(d), child: Text(tr('حسناً')))],
     ),
   );
 
@@ -400,13 +426,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   Widget build(BuildContext context) {
     final cart = context.watch<Cart>();
     return Scaffold(
-      appBar: AppBar(title: const Text('إتمام الطلب')),
+      appBar: AppBar(title: Text(tr('إتمام الطلب'))),
       body: _loading
           ? const LoadingView()
           : _fatal != null
           ? ErrorView(message: _fatal!, onRetry: _init)
           : cart.isEmpty
-          ? const Center(child: Text('سلتك فارغة'))
+          ? Center(child: Text(tr('سلتك فارغة')))
           : Form(
               key: _form,
               child: ListView(
@@ -415,13 +441,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   DeliveryNotice(data: _notice, country: _country, cart: false, onExpired: _reloadNotice),
                   _accountBox(),
                   const SizedBox(height: 12),
-                  _box('عنوان التوصيل', _addressFields()),
+                  _box(_isPickup ? tr('بيانات المستلم') : tr('عنوان التوصيل'), _addressFields()),
                   const SizedBox(height: 12),
-                  _box('طريقة التوصيل', _deliveryOptions()),
+                  _box(tr('طريقة التوصيل'), _deliveryOptions()),
                   const SizedBox(height: 12),
-                  _box('طريقة الدفع', _paymentOptions()),
+                  _box(tr('طريقة الدفع'), _paymentOptions()),
                   const SizedBox(height: 12),
-                  _box('ملخص الطلب', _summary(cart)),
+                  _box(tr('ملخص الطلب'), _summary(cart)),
                   const SizedBox(height: 90),
                 ],
               ),
@@ -430,7 +456,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           ? null
           : SafeArea(
               child: Container(
-                color: Colors.white,
+                color: AppColors.card,
                 padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
                 child: Row(
                   children: [
@@ -438,7 +464,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('الإجمالي', style: TextStyle(color: AppColors.muted)),
+                        Text(tr('الإجمالي'), style: TextStyle(color: AppColors.muted)),
                         Text(kwd(_totalOf(cart)), style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700)),
                       ],
                     ),
@@ -447,12 +473,12 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                       child: FilledButton(
                         onPressed: _placing || _quoting || _discount.loading ? null : _place,
                         child: _placing
-                            ? const SizedBox(
+                            ? SizedBox(
                                 width: 22,
                                 height: 22,
                                 child: CircularProgressIndicator(strokeWidth: 2.5, color: AppColors.text),
                               )
-                            : const Text('تأكيد الطلب'),
+                            : Text(tr('تأكيد الطلب')),
                       ),
                     ),
                   ],
@@ -467,13 +493,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     if (c == null) {
       return Card(
         child: ListTile(
-          leading: const Icon(Icons.person_outline, color: AppColors.nav),
-          title: const Text('عندك حساب؟', style: TextStyle(fontWeight: FontWeight.w700)),
-          subtitle: const Text('سجّل دخولك لتعبئة بياناتك وحفظ الطلب في حسابك. أو أكمل كزائر.'),
+          leading: Icon(Icons.person_outline, color: AppColors.icon),
+          title: Text(tr('عندك حساب؟'), style: TextStyle(fontWeight: FontWeight.w700)),
+          subtitle: Text(tr('سجّل دخولك لتعبئة بياناتك وحفظ الطلب في حسابك. أو أكمل كزائر.')),
           trailing: TextButton(
             style: TextButton.styleFrom(foregroundColor: AppColors.link),
             onPressed: _login,
-            child: const Text('دخول'),
+            child: Text(tr('دخول')),
           ),
         ),
       );
@@ -483,17 +509,17 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         leading: CircleAvatar(
           backgroundColor: AppColors.accent,
           child: Text(
-            c.firstName.isEmpty ? '؟' : c.firstName.characters.first,
-            style: const TextStyle(color: AppColors.text, fontWeight: FontWeight.w700),
+            c.firstName.isEmpty ? tr('؟') : c.firstName.characters.first,
+            style: TextStyle(color: AppColors.text, fontWeight: FontWeight.w700),
           ),
         ),
-        title: Text('تطلب باسم ${c.name}', style: const TextStyle(fontWeight: FontWeight.w700)),
-        subtitle: const Text('سيُحفظ الطلب في حسابك'),
+        title: Text(tr('تطلب باسم {0}', [c.name]), style: const TextStyle(fontWeight: FontWeight.w700)),
+        subtitle: Text(tr('سيُحفظ الطلب في حسابك')),
         trailing: TextButton.icon(
           style: TextButton.styleFrom(foregroundColor: AppColors.link),
           onPressed: _chooseAddress,
           icon: const Icon(Icons.location_on_outlined, size: 18),
-          label: const Text('عناويني'),
+          label: Text(tr('عناويني')),
         ),
       ),
     );
@@ -549,8 +575,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             padding: const EdgeInsets.only(bottom: 12),
             child: DropdownButtonFormField<String>(
               initialValue: _country,
-              decoration: const InputDecoration(labelText: 'الدولة'),
-              items: [for (final code in _allowed) DropdownMenuItem(value: code, child: Text(countryOf(code).name))],
+              decoration: InputDecoration(labelText: tr('الدولة')),
+              items: [for (final code in _allowed) DropdownMenuItem(value: code, child: Text(countryOf(code).label))],
               onChanged: (v) {
                 if (v == null) return;
                 setState(() {
@@ -563,72 +589,126 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               },
             ),
           ),
-        _field(_name, 'الاسم الكامل', validator: (v) => _req(v, 'اكتب الاسم الكامل', min: 3)),
+        _field(_name, tr('الاسم الكامل'), validator: (v) => _req(v, tr('اكتب الاسم الكامل'), min: 3)),
         _field(
           _phone,
-          'رقم الجوال',
+          tr('رقم الجوال'),
           hint: c.hint,
           keyboard: TextInputType.phone,
           dir: TextDirection.ltr,
           prefix: Text('+${c.dial} ', textDirection: TextDirection.ltr),
-          validator: (v) =>
-              c.validPhone(_digits(v ?? '')) ? null : 'رقم الجوال ${c.len} أرقام ويبدأ بـ ${c.hint.substring(0, 1)}',
+          validator: (v) => c.validPhone(_digits(v ?? ''))
+              ? null
+              : tr('رقم الجوال {0} أرقام ويبدأ بـ {1}', [c.len, c.hint.substring(0, 1)]),
         ),
         _field(
           _email,
-          'البريد الإلكتروني',
-          hint: 'لنرسل لك تأكيد الطلب والفاتورة',
+          tr('البريد الإلكتروني'),
+          hint: tr('لنرسل لك تأكيد الطلب والفاتورة'),
           keyboard: TextInputType.emailAddress,
           dir: TextDirection.ltr,
-          validator: (v) =>
-              RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch((v ?? '').trim()) ? null : 'اكتب بريداً إلكترونياً صحيحاً',
+          validator: (v) => RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch((v ?? '').trim())
+              ? null
+              : tr('اكتب بريداً إلكترونياً صحيحاً'),
         ),
-        Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: DropdownButtonFormField<String>(
-            key: ValueKey('gov-$_country'),
-            initialValue: _governorate,
-            decoration: const InputDecoration(labelText: 'المحافظة'),
-            items: [for (final g in c.regions) DropdownMenuItem(value: g, child: Text(g))],
-            validator: (v) => v == null ? 'اختر المحافظة' : null,
-            onChanged: (v) => setState(() => _governorate = v),
-          ),
-        ),
-        if (!kw) _field(_city, 'المدينة', hint: c.cityHint, validator: (v) => _req(v, 'اكتب المدينة')),
-        _field(_area, 'المنطقة', hint: c.areaHint, validator: (v) => _req(v, 'اكتب المنطقة', min: 2)),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (kw) ...[
-              Expanded(
-                child: _field(
-                  _block,
-                  'القطعة',
-                  keyboard: TextInputType.number,
-                  validator: (v) => _req(v, 'اكتب القطعة'),
-                ),
-              ),
-              const SizedBox(width: 10),
-            ],
-            Expanded(child: _field(_street, 'الشارع', validator: (v) => _req(v, 'اكتب الشارع'))),
-          ],
-        ),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(child: _field(_avenue, 'الجادة (اختياري)')),
-            const SizedBox(width: 10),
-            Expanded(child: _field(_house, 'المنزل / المبنى', validator: (v) => _req(v, 'اكتب رقم المنزل'))),
-          ],
-        ),
-        _field(_notes, 'ملاحظات للتوصيل (اختياري)', maxLines: 2),
+        if (_isPickup) _pickupInfo() else ..._addressOnly(c, kw),
       ],
     );
   }
 
+  List<Widget> _govField(Country c) => [
+    Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: DropdownButtonFormField<String>(
+        key: ValueKey('gov-$_country'),
+        initialValue: _governorate,
+        decoration: InputDecoration(labelText: tr('المحافظة')),
+        items: [for (final g in c.regions) DropdownMenuItem(value: g, child: Text(g))],
+        validator: (v) => v == null ? tr('اختر المحافظة') : null,
+        onChanged: (v) => setState(() => _governorate = v),
+      ),
+    ),
+  ];
+
+  Widget _pickupInfo() {
+    final o = _deliveryOption ?? const {};
+    final lines = [
+      toS(o['detail']),
+      if (toS(o['eta']).isNotEmpty) tr('أوقات الاستلام: {0}', [toS(o['eta'])]),
+      toS(o['note']),
+    ].where((s) => s.isNotEmpty);
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.soft,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.storefront_outlined, color: AppColors.orange),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(toS(o['label']), style: const TextStyle(fontWeight: FontWeight.w800)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          for (final l in lines) Text(l, style: TextStyle(color: AppColors.muted, height: 1.5)),
+          if (toS(o['map_url']).isNotEmpty)
+            TextButton.icon(
+              style: TextButton.styleFrom(foregroundColor: AppColors.link, padding: EdgeInsets.zero),
+              onPressed: () => openExternal(toS(o['map_url'])),
+              icon: const Icon(Icons.map_outlined, size: 18),
+              label: Text(tr('الموقع على الخريطة')),
+            ),
+          const SizedBox(height: 8),
+          _field(_notes, tr('ملاحظات (اختياري)'), maxLines: 2),
+        ],
+      ),
+    );
+  }
+
+  List<Widget> _addressOnly(Country c, bool kw) {
+    return [
+      ..._govField(c),
+      if (!kw) _field(_city, tr('المدينة'), hint: c.cityHint, validator: (v) => _req(v, tr('اكتب المدينة'))),
+      _field(_area, tr('المنطقة'), hint: c.areaHint, validator: (v) => _req(v, tr('اكتب المنطقة'), min: 2)),
+      Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (kw) ...[
+            Expanded(
+              child: _field(
+                _block,
+                tr('القطعة'),
+                keyboard: TextInputType.number,
+                validator: (v) => _req(v, tr('اكتب القطعة')),
+              ),
+            ),
+            const SizedBox(width: 10),
+          ],
+          Expanded(child: _field(_street, tr('الشارع'), validator: (v) => _req(v, tr('اكتب الشارع')))),
+        ],
+      ),
+      Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(child: _field(_avenue, tr('الجادة (اختياري)'))),
+          const SizedBox(width: 10),
+          Expanded(child: _field(_house, tr('المنزل / المبنى'), validator: (v) => _req(v, tr('اكتب رقم المنزل')))),
+        ],
+      ),
+      _field(_notes, tr('ملاحظات للتوصيل (اختياري)'), maxLines: 2),
+    ];
+  }
+
   Widget _deliveryOptions() {
     if (_quoting && _options.isEmpty) {
-      return const Padding(
+      return Padding(
         padding: EdgeInsets.all(8),
         child: LinearProgressIndicator(color: AppColors.orange),
       );
@@ -636,8 +716,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     if (!_shipOk || _options.isEmpty) {
       return Column(
         children: [
-          Text(_shipMsg.isEmpty ? 'التوصيل غير متاح حالياً.' : _shipMsg, style: const TextStyle(color: AppColors.sale)),
-          TextButton(onPressed: _quote, child: const Text('إعادة المحاولة')),
+          Text(_shipMsg.isEmpty ? tr('التوصيل غير متاح حالياً.') : _shipMsg, style: TextStyle(color: AppColors.sale)),
+          TextButton(onPressed: _quote, child: Text(tr('إعادة المحاولة'))),
         ],
       );
     }
@@ -652,7 +732,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               selected: _delivery == o['id'],
               title: toS(o['label']),
               subtitle: [toS(o['eta']), toS(o['detail'])].where((s) => s.isNotEmpty).join(' · '),
-              trailing: toD(o['price']) == 0 ? 'مجاني' : kwd(toD(o['price'])),
+              trailing: toD(o['price']) == 0 ? tr('مجاني') : kwd(toD(o['price'])),
               onTap: () => setState(() => _delivery = toS(o['id'])),
             ),
         ],
@@ -663,7 +743,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   Widget _paymentOptions() {
     final list = _countryPayments;
     if (list.isEmpty) {
-      return const Text('لا توجد طريقة دفع متاحة لهذه الدولة حالياً.', style: TextStyle(color: AppColors.sale));
+      return Text(tr('لا توجد طريقة دفع متاحة لهذه الدولة حالياً.'), style: TextStyle(color: AppColors.sale));
     }
     return RadioGroup<String>(
       groupValue: _payment,
@@ -728,11 +808,12 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         ],
         const Divider(),
         OfferLine(discount: _discount),
-        row('المجموع الفرعي', kwd(cart.subtotal)),
-        if (_discountOf(cart) > 0) row(_discountLabel(), '− ${kwd(_discountOf(cart))}', color: const Color(0xFF067D62)),
-        row('التوصيل', _delivery == null ? '—' : (_fee == 0 ? 'مجاني' : kwd(_fee))),
+        row(tr('المجموع الفرعي'), kwd(cart.subtotal)),
+        if (_discountOf(cart) > 0) row(_discountLabel(), '− ${kwd(_discountOf(cart))}', color: AppColors.success),
+        row(tr('التوصيل'), _delivery == null ? '—' : (_fee == 0 ? tr('مجاني') : kwd(_fee))),
         const Divider(),
-        row('الإجمالي', kwd(_totalOf(cart)), bold: true),
+        row(tr('الإجمالي'), kwd(_totalOf(cart)), bold: true),
+        if (_minOrder > 0 && cart.subtotal + 0.0005 < _minOrder) MinOrderNote(min: _minOrder, subtotal: cart.subtotal),
       ],
     );
   }
@@ -741,9 +822,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 extension on _CheckoutScreenState {
   String _discountLabel() {
     final c = _discount.coupon;
-    if (c != null) return 'الخصم (${toS(c['code'])})';
+    if (c != null) return tr('الخصم ({0})', [toS(c['code'])]);
     final o = _discount.offer;
-    return o == null ? 'الخصم' : 'الخصم (${toS(o['title'])})';
+    return o == null ? tr('الخصم') : tr('الخصم ({0})', [toS(o['title'])]);
   }
 }
 
@@ -770,7 +851,7 @@ class _OptionTile extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(bottom: 8),
     child: Material(
-      color: selected ? const Color(0xFFFCF5EE) : Colors.white,
+      color: selected ? (AppColors.dark ? const Color(0xFF3A2E1C) : const Color(0xFFFCF5EE)) : AppColors.card,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(8),
         side: BorderSide(color: selected ? const Color(0xFFE77600) : AppColors.border, width: selected ? 1.5 : 1),
@@ -788,8 +869,7 @@ class _OptionTile extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
-                    if (subtitle.isNotEmpty)
-                      Text(subtitle, style: const TextStyle(color: AppColors.muted, fontSize: 12.5)),
+                    if (subtitle.isNotEmpty) Text(subtitle, style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
                   ],
                 ),
               ),

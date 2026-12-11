@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../core/api.dart';
+import '../core/i18n.dart';
 import '../core/models.dart';
 import '../widgets/common.dart';
 import '../widgets/tiles.dart';
@@ -12,7 +13,7 @@ class BrandsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('العلامات التجارية')),
+    appBar: AppBar(title: Text(tr('العلامات التجارية'))),
     body: AsyncLoader<List<Brand>>(
       load: () async => toList((await Api.instance.get('brands'))['brands']).map(Brand.fromJson).toList(),
       builder: (context, brands, reload) => RefreshIndicator(

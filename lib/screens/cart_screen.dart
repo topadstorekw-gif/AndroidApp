@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../core/cart.dart';
 import '../core/discount.dart';
+import '../core/i18n.dart';
 import '../core/local_store.dart';
 import '../core/models.dart';
 import '../core/store_settings.dart';
@@ -20,7 +21,7 @@ class CartAction extends StatelessWidget {
   Widget build(BuildContext context) {
     final count = context.select<Cart, int>((c) => c.count);
     return IconButton(
-      tooltip: 'السلة',
+      tooltip: tr('السلة'),
       onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CartScreen())),
       icon: Badge(
         isLabelVisible: count > 0,
@@ -69,6 +70,9 @@ class _CartScreenState extends State<CartScreen> {
     if (mounted) setState(() {});
   }
 
+  /// الحد الأدنى للطلب لدولة الشحن (من settings/public.min_order)
+  double _minOrder = 0;
+
   void _cartChanged() => _discount.refresh(_cart, country: _country);
 
   Future<void> _load({bool fresh = false}) async {
@@ -80,6 +84,7 @@ class _CartScreenState extends State<CartScreen> {
       if (!mounted) return;
       setState(() {
         _notice = DeliveryNoticeData.from(s);
+        _minOrder = s['min_order'] is Map ? toD((s['min_order'] as Map)[_country]) : 0;
         _discount.codesEnabled = StoreSettings.couponsEnabled(s);
       });
     } catch (_) {}
@@ -94,7 +99,7 @@ class _CartScreenState extends State<CartScreen> {
     return Scaffold(
       appBar: AppBar(
         automaticallyImplyLeading: !inTab,
-        title: Text(cart.isEmpty ? 'سلة المشتريات' : 'سلة المشتريات (${cart.count})'),
+        title: Text(cart.isEmpty ? tr('سلة المشتريات') : tr('سلة المشتريات ({0})', [cart.count])),
       ),
       body: cart.isEmpty
           ? Center(
@@ -105,15 +110,15 @@ class _CartScreenState extends State<CartScreen> {
                   children: [
                     const Icon(Icons.shopping_cart_outlined, size: 72, color: Color(0xFFB0B5B5)),
                     const SizedBox(height: 12),
-                    const Text('سلتك فارغة', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+                    Text(tr('سلتك فارغة'), style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
                     const SizedBox(height: 6),
-                    const Text('تصفّح المنتجات وأضف ما يعجبك.', style: TextStyle(color: AppColors.muted)),
+                    Text(tr('تصفّح المنتجات وأضف ما يعجبك.'), style: TextStyle(color: AppColors.muted)),
                     if (!inTab) ...[
                       const SizedBox(height: 16),
                       FilledButton(
                         style: FilledButton.styleFrom(minimumSize: const Size(180, 46)),
                         onPressed: () => Navigator.of(context).popUntil((r) => r.isFirst),
-                        child: const Text('متابعة التسوق'),
+                        child: Text(tr('متابعة التسوق')),
                       ),
                     ],
                   ],
@@ -129,6 +134,11 @@ class _CartScreenState extends State<CartScreen> {
                     padding: const EdgeInsets.only(bottom: 8),
                     child: _CartRow(item: item),
                   ),
+                if (_minOrder > 0 && cart.subtotal + 0.0005 < _minOrder)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: MinOrderNote(min: _minOrder, subtotal: cart.subtotal),
+                  ),
                 if (_discount.codesEnabled)
                   Card(
                     child: Padding(
@@ -142,7 +152,7 @@ class _CartScreenState extends State<CartScreen> {
           ? null
           : SafeArea(
               child: Container(
-                color: Colors.white,
+                color: AppColors.card,
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -153,11 +163,11 @@ class _CartScreenState extends State<CartScreen> {
                         padding: const EdgeInsets.only(bottom: 4),
                         child: Row(
                           children: [
-                            const Text('الخصم', style: TextStyle(color: Color(0xFF067D62))),
+                            Text(tr('الخصم'), style: TextStyle(color: AppColors.success)),
                             const Spacer(),
                             Text(
                               '− ${kwd(discount)}',
-                              style: const TextStyle(color: Color(0xFF067D62), fontWeight: FontWeight.w700),
+                              style: TextStyle(color: AppColors.success, fontWeight: FontWeight.w700),
                             ),
                           ],
                         ),
@@ -165,14 +175,14 @@ class _CartScreenState extends State<CartScreen> {
                     Row(
                       children: [
                         Text(
-                          discount > 0 ? 'المجموع بعد الخصم' : 'المجموع الفرعي',
+                          discount > 0 ? tr('المجموع بعد الخصم') : tr('المجموع الفرعي'),
                           style: const TextStyle(fontSize: 16),
                         ),
                         const Spacer(),
                         if (discount > 0) ...[
                           Text(
                             kwd(cart.subtotal),
-                            style: const TextStyle(
+                            style: TextStyle(
                               color: AppColors.muted,
                               decoration: TextDecoration.lineThrough,
                               fontSize: 13,
@@ -190,9 +200,11 @@ class _CartScreenState extends State<CartScreen> {
                     Align(
                       alignment: AlignmentDirectional.centerStart,
                       child: Text(
-                        _discount.freeShipping ? 'التوصيل مجاني لهذا الطلب 🎉' : 'التوصيل يُحسب في الخطوة التالية',
+                        _discount.freeShipping
+                            ? tr('التوصيل مجاني لهذا الطلب 🎉')
+                            : tr('التوصيل يُحسب في الخطوة التالية'),
                         style: TextStyle(
-                          color: _discount.freeShipping ? const Color(0xFF067D62) : AppColors.muted,
+                          color: _discount.freeShipping ? AppColors.success : AppColors.muted,
                           fontSize: 12.5,
                         ),
                       ),
@@ -201,7 +213,7 @@ class _CartScreenState extends State<CartScreen> {
                     FilledButton(
                       onPressed: () =>
                           Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CheckoutScreen())),
-                      child: const Text('إتمام الطلب'),
+                      child: Text(tr('إتمام الطلب')),
                     ),
                   ],
                 ),
@@ -236,12 +248,20 @@ class _CartRow extends StatelessWidget {
                   Text(item.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(height: 1.35)),
                   const SizedBox(height: 6),
                   PriceView(price: item.price, old: item.old, size: 16),
-                  if (item.stock > 0 && item.stock <= 5)
+                  if (item.preorder)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Text(
+                        tr('حجز مسبق — يُشحن عند توفره'),
+                        style: TextStyle(color: AppColors.warn, fontSize: 12.5, fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                  if (!item.preorder && item.stock > 0 && item.stock <= 5)
                     Padding(
                       padding: const EdgeInsets.only(top: 4),
                       child: Text(
-                        'المتوفر ${item.stock} فقط',
-                        style: const TextStyle(color: AppColors.sale, fontSize: 12.5),
+                        tr('المتوفر {0} فقط', [item.stock]),
+                        style: TextStyle(color: AppColors.sale, fontSize: 12.5),
                       ),
                     ),
                   const SizedBox(height: 8),
@@ -249,7 +269,7 @@ class _CartRow extends StatelessWidget {
                     children: [
                       QtyStepper(
                         value: item.qty,
-                        max: item.stock <= 0 ? 99 : item.stock.clamp(1, 99),
+                        max: item.preorder ? 10 : (item.stock <= 0 ? 99 : item.stock.clamp(1, 99)),
                         onChanged: (v) => cart.setQty(item.id, v),
                         onRemove: () => cart.remove(item.id),
                       ),

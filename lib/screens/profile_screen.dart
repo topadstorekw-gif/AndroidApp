@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../core/api.dart';
 import '../core/auth.dart';
+import '../core/i18n.dart';
 import '../core/theme.dart';
 import '../widgets/common.dart';
 import '../widgets/forms.dart';
@@ -61,7 +62,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('معلوماتي')),
+    appBar: AppBar(title: Text(tr('معلوماتي'))),
     body: Form(
       key: _form,
       child: ListView(
@@ -75,9 +76,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 children: [
                   AppField(
                     controller: _name,
-                    label: 'الاسم الكامل',
+                    label: tr('الاسم الكامل'),
                     serverError: _fields['full_name'],
-                    validator: (v) => (v ?? '').trim().length < 2 ? 'اكتب اسمك' : null,
+                    validator: (v) => (v ?? '').trim().length < 2 ? tr('اكتب اسمك') : null,
                   ),
                   PhoneInput(
                     controller: _phone,
@@ -86,25 +87,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     serverError: _fields['phone'],
                   ),
                   InputDecorator(
-                    decoration: const InputDecoration(labelText: 'البريد الإلكتروني', enabled: false),
+                    decoration: InputDecoration(labelText: tr('البريد الإلكتروني'), enabled: false),
                     child: Text(
                       _c.email,
                       textDirection: TextDirection.ltr,
-                      style: const TextStyle(color: AppColors.muted),
+                      style: TextStyle(color: AppColors.muted),
                     ),
                   ),
                   const SizedBox(height: 6),
-                  const Text(
-                    'لا يمكن تغيير البريد الإلكتروني.',
-                    style: TextStyle(color: AppColors.muted, fontSize: 12),
-                  ),
+                  Text(tr('لا يمكن تغيير البريد الإلكتروني.'), style: TextStyle(color: AppColors.muted, fontSize: 12)),
                 ],
               ),
             ),
           ),
           const SizedBox(height: 16),
           FormMessage(_error),
-          BusyButton(label: 'حفظ', busy: _busy, onPressed: _save),
+          BusyButton(label: tr('حفظ'), busy: _busy, onPressed: _save),
         ],
       ),
     ),
@@ -152,7 +150,7 @@ class _SecurityScreenState extends State<SecurityScreen> {
       _next2.clear();
       setState(() {
         _busy = false;
-        _msg = '$m سُجّل خروجك من الأجهزة الأخرى.';
+        _msg = tr('{0} سُجّل خروجك من الأجهزة الأخرى.', [m]);
         _ok = true;
       });
     } on ApiException catch (e) {
@@ -172,14 +170,14 @@ class _SecurityScreenState extends State<SecurityScreen> {
     final password = await showDialog<String>(
       context: context,
       builder: (d) => AlertDialog(
-        icon: const Icon(Icons.warning_amber_rounded, color: AppColors.sale, size: 40),
-        title: const Text('حذف الحساب نهائياً'),
+        icon: Icon(Icons.warning_amber_rounded, color: AppColors.sale, size: 40),
+        title: Text(tr('حذف الحساب نهائياً')),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text(
-              'سيُحذف حسابك وعناوينك المحفوظة، ولا يمكن التراجع. طلباتك السابقة تبقى في سجلات المتجر.',
+            Text(
+              tr('سيُحذف حسابك وعناوينك المحفوظة، ولا يمكن التراجع. طلباتك السابقة تبقى في سجلات المتجر.'),
               style: TextStyle(height: 1.5),
             ),
             const SizedBox(height: 14),
@@ -187,16 +185,16 @@ class _SecurityScreenState extends State<SecurityScreen> {
               controller: pass,
               obscureText: true,
               textDirection: TextDirection.ltr,
-              decoration: const InputDecoration(labelText: 'كلمة المرور للتأكيد'),
+              decoration: InputDecoration(labelText: tr('كلمة المرور للتأكيد')),
             ),
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(d), child: const Text('إلغاء')),
+          TextButton(onPressed: () => Navigator.pop(d), child: Text(tr('إلغاء'))),
           TextButton(
             onPressed: () => Navigator.pop(d, pass.text),
-            child: const Text(
-              'حذف حسابي',
+            child: Text(
+              tr('حذف حسابي'),
               style: TextStyle(color: AppColors.sale, fontWeight: FontWeight.w700),
             ),
           ),
@@ -216,7 +214,7 @@ class _SecurityScreenState extends State<SecurityScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('الأمان')),
+    appBar: AppBar(title: Text(tr('الأمان'))),
     body: ListView(
       padding: const EdgeInsets.all(16),
       children: [
@@ -228,29 +226,29 @@ class _SecurityScreenState extends State<SecurityScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Text('تغيير كلمة المرور', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                  Text(tr('تغيير كلمة المرور'), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
                   const SizedBox(height: 14),
                   PasswordField(
                     controller: _current,
-                    label: 'كلمة المرور الحالية',
+                    label: tr('كلمة المرور الحالية'),
                     serverError: _fields['current_password'],
-                    validator: (v) => (v ?? '').isEmpty ? 'اكتب كلمة المرور الحالية' : null,
+                    validator: (v) => (v ?? '').isEmpty ? tr('اكتب كلمة المرور الحالية') : null,
                   ),
                   PasswordField(
                     controller: _next,
-                    label: 'كلمة المرور الجديدة',
+                    label: tr('كلمة المرور الجديدة'),
                     isNew: true,
                     serverError: _fields['password'],
                     validator: passwordRule,
                   ),
                   PasswordField(
                     controller: _next2,
-                    label: 'تأكيد كلمة المرور الجديدة',
+                    label: tr('تأكيد كلمة المرور الجديدة'),
                     isNew: true,
-                    validator: (v) => v == _next.text ? null : 'كلمتا المرور غير متطابقتين',
+                    validator: (v) => v == _next.text ? null : tr('كلمتا المرور غير متطابقتين'),
                   ),
                   FormMessage(_msg, success: _ok),
-                  BusyButton(label: 'تغيير كلمة المرور', busy: _busy, onPressed: _change),
+                  BusyButton(label: tr('تغيير كلمة المرور'), busy: _busy, onPressed: _change),
                 ],
               ),
             ),
@@ -259,12 +257,12 @@ class _SecurityScreenState extends State<SecurityScreen> {
         const SizedBox(height: 16),
         Card(
           child: ListTile(
-            leading: const Icon(Icons.delete_forever_outlined, color: AppColors.sale),
-            title: const Text(
-              'حذف الحساب',
+            leading: Icon(Icons.delete_forever_outlined, color: AppColors.sale),
+            title: Text(
+              tr('حذف الحساب'),
               style: TextStyle(color: AppColors.sale, fontWeight: FontWeight.w600),
             ),
-            subtitle: const Text('حذف حسابك وبياناتك نهائياً'),
+            subtitle: Text(tr('حذف حسابك وبياناتك نهائياً')),
             onTap: _delete,
           ),
         ),

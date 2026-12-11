@@ -1,8 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../core/i18n.dart';
 import '../core/library.dart';
 import '../core/models.dart';
+import '../core/theme.dart';
 import 'common.dart';
 
 /// زر القلب ❤️ (المفضلة) على بطاقة المنتج وصفحته
@@ -17,7 +19,7 @@ class FavoriteButton extends StatelessWidget {
     final on = context.select<Library, bool>((l) => l.isFavorite(product.id));
     return Semantics(
       button: true,
-      label: on ? 'إزالة من المفضلة' : 'أضف للمفضلة',
+      label: on ? tr('إزالة من المفضلة') : tr('أضف للمفضلة'),
       child: SizedBox(
         width: size,
         height: size,
@@ -30,7 +32,7 @@ class FavoriteButton extends StatelessWidget {
             customBorder: const CircleBorder(),
             onTap: () {
               final added = context.read<Library>().toggleFavorite(product);
-              toast(context, added ? 'أُضيف إلى المفضلة ❤️' : 'أُزيل من المفضلة');
+              toast(context, added ? tr('أُضيف إلى المفضلة ❤️') : tr('أُزيل من المفضلة'));
             },
             child: AnimatedSwitcher(
               duration: const Duration(milliseconds: 200),
@@ -39,7 +41,7 @@ class FavoriteButton extends StatelessWidget {
                 on ? Icons.favorite_rounded : Icons.favorite_border_rounded,
                 key: ValueKey(on),
                 size: size * 0.56,
-                color: on ? const Color(0xFFE0245E) : const Color(0xFF565959),
+                color: on ? const Color(0xFFE0245E) : AppColors.muted,
               ),
             ),
           ),

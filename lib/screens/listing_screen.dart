@@ -1,9 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../core/api.dart';
+import '../core/i18n.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
 import '../widgets/common.dart';
+import '../widgets/filter_sheet.dart';
 import '../widgets/product_card.dart';
 
 enum ListingKind { category, brand, deals }
@@ -15,15 +17,6 @@ void openListing(BuildContext context, ListingKind kind, String slug, {String? t
     ),
   );
 }
-
-enum SortBy { featured, newest, priceLow, priceHigh }
-
-const _sortLabels = {
-  SortBy.featured: 'الترتيب الافتراضي',
-  SortBy.newest: 'الأحدث',
-  SortBy.priceLow: 'السعر: من الأقل',
-  SortBy.priceHigh: 'السعر: من الأعلى',
-};
 
 /// قائمة منتجات: قسم، أو علامة تجارية، أو العروض
 class ListingScreen extends StatefulWidget {
@@ -40,9 +33,8 @@ class ListingScreen extends StatefulWidget {
 class _ListingScreenState extends State<ListingScreen> {
   Map<String, dynamic>? _data;
   String? _error;
-  SortBy _sort = SortBy.featured;
+  final _filter = ProductFilter();
   int? _sub; // تصفية حسب قسم فرعي (في العلامات والعروض)
-  bool _inStockOnly = false;
 
   @override
   void initState() {
@@ -69,27 +61,18 @@ class _ListingScreenState extends State<ListingScreen> {
     }
   }
 
-  List<Product> _products() {
+  List<Product> _all() {
     var list = toList(_data?['products']).map(Product.fromJson).toList();
     if (_sub != null) list = list.where((p) => p.subs.contains(_sub)).toList();
-    if (_inStockOnly) list = list.where((p) => p.inStock).toList();
-    switch (_sort) {
-      case SortBy.newest:
-        list.sort((a, b) => b.created.compareTo(a.created));
-      case SortBy.priceLow:
-        list.sort((a, b) => a.price.compareTo(b.price));
-      case SortBy.priceHigh:
-        list.sort((a, b) => b.price.compareTo(a.price));
-      case SortBy.featured:
-        break;
-    }
     return list;
   }
 
   @override
   Widget build(BuildContext context) {
     final cat = _data?['category'] is Map ? Map<String, dynamic>.from(_data!['category'] as Map) : null;
-    final title = cat != null ? toS(cat['name']) : (widget.title ?? (widget.kind == ListingKind.deals ? 'العروض' : ''));
+    final title = cat != null
+        ? toS(cat['name'])
+        : (widget.title ?? (widget.kind == ListingKind.deals ? tr('العروض') : ''));
     return Scaffold(
       appBar: AppBar(title: Text(title)),
       body: _data == null
@@ -108,7 +91,8 @@ class _ListingScreenState extends State<ListingScreen> {
 
   Widget _body(Map<String, dynamic>? cat) {
     final children = toList(_data?['children']).map(Category.fromJson).toList();
-    final products = _products();
+    final all = _all();
+    final products = _filter.apply(all);
     final description = toS(cat?['description']);
     final isCategory = widget.kind == ListingKind.category;
     return CustomScrollView(
@@ -116,15 +100,15 @@ class _ListingScreenState extends State<ListingScreen> {
         if (description.isNotEmpty)
           SliverToBoxAdapter(
             child: Container(
-              color: Colors.white,
+              color: AppColors.card,
               padding: const EdgeInsets.all(14),
-              child: Text(description, style: const TextStyle(color: AppColors.muted, height: 1.5)),
+              child: Text(description, style: TextStyle(color: AppColors.muted, height: 1.5)),
             ),
           ),
         if (children.isNotEmpty)
           SliverToBoxAdapter(
             child: Container(
-              color: Colors.white,
+              color: AppColors.card,
               height: 54,
               child: ListView(
                 scrollDirection: Axis.horizontal,
@@ -134,7 +118,7 @@ class _ListingScreenState extends State<ListingScreen> {
                     Padding(
                       padding: const EdgeInsetsDirectional.only(end: 8),
                       child: ChoiceChip(
-                        label: const Text('الكل'),
+                        label: Text(tr('الكل')),
                         selected: _sub == null,
                         onSelected: (_) => setState(() => _sub = null),
                       ),
@@ -158,38 +142,13 @@ class _ListingScreenState extends State<ListingScreen> {
             ),
           ),
         SliverToBoxAdapter(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
-            child: Row(
-              children: [
-                Text('${products.length} منتج', style: const TextStyle(fontWeight: FontWeight.w700)),
-                const Spacer(),
-                FilterChip(
-                  label: const Text('المتوفر فقط'),
-                  selected: _inStockOnly,
-                  onSelected: (v) => setState(() => _inStockOnly = v),
-                ),
-                const SizedBox(width: 6),
-                PopupMenuButton<SortBy>(
-                  initialValue: _sort,
-                  onSelected: (v) => setState(() => _sort = v),
-                  itemBuilder: (_) => [
-                    for (final e in _sortLabels.entries) PopupMenuItem(value: e.key, child: Text(e.value)),
-                  ],
-                  child: const Padding(
-                    padding: EdgeInsets.all(6),
-                    child: Row(children: [Icon(Icons.sort, size: 20), SizedBox(width: 4), Text('ترتيب')]),
-                  ),
-                ),
-              ],
-            ),
-          ),
+          child: FilterBar(count: products.length, filter: _filter, all: all, onChanged: () => setState(() {})),
         ),
         if (products.isEmpty)
-          const SliverFillRemaining(
+          SliverFillRemaining(
             hasScrollBody: false,
             child: Center(
-              child: Text('لا توجد منتجات هنا حالياً.', style: TextStyle(color: AppColors.muted)),
+              child: Text(tr('لا توجد منتجات هنا حالياً.'), style: TextStyle(color: AppColors.muted)),
             ),
           )
         else
