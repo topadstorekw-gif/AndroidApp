@@ -1,0 +1,274 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../core/api.dart';
+import '../core/models.dart';
+import '../core/theme.dart';
+import '../widgets/common.dart';
+import '../widgets/forms.dart';
+import '../widgets/order_extras.dart';
+import 'order_screen.dart';
+
+/// «تتبع طلبك» مثل صفحة /track في الموقع:
+/// برقم الطلب + الجوال أو البريد، أو بدون رقم الطلب برمز تحقق يصل على واتساب أو البريد
+class TrackOrderScreen extends StatefulWidget {
+  const TrackOrderScreen({super.key, this.number});
+
+  final String? number;
+
+  @override
+  State<TrackOrderScreen> createState() => _TrackOrderScreenState();
+}
+
+class _TrackOrderScreenState extends State<TrackOrderScreen> {
+  late final _order = TextEditingController(text: widget.number ?? '');
+  final _contact = TextEditingController();
+  final _contact2 = TextEditingController();
+  final _code = TextEditingController();
+
+  bool _withNumber = true;
+  bool _busy = false;
+  String? _error;
+  String? _info;
+  bool _codeSent = false;
+  List<Map<String, dynamic>>? _orders;
+  String? _opening;
+
+  @override
+  void dispose() {
+    for (final c in [_order, _contact, _contact2, _code]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _run(Future<void> Function() job) async {
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await job();
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _error = e.fields.values.firstOrNull ?? e.message);
+    } catch (e) {
+      if (mounted) setState(() => _error = e.toString());
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _lookup() => _run(() async {
+    final r = await Api.instance.post('track-order/lookup', {
+      'order': _order.text.trim(),
+      'contact': _contact.text.trim(),
+    });
+    setState(() => _orders = toList(r['orders']));
+  });
+
+  Future<void> _send() => _run(() async {
+    final r = await Api.instance.post('track-order/send', {'contact': _contact2.text.trim()});
+    setState(() {
+      _codeSent = true;
+      _info = toS(r['message']);
+    });
+  });
+
+  Future<void> _verify() => _run(() async {
+    final r = await Api.instance.post('track-order/verify', {
+      'contact': _contact2.text.trim(),
+      'code': _code.text.trim(),
+    });
+    setState(() {
+      _orders = toList(r['orders']);
+      _info = null;
+    });
+  });
+
+  Future<void> _open(Map<String, dynamic> o) async {
+    final keys = orderKeys(toS(o['url']));
+    if (keys == null) return;
+    setState(() => _opening = toS(o['number']));
+    try {
+      final order = await fetchOrderView(context, keys.n, keys.k);
+      if (order == null || !mounted) return;
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => OrderScreen(order: order, viewN: keys.n, viewK: keys.k),
+        ),
+      );
+    } catch (e) {
+      if (mounted) toast(context, e.toString());
+    } finally {
+      if (mounted) setState(() => _opening = null);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final orders = _orders;
+    return Scaffold(
+      appBar: AppBar(title: const Text('تتبع طلبك')),
+      body: ListView(
+        padding: const EdgeInsets.all(12),
+        children: [
+          if (orders != null) ...[
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    orders.isEmpty ? 'لا توجد طلبات' : 'طلباتك (${orders.length})',
+                    style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+                  ),
+                ),
+                TextButton(
+                  style: TextButton.styleFrom(foregroundColor: AppColors.link),
+                  onPressed: () => setState(() {
+                    _orders = null;
+                    _codeSent = false;
+                    _code.clear();
+                  }),
+                  child: const Text('بحث جديد'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            for (final o in orders) _orderCard(o),
+          ] else
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Text(
+                      'اعرف حالة طلبك ورقم تتبع الشحنة',
+                      style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 12),
+                    SegmentedButton<bool>(
+                      showSelectedIcon: false,
+                      segments: const [
+                        ButtonSegment(value: true, label: Text('برقم الطلب')),
+                        ButtonSegment(value: false, label: Text('بدون رقم الطلب')),
+                      ],
+                      selected: {_withNumber},
+                      onSelectionChanged: (v) => setState(() {
+                        _withNumber = v.first;
+                        _error = null;
+                        _info = null;
+                      }),
+                    ),
+                    const SizedBox(height: 16),
+                    FormMessage(_error),
+                    FormMessage(_info, success: true),
+                    if (_withNumber) ..._numberForm() else ..._codeForm(),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  List<Widget> _numberForm() => [
+    AppField(
+      controller: _order,
+      label: 'رقم الطلب',
+      hint: 'مثال: 482915',
+      keyboard: TextInputType.number,
+      ltr: true,
+      action: TextInputAction.next,
+    ),
+    AppField(
+      controller: _contact,
+      label: 'الجوال أو البريد المستخدم في الطلب',
+      hint: '9xxxxxxx أو name@email.com',
+      keyboard: TextInputType.emailAddress,
+      ltr: true,
+    ),
+    BusyButton(label: 'تتبع الطلب', busy: _busy, onPressed: _lookup),
+  ];
+
+  List<Widget> _codeForm() => [
+    const Padding(
+      padding: EdgeInsets.only(bottom: 12),
+      child: Text(
+        'نسيت رقم الطلب؟ أدخل جوالك أو بريدك وسنرسل لك رمز تحقق (واتساب للجوال) لعرض كل طلباتك.',
+        style: TextStyle(color: AppColors.muted, height: 1.5),
+      ),
+    ),
+    AppField(
+      controller: _contact2,
+      label: 'الجوال أو البريد الإلكتروني',
+      hint: '9xxxxxxx أو name@email.com',
+      keyboard: TextInputType.emailAddress,
+      ltr: true,
+    ),
+    if (_codeSent) ...[
+      AppField(
+        controller: _code,
+        label: 'رمز التحقق (6 أرقام)',
+        keyboard: TextInputType.number,
+        ltr: true,
+        autofill: const [AutofillHints.oneTimeCode],
+      ),
+      BusyButton(label: 'تأكيد الرمز', busy: _busy, onPressed: _verify),
+      TextButton(
+        style: TextButton.styleFrom(foregroundColor: AppColors.link),
+        onPressed: _busy ? null : _send,
+        child: const Text('إرسال رمز جديد'),
+      ),
+    ] else
+      BusyButton(label: 'إرسال الرمز', busy: _busy, onPressed: _send),
+  ];
+
+  Widget _orderCard(Map<String, dynamic> o) {
+    final n = toS(o['number']);
+    final ship = ShipmentBox.of(o['shipment']);
+    return Card(
+      margin: const EdgeInsets.only(bottom: 10),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => _open(o),
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Text('الطلب $n', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                  const Spacer(),
+                  StatusChip(status: toS(o['status']), label: toS(o['status_ar'])),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '${orderDate(toS(o['created_at']))} · ${toI(o['items'])} منتج',
+                      style: const TextStyle(color: AppColors.muted, fontSize: 12.5),
+                    ),
+                  ),
+                  if (_opening == n)
+                    const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                  else
+                    Text(kwd(toD(o['total'])), style: const TextStyle(fontWeight: FontWeight.w700)),
+                ],
+              ),
+              if (ship != null) ...[const SizedBox(height: 10), ShipmentBox(shipment: ship, compact: true)],
+              const SizedBox(height: 6),
+              const Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: Text('عرض التفاصيل ←', style: TextStyle(color: AppColors.link, fontSize: 13)),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

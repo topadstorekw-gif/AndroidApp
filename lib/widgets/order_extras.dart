@@ -1,0 +1,268 @@
+import 'dart:io';
+
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
+
+import '../core/api.dart';
+import '../core/links.dart';
+import '../core/models.dart';
+import '../core/theme.dart';
+import 'common.dart';
+import 'forms.dart';
+
+/// رقم الطلب ومفتاحه من رابط الطلب (/order?n=…&k=… أو رابط الفاتورة)
+({String n, String k})? orderKeys(String? url) {
+  final u = toS(url);
+  if (u.isEmpty) return null;
+  final uri = Uri.tryParse(u.startsWith('http') ? u : 'https://x/${u.replaceFirst(RegExp(r'^/+'), '')}');
+  final n = uri?.queryParameters['n'] ?? '';
+  final k = uri?.queryParameters['k'] ?? '';
+  return n.isEmpty || k.isEmpty ? null : (n: n, k: k);
+}
+
+/// فتح تفاصيل طلب برابطه الخاص. الرابط يعمل 24 ساعة فقط؛ بعدها نطلب الجوال أو البريد المستخدم في الطلب
+/// (POST track-order/lookup يمنح هذا الجهاز إذناً لمدة 12 ساعة) ثم نعيد المحاولة.
+/// يرجع الطلب أو null إذا ألغى العميل.
+Future<Map<String, dynamic>?> fetchOrderView(BuildContext context, String n, String k) async {
+  try {
+    final r = await Api.instance.get('orders/view', query: {'n': n, 'k': k});
+    return Map<String, dynamic>.from(r['order'] as Map);
+  } on ApiException catch (e) {
+    if (e.code != 'order_link_expired' || !context.mounted) rethrow;
+    final ok = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
+      builder: (_) => _VerifySheet(number: n, message: e.message),
+    );
+    if (ok != true) return null;
+    final r = await Api.instance.get('orders/view', query: {'n': n, 'k': k});
+    return Map<String, dynamic>.from(r['order'] as Map);
+  }
+}
+
+class _VerifySheet extends StatefulWidget {
+  const _VerifySheet({required this.number, required this.message});
+  final String number;
+  final String message;
+
+  @override
+  State<_VerifySheet> createState() => _VerifySheetState();
+}
+
+class _VerifySheetState extends State<_VerifySheet> {
+  final _contact = TextEditingController();
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _contact.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await Api.instance.post('track-order/lookup', {'order': widget.number, 'contact': _contact.text.trim()});
+      if (mounted) Navigator.pop(context, true);
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.fromLTRB(18, 18, 18, 18 + MediaQuery.viewInsetsOf(context).bottom),
+    child: SafeArea(
+      top: false,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.lock_outline, color: AppColors.nav),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'الطلب ${widget.number}',
+                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(widget.message, style: const TextStyle(color: AppColors.muted, height: 1.5)),
+          const SizedBox(height: 14),
+          FormMessage(_error),
+          AppField(
+            controller: _contact,
+            label: 'الجوال أو البريد المستخدم في الطلب',
+            hint: '9xxxxxxx أو name@email.com',
+            keyboard: TextInputType.emailAddress,
+            ltr: true,
+          ),
+          const SizedBox(height: 14),
+          BusyButton(label: 'عرض الطلب', busy: _busy, onPressed: _submit),
+        ],
+      ),
+    ),
+  );
+}
+
+/// زر «الفاتورة PDF»: يحمّلها داخل التطبيق (بنفس الجلسة) ثم يفتح نافذة المشاركة/الحفظ
+class InvoicePdfButton extends StatefulWidget {
+  const InvoicePdfButton({super.key, required this.number, required this.k, this.path});
+
+  final String number;
+  final String k;
+
+  /// المسار من الخادم (invoice_pdf_url) إن وُجد
+  final String? path;
+
+  @override
+  State<InvoicePdfButton> createState() => _InvoicePdfButtonState();
+}
+
+class _InvoicePdfButtonState extends State<InvoicePdfButton> {
+  bool _busy = false;
+
+  Future<void> _download() async {
+    final box = context.findRenderObject() as RenderBox?;
+    final origin = box == null ? null : box.localToGlobal(Offset.zero) & box.size;
+    setState(() => _busy = true);
+    try {
+      final keys = orderKeys(widget.path);
+      final bytes = await Api.instance.download(
+        'orders/invoice.pdf',
+        query: {'n': keys?.n ?? widget.number, 'k': keys?.k ?? widget.k, 'download': 1},
+      );
+      if (!mounted) return;
+      if (bytes == null) {
+        toast(context, 'تعذّر تحميل الفاتورة. حاول مرة أخرى.');
+        return;
+      }
+      final dir = await getTemporaryDirectory();
+      final file = File('${dir.path}/invoice-${widget.number}.pdf');
+      await file.writeAsBytes(bytes, flush: true);
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [XFile(file.path, mimeType: 'application/pdf', name: 'invoice-${widget.number}.pdf')],
+          title: 'فاتورة الطلب ${widget.number}',
+          sharePositionOrigin: origin,
+        ),
+      );
+    } catch (e) {
+      if (mounted) toast(context, e.toString());
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => OutlinedButton.icon(
+    style: OutlinedButton.styleFrom(
+      foregroundColor: AppColors.text,
+      minimumSize: const Size.fromHeight(46),
+      side: const BorderSide(color: AppColors.border),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+    ),
+    onPressed: _busy ? null : _download,
+    icon: _busy
+        ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+        : const Icon(Icons.picture_as_pdf_outlined, color: Color(0xFFC62828)),
+    label: Text(_busy ? 'جاري تحميل الفاتورة…' : 'تحميل الفاتورة PDF'),
+  );
+}
+
+/// الشحن: مع مندوب المتجر، أو شركة الشحن + رقم التتبع + زر «تتبع الشحنة»
+class ShipmentBox extends StatelessWidget {
+  const ShipmentBox({super.key, required this.shipment, this.compact = false});
+
+  final Map<String, dynamic> shipment;
+  final bool compact;
+
+  static Map<String, dynamic>? of(Object? raw) => raw is Map ? Map<String, dynamic>.from(raw) : null;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = shipment;
+    final courier = s['is_courier'] == true;
+    final number = toS(s['tracking_number']);
+    final url = toS(s['tracking_url']);
+    return Container(
+      padding: EdgeInsets.all(compact ? 10 : 12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF0F7FF),
+        border: Border.all(color: const Color(0xFFB6D4F5)),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(
+                courier ? Icons.delivery_dining_outlined : Icons.local_shipping_outlined,
+                color: const Color(0xFF0066C0),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  courier ? 'الشحن مع مندوب المتجر' : 'شركة الشحن: ${toS(s['carrier_name'])}',
+                  style: const TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF0B3A66)),
+                ),
+              ),
+            ],
+          ),
+          if (number.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                const Text('رقم التتبع: ', style: TextStyle(color: AppColors.muted)),
+                Flexible(
+                  child: SelectableText(
+                    number,
+                    textDirection: TextDirection.ltr,
+                    style: const TextStyle(fontWeight: FontWeight.w700, letterSpacing: 0.5),
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'نسخ رقم التتبع',
+                  visualDensity: VisualDensity.compact,
+                  icon: const Icon(Icons.copy_rounded, size: 18, color: AppColors.link),
+                  onPressed: () async {
+                    await Clipboard.setData(ClipboardData(text: number));
+                    if (context.mounted) toast(context, 'تم نسخ رقم التتبع');
+                  },
+                ),
+              ],
+            ),
+          ],
+          if (url.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            FilledButton.icon(
+              style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFF0066C0),
+                foregroundColor: Colors.white,
+                minimumSize: const Size.fromHeight(42),
+              ),
+              onPressed: () => openExternal(url),
+              icon: const Icon(Icons.open_in_new, size: 18),
+              label: const Text('تتبع الشحنة'),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}

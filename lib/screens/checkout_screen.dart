@@ -7,10 +7,14 @@ import '../core/api.dart';
 import '../core/auth.dart';
 import '../core/cart.dart';
 import '../core/countries.dart';
+import '../core/discount.dart';
 import '../core/local_store.dart';
 import '../core/models.dart';
+import '../core/store_settings.dart';
 import '../core/theme.dart';
 import '../widgets/common.dart';
+import '../widgets/discount_widgets.dart';
+import '../widgets/order_extras.dart';
 import 'addresses_screen.dart';
 import 'auth_screen.dart';
 import 'order_screen.dart';
@@ -57,6 +61,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
   bool _placing = false;
 
+  /// الخصم (كود أو عرض تلقائي) وتنبيه أوقات التوصيل — من الخادم
+  final _discount = DiscountState(StoreSettings.couponsEnabled(StoreSettings.cached));
+  DeliveryNoticeData? _notice;
+
   static String _randomToken() {
     const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
     final r = Random.secure();
@@ -66,7 +74,31 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   @override
   void initState() {
     super.initState();
+    _discount.addListener(_discountChanged);
+    _phone.addListener(_refreshDiscount);
+    _email.addListener(_refreshDiscount);
     _init();
+  }
+
+  void _discountChanged() {
+    if (mounted) setState(() {});
+  }
+
+  String? get _validPhone {
+    final c = countryOf(_country);
+    final local = _digits(_phone.text);
+    return c.validPhone(local) ? '+${c.dial}$local' : null;
+  }
+
+  String? get _validEmail {
+    final e = _email.text.trim();
+    return RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(e) ? e : null;
+  }
+
+  /// الجوال والبريد يُرسلان فقط عند اكتمالهما (لشرط «الطلب الأول» والحد لكل عميل)
+  void _refreshDiscount({bool now = false}) {
+    if (_loading || _fatal != null) return;
+    _discount.refresh(context.read<Cart>(), country: _country, phone: _validPhone, email: _validEmail, now: now);
   }
 
   @override
@@ -74,6 +106,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     for (final c in [_name, _phone, _email, _city, _area, _block, _street, _avenue, _house, _notes]) {
       c.dispose();
     }
+    _discount.dispose();
     super.dispose();
   }
 
@@ -84,7 +117,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     });
     try {
       final saved = await LocalStore.address();
-      final st = await Api.instance.get('settings/public');
+      final st = await StoreSettings.get(fresh: true);
+      _notice = DeliveryNoticeData.from(st);
+      _discount.codesEnabled = StoreSettings.couponsEnabled(st);
       if (st['purchase_enabled'] == false) {
         setState(() {
           _loading = false;
@@ -115,6 +150,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       setState(() => _loading = false);
       await _prefillAccount();
       _quote();
+      _refreshDiscount(now: true);
     } catch (e) {
       setState(() {
         _loading = false;
@@ -171,7 +207,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       if (toS(a['notes']).isNotEmpty && _notes.text.trim().isEmpty) _notes.text = toS(a['notes']);
       _pickPayment();
     });
-    if (changedCountry) _quote();
+    if (changedCountry) {
+      _quote();
+      _refreshDiscount(now: true);
+    }
   }
 
   Future<void> _chooseAddress() async {
@@ -227,8 +266,21 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   }
 
   double get _fee {
+    if (_discount.freeShipping) return 0;
     final o = _options.where((o) => o['id'] == _delivery);
     return o.isEmpty ? 0 : toD(o.first['price']);
+  }
+
+  double _discountOf(Cart cart) => _discount.amount(double.parse(cart.subtotal.toStringAsFixed(3)));
+
+  double _totalOf(Cart cart) =>
+      double.parse((double.parse(cart.subtotal.toStringAsFixed(3)) - _discountOf(cart) + _fee).toStringAsFixed(3));
+
+  Future<void> _reloadNotice() async {
+    try {
+      final st = await StoreSettings.get(fresh: true);
+      if (mounted) setState(() => _notice = DeliveryNoticeData.from(st));
+    } catch (_) {}
   }
 
   String _digits(String s) {
@@ -253,15 +305,15 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     final c = countryOf(_country);
     final kw = _country == 'KW';
     final local = _digits(_phone.text);
-    final subtotal = double.parse(cart.subtotal.toStringAsFixed(3));
-    final total = double.parse((subtotal + _fee).toStringAsFixed(3));
+    final total = _totalOf(cart);
     final body = {
       'token': _token,
       'items': cart.items.map((i) => {'id': i.key, 'qty': i.qty, 'price': i.price}).toList(),
       'country': _country,
       'delivery': _delivery,
       'payment': _payment,
-      'coupon': null,
+      // الكود فقط إذا قبله الخادم؛ العرض التلقائي يطبّقه الخادم بدون كود
+      'coupon': _discount.coupon != null && cart.coupon.isNotEmpty ? cart.coupon : null,
       'expected_total': total,
       'name': _name.text.trim(),
       'phone': '+${c.dial}$local',
@@ -296,7 +348,12 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       cart.clear();
       if (!mounted) return;
       Navigator.of(context).pushAndRemoveUntil(
-        MaterialPageRoute(builder: (_) => OrderScreen(order: order, justPlaced: true)),
+        MaterialPageRoute(
+          builder: (_) {
+            final keys = orderKeys(toS(r['view_url']));
+            return OrderScreen(order: order, justPlaced: true, viewN: keys?.n, viewK: keys?.k);
+          },
+        ),
         (r) => r.isFirst,
       );
     } on ApiException catch (e) {
@@ -312,9 +369,14 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         } else {
           _quote();
         }
+      } else if (e.code == 'coupon') {
+        await _alert('كود الخصم', '${e.message}\n\nأزلنا الكود من الطلب. راجع الإجمالي ثم أكّد الطلب مرة أخرى.');
+        if (!mounted) return;
+        await _discount.removeCode(cart, country: _country, phone: _validPhone, email: _validEmail);
       } else if (e.code == 'total_changed' || e.code == 'delivery' || e.code == 'stock') {
         await _alert('تنبيه', e.message);
         _quote();
+        _refreshDiscount(now: true);
       } else {
         await _alert('تعذّر إتمام الطلب', e.message);
       }
@@ -350,6 +412,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               child: ListView(
                 padding: const EdgeInsets.all(12),
                 children: [
+                  DeliveryNotice(data: _notice, country: _country, cart: false, onExpired: _reloadNotice),
                   _accountBox(),
                   const SizedBox(height: 12),
                   _box('عنوان التوصيل', _addressFields()),
@@ -376,16 +439,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         const Text('الإجمالي', style: TextStyle(color: AppColors.muted)),
-                        Text(
-                          kwd(cart.subtotal + _fee),
-                          style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
-                        ),
+                        Text(kwd(_totalOf(cart)), style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700)),
                       ],
                     ),
                     const SizedBox(width: 16),
                     Expanded(
                       child: FilledButton(
-                        onPressed: _placing || _quoting ? null : _place,
+                        onPressed: _placing || _quoting || _discount.loading ? null : _place,
                         child: _placing
                             ? const SizedBox(
                                 width: 22,
@@ -499,6 +559,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   _pickPayment();
                 });
                 _quote();
+                _refreshDiscount(now: true);
               },
             ),
           ),
@@ -624,19 +685,23 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   }
 
   Widget _summary(Cart cart) {
-    Widget row(String a, String b, {bool bold = false}) => Padding(
+    Widget row(String a, String b, {bool bold = false, Color? color}) => Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
         children: [
           Expanded(
             child: Text(
               a,
-              style: TextStyle(fontWeight: bold ? FontWeight.w700 : null, fontSize: bold ? 16 : 14),
+              style: TextStyle(fontWeight: bold ? FontWeight.w700 : null, fontSize: bold ? 16 : 14, color: color),
             ),
           ),
           Text(
             b,
-            style: TextStyle(fontWeight: bold ? FontWeight.w700 : FontWeight.w600, fontSize: bold ? 17 : 14),
+            style: TextStyle(
+              fontWeight: bold ? FontWeight.w700 : FontWeight.w600,
+              fontSize: bold ? 17 : 14,
+              color: color,
+            ),
           ),
         ],
       ),
@@ -656,13 +721,29 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               ],
             ),
           ),
+        if (_discount.codesEnabled) ...[
+          const SizedBox(height: 4),
+          CouponBox(discount: _discount, country: _country, phone: () => _validPhone, email: () => _validEmail),
+          const SizedBox(height: 8),
+        ],
         const Divider(),
+        OfferLine(discount: _discount),
         row('المجموع الفرعي', kwd(cart.subtotal)),
+        if (_discountOf(cart) > 0) row(_discountLabel(), '− ${kwd(_discountOf(cart))}', color: const Color(0xFF067D62)),
         row('التوصيل', _delivery == null ? '—' : (_fee == 0 ? 'مجاني' : kwd(_fee))),
         const Divider(),
-        row('الإجمالي', kwd(cart.subtotal + _fee), bold: true),
+        row('الإجمالي', kwd(_totalOf(cart)), bold: true),
       ],
     );
+  }
+}
+
+extension on _CheckoutScreenState {
+  String _discountLabel() {
+    final c = _discount.coupon;
+    if (c != null) return 'الخصم (${toS(c['code'])})';
+    final o = _discount.offer;
+    return o == null ? 'الخصم' : 'الخصم (${toS(o['title'])})';
   }
 }
 

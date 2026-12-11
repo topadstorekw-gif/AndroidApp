@@ -8,10 +8,12 @@ import '../core/links.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
 import '../widgets/common.dart';
+import '../widgets/order_extras.dart';
 import 'addresses_screen.dart';
 import 'auth_screen.dart';
 import 'order_screen.dart';
 import 'profile_screen.dart';
+import 'track_screen.dart';
 
 /// تبويب «حسابي»: الدخول أو معلومات الحساب، ثم التواصل والصفحات
 class AccountScreen extends StatelessWidget {
@@ -36,20 +38,24 @@ class AccountScreen extends StatelessWidget {
             else
               _CustomerHeader(customer: c),
             const SizedBox(height: 12),
-            if (c != null) ...[
-              const _Grid(),
-              const SizedBox(height: 12),
-            ] else
-              _Group(
-                children: [
+            if (c != null) ...[const _Grid(), const SizedBox(height: 12)],
+            _Group(
+              children: [
+                if (c == null)
                   _Item(
                     icon: Icons.receipt_long_outlined,
                     title: 'طلباتي على هذا الجهاز',
                     subtitle: 'الطلبات التي أرسلتها بدون حساب',
                     onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MyOrdersScreen())),
                   ),
-                ],
-              ),
+                _Item(
+                  icon: Icons.local_shipping_outlined,
+                  title: 'تتبع طلبك',
+                  subtitle: 'برقم الطلب أو بجوالك/بريدك',
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TrackOrderScreen())),
+                ),
+              ],
+            ),
             const _Support(),
             if (c != null)
               _Group(
@@ -397,11 +403,8 @@ class _AccountOrdersScreenState extends State<AccountOrdersScreen> {
       // تفاصيل الطلب الكاملة بنفس شكل صفحة «تم الطلب» (عبر رابط الفاتورة الخاص بالطلب)
       final r = await Api.instance.get('account/orders/${Uri.encodeComponent(number)}');
       final o = Map<String, dynamic>.from(r['order'] as Map);
-      final link = Uri.tryParse('https://x/${toS(o['invoice_url'])}');
-      final view = await Api.instance.get(
-        'orders/view',
-        query: {'n': link?.queryParameters['n'] ?? number, 'k': link?.queryParameters['k'] ?? ''},
-      );
+      final keys = orderKeys(toS(o['invoice_url']));
+      final view = await Api.instance.get('orders/view', query: {'n': keys?.n ?? number, 'k': keys?.k ?? ''});
       // حالة تقييم كل منتج في الطلب المكتمل (قيّم المنتج / قيد المراجعة …)
       final reviews = <String, String>{
         for (final i in toList(o['items']))
@@ -411,7 +414,13 @@ class _AccountOrdersScreenState extends State<AccountOrdersScreen> {
       if (!mounted) return;
       Navigator.of(context).push(
         MaterialPageRoute(
-          builder: (_) => OrderScreen(order: Map<String, dynamic>.from(view['order'] as Map), reviews: reviews),
+          builder: (_) => OrderScreen(
+            order: Map<String, dynamic>.from(view['order'] as Map),
+            reviews: reviews,
+            viewN: keys?.n,
+            viewK: keys?.k,
+            invoicePath: toS(o['invoice_pdf_url']),
+          ),
         ),
       );
     } catch (e) {
@@ -469,6 +478,27 @@ class _AccountOrdersScreenState extends State<AccountOrdersScreen> {
                               '${orderDate(toS(o['created_at']))} · ${toI(o['count'])} منتج',
                               style: const TextStyle(color: AppColors.muted, fontSize: 12.5),
                             ),
+                            if (ShipmentBox.of(o['shipment']) case final ship?) ...[
+                              const SizedBox(height: 6),
+                              Row(
+                                children: [
+                                  const Icon(Icons.local_shipping_outlined, size: 16, color: Color(0xFF0066C0)),
+                                  const SizedBox(width: 6),
+                                  Expanded(
+                                    child: Text(
+                                      ship['is_courier'] == true
+                                          ? 'مع مندوب المتجر'
+                                          : [
+                                              toS(ship['carrier_name']),
+                                              if (toS(ship['tracking_number']).isNotEmpty)
+                                                'رقم التتبع ${toS(ship['tracking_number'])}',
+                                            ].join(' · '),
+                                      style: const TextStyle(color: Color(0xFF0B3A66), fontSize: 12.5),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
                             const SizedBox(height: 10),
                             Row(
                               children: [

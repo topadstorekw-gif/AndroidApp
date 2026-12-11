@@ -1,0 +1,247 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../core/api.dart';
+import '../core/models.dart';
+import '../core/store_settings.dart';
+import '../core/theme.dart';
+import 'forms.dart';
+
+/// نتيجة «نسيت كلمة المرور»: رسالة للعرض في نموذج الدخول، والبريد لتعبئته
+typedef ForgotResult = ({String message, String? email, bool changed});
+
+/// «نسيت كلمة المرور» مثل الموقع: رابط على البريد، أو رمز على واتساب
+/// (يظهر تبويب واتساب فقط إذا فعّله المدير: settings/public.reset_whatsapp)
+Future<ForgotResult?> showForgotSheet(BuildContext context, {String email = '', bool byPhone = false}) async {
+  Map<String, dynamic>? s;
+  try {
+    s = await StoreSettings.get();
+  } catch (_) {}
+  if (!context.mounted) return null;
+  return showModalBottomSheet<ForgotResult>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.white,
+    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
+    builder: (_) => _ForgotSheet(email: email, whatsapp: s?['reset_whatsapp'] == true, startPhone: byPhone),
+  );
+}
+
+class _ForgotSheet extends StatefulWidget {
+  const _ForgotSheet({required this.email, required this.whatsapp, required this.startPhone});
+
+  final String email;
+  final bool whatsapp;
+  final bool startPhone;
+
+  @override
+  State<_ForgotSheet> createState() => _ForgotSheetState();
+}
+
+enum _Step { start, code, password }
+
+class _ForgotSheetState extends State<_ForgotSheet> {
+  late final _email = TextEditingController(text: widget.email);
+  final _phone = TextEditingController();
+  final _code = TextEditingController();
+  final _pass = TextEditingController();
+  final _pass2 = TextEditingController();
+  final _form = GlobalKey<FormState>();
+  late bool _byPhone = widget.whatsapp && widget.startPhone;
+  String _country = 'KW';
+  _Step _step = _Step.start;
+  bool _busy = false;
+  String? _error;
+  String? _info;
+  Map<String, String> _fields = const {};
+
+  @override
+  void dispose() {
+    for (final c in [_email, _phone, _code, _pass, _pass2]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _run(Future<void> Function() job) async {
+    if (!(_form.currentState?.validate() ?? false)) return;
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _busy = true;
+      _error = null;
+      _fields = const {};
+    });
+    try {
+      await job();
+    } on ApiException catch (e) {
+      if (mounted) {
+        setState(() {
+          _fields = e.fields;
+          _error = e.fields.isEmpty ? e.message : null;
+        });
+      }
+    } catch (e) {
+      if (mounted) setState(() => _error = e.toString());
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Map<String, dynamic> get _phoneBody => {'phone': localPhone(_phone.text), 'phone_country': _country};
+
+  Future<void> _sendEmail() => _run(() async {
+    final r = await Api.instance.post('account/forgot', {'email': _email.text.trim()});
+    if (!mounted) return;
+    Navigator.pop(context, (
+      message: '${toS(r['message'])}\nافتح الرابط من بريدك واختر كلمة مرور جديدة، ثم سجّل دخولك هنا.',
+      email: _email.text.trim(),
+      changed: false,
+    ));
+  });
+
+  Future<void> _sendCode() => _run(() async {
+    final r = await Api.instance.post('account/forgot-phone', _phoneBody);
+    setState(() {
+      _step = _Step.code;
+      _info = toS(r['message']);
+    });
+  });
+
+  Future<void> _verify() => _run(() async {
+    await Api.instance.post('account/forgot-phone/verify', {..._phoneBody, 'code': _code.text.trim()});
+    setState(() {
+      _step = _Step.password;
+      _info = null;
+    });
+  });
+
+  Future<void> _save() => _run(() async {
+    final r = await Api.instance.post('account/reset', {'password': _pass.text, 'password_confirmation': _pass2.text});
+    if (!mounted) return;
+    Navigator.pop(context, (
+      message: toS(r['message']).isEmpty ? 'تم تغيير كلمة المرور بنجاح. سجّل دخولك' : toS(r['message']),
+      email: toS(r['email']).isEmpty ? null : toS(r['email']),
+      changed: true,
+    ));
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.fromLTRB(20, 18, 20, 18 + MediaQuery.viewInsetsOf(context).bottom),
+      child: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          child: Form(
+            key: _form,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  _step == _Step.password ? 'كلمة مرور جديدة' : 'نسيت كلمة المرور؟',
+                  style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 12),
+                if (widget.whatsapp && _step == _Step.start) ...[
+                  SegmentedButton<bool>(
+                    showSelectedIcon: false,
+                    segments: const [
+                      ButtonSegment(value: false, label: Text('البريد الإلكتروني')),
+                      ButtonSegment(value: true, label: Text('واتساب')),
+                    ],
+                    selected: {_byPhone},
+                    onSelectionChanged: (v) => setState(() {
+                      _byPhone = v.first;
+                      _error = null;
+                      _fields = const {};
+                    }),
+                  ),
+                  const SizedBox(height: 14),
+                ],
+                FormMessage(_error),
+                FormMessage(_info, success: true),
+                ..._body(),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _body() {
+    switch (_step) {
+      case _Step.start when !_byPhone:
+        return [
+          const Padding(
+            padding: EdgeInsets.only(bottom: 12),
+            child: Text(
+              'اكتب بريدك الإلكتروني، ونرسل لك رابطاً لاختيار كلمة مرور جديدة.',
+              style: TextStyle(color: AppColors.muted, height: 1.5),
+            ),
+          ),
+          AppField(
+            controller: _email,
+            label: 'البريد الإلكتروني',
+            keyboard: TextInputType.emailAddress,
+            ltr: true,
+            serverError: _fields['email'],
+            validator: (v) => validEmail(v ?? '') ? null : 'اكتب بريداً إلكترونياً صحيحاً',
+          ),
+          BusyButton(label: 'إرسال الرابط', busy: _busy, onPressed: _sendEmail),
+        ];
+      case _Step.start:
+        return [
+          const Padding(
+            padding: EdgeInsets.only(bottom: 12),
+            child: Text(
+              'اكتب رقم جوالك المسجّل في حسابك، ونرسل لك رمزاً من 6 أرقام على واتساب.',
+              style: TextStyle(color: AppColors.muted, height: 1.5),
+            ),
+          ),
+          PhoneInput(
+            controller: _phone,
+            country: _country,
+            onCountry: (c) => setState(() => _country = c),
+            serverError: _fields['phone'],
+          ),
+          BusyButton(label: 'إرسال الرمز', busy: _busy, onPressed: _sendCode),
+        ];
+      case _Step.code:
+        return [
+          AppField(
+            controller: _code,
+            label: 'رمز التحقق (6 أرقام)',
+            keyboard: TextInputType.number,
+            ltr: true,
+            autofill: const [AutofillHints.oneTimeCode],
+            serverError: _fields['code'],
+            validator: (v) => RegExp(r'^\d{6}$').hasMatch(localPhone(v ?? '')) ? null : 'اكتب الرمز المكوّن من 6 أرقام',
+          ),
+          BusyButton(label: 'تأكيد الرمز', busy: _busy, onPressed: _verify),
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: AppColors.link),
+            onPressed: _busy
+                ? null
+                : () => setState(() {
+                    _step = _Step.start;
+                    _info = null;
+                    _code.clear();
+                  }),
+            child: const Text('تغيير الرقم أو إرسال رمز جديد'),
+          ),
+        ];
+      case _Step.password:
+        return [
+          PasswordField(controller: _pass, isNew: true, validator: passwordRule, serverError: _fields['password']),
+          PasswordField(
+            controller: _pass2,
+            label: 'تأكيد كلمة المرور',
+            isNew: true,
+            validator: (v) => v == _pass.text ? null : 'كلمتا المرور غير متطابقتين',
+          ),
+          BusyButton(label: 'حفظ كلمة المرور', busy: _busy, onPressed: _save),
+        ];
+    }
+  }
+}

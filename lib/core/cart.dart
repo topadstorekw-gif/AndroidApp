@@ -56,7 +56,21 @@ class CartItem {
 /// سلة المشتريات، محفوظة في الجهاز
 class Cart extends ChangeNotifier {
   static const _storeKey = 'cart_v1';
+  static const _couponKey = 'cart_coupon_v1';
   final List<CartItem> _items = [];
+
+  /// كود الخصم الذي كتبه العميل (يُحفظ مثل الموقع ويُتحقق منه في الخادم)
+  String _coupon = '';
+  String get coupon => _coupon;
+
+  Future<void> setCoupon(String code) async {
+    _coupon = code.trim().toUpperCase();
+    notifyListeners();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_couponKey, _coupon);
+    } catch (_) {}
+  }
 
   List<CartItem> get items => List.unmodifiable(_items);
   bool get isEmpty => _items.isEmpty;
@@ -68,6 +82,7 @@ class Cart extends ChangeNotifier {
   Future<void> load() async {
     try {
       final prefs = await SharedPreferences.getInstance();
+      _coupon = prefs.getString(_couponKey) ?? '';
       final raw = prefs.getString(_storeKey);
       if (raw != null) {
         _items
@@ -139,6 +154,8 @@ class Cart extends ChangeNotifier {
 
   void clear() {
     _items.clear();
+    _coupon = '';
+    SharedPreferences.getInstance().then((p) => p.remove(_couponKey)).ignore();
     _save();
   }
 

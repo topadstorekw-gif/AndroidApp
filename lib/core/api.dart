@@ -119,6 +119,22 @@ class Api {
     return data;
   }
 
+  /// تنزيل ملف (مثل فاتورة PDF) بنفس الكوكيز — يرجع null إذا لم يكن الرد من النوع المطلوب
+  Future<List<int>?> download(String path, {Map<String, dynamic>? query, String type = 'application/pdf'}) async {
+    try {
+      final res = await _dio.get<List<int>>(
+        path.replaceFirst(RegExp(r'^/?api/'), ''),
+        queryParameters: query,
+        options: Options(responseType: ResponseType.bytes, headers: {'Accept': type}),
+      );
+      final ct = res.headers.value('content-type') ?? '';
+      if ((res.statusCode ?? 500) >= 400 || !ct.contains(type) || res.data == null) return null;
+      return res.data;
+    } on DioException {
+      throw ApiException('تعذّر الاتصال بالخادم. تحقق من الإنترنت وحاول مرة أخرى.');
+    }
+  }
+
   /// رابط كامل لصورة من المتجر
   static String img(String? path) {
     if (path == null || path.isEmpty) return '';

@@ -6,6 +6,7 @@ import '../core/auth.dart';
 import '../core/links.dart';
 import '../core/theme.dart';
 import '../widgets/common.dart';
+import '../widgets/forgot_sheet.dart';
 import '../widgets/forms.dart';
 
 /// يفتح شاشة الدخول ويرجع true إذا دخل العميل
@@ -165,6 +166,7 @@ class _LoginFormState extends State<_LoginForm> {
     setState(() {
       _busy = true;
       _error = null;
+      _notice = null;
     });
     try {
       final msg = await context.read<Auth>().login(
@@ -189,62 +191,21 @@ class _LoginFormState extends State<_LoginForm> {
     }
   }
 
+  /// رسالة نجاح (بعد تغيير كلمة المرور أو إرسال رابط الاستعادة)
+  String? _notice;
+
   Future<void> _forgot() async {
-    final controller = TextEditingController(text: _byPhone ? '' : _email.text.trim());
-    final email = await showDialog<String>(
-      context: context,
-      builder: (d) => AlertDialog(
-        title: const Text('نسيت كلمة المرور؟'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'اكتب بريدك الإلكتروني، ونرسل لك رابطاً لاختيار كلمة مرور جديدة.',
-              style: TextStyle(color: AppColors.muted, height: 1.5),
-            ),
-            const SizedBox(height: 14),
-            TextField(
-              controller: controller,
-              autofocus: true,
-              keyboardType: TextInputType.emailAddress,
-              textDirection: TextDirection.ltr,
-              decoration: const InputDecoration(labelText: 'البريد الإلكتروني'),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(d), child: const Text('إلغاء')),
-          FilledButton(
-            style: FilledButton.styleFrom(minimumSize: const Size(100, 42)),
-            onPressed: () => Navigator.pop(d, controller.text.trim()),
-            child: const Text('إرسال الرابط'),
-          ),
-        ],
-      ),
-    );
-    if (email == null || !mounted) return;
-    if (!validEmail(email)) {
-      toast(context, 'البريد الإلكتروني غير صحيح');
-      return;
-    }
-    try {
-      final msg = await context.read<Auth>().forgot(email);
-      if (!mounted) return;
-      await showDialog<void>(
-        context: context,
-        builder: (d) => AlertDialog(
-          icon: const Icon(Icons.mark_email_read_outlined, size: 40, color: AppColors.green),
-          content: Text(
-            '$msg\n\nافتح الرابط من بريدك، واختر كلمة مرور جديدة، ثم ارجع وسجّل دخولك في التطبيق.',
-            style: const TextStyle(height: 1.6),
-          ),
-          actions: [TextButton(onPressed: () => Navigator.pop(d), child: const Text('حسناً'))],
-        ),
-      );
-    } catch (e) {
-      if (mounted) toast(context, e.toString());
-    }
+    final r = await showForgotSheet(context, email: _byPhone ? '' : _email.text.trim(), byPhone: _byPhone);
+    if (r == null || !mounted) return;
+    setState(() {
+      _notice = r.message;
+      _error = null;
+      if (r.email != null && r.email!.isNotEmpty) {
+        _byPhone = false;
+        _email.text = r.email!;
+      }
+      if (r.changed) _password.clear();
+    });
   }
 
   @override
@@ -287,6 +248,7 @@ class _LoginFormState extends State<_LoginForm> {
               ),
             ),
             const SizedBox(height: 8),
+            FormMessage(_notice, success: true),
             FormMessage(_error),
             BusyButton(label: 'تسجيل الدخول', busy: _busy, onPressed: _submit),
           ],

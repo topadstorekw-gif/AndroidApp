@@ -1,0 +1,279 @@
+import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../core/links.dart';
+import '../core/models.dart';
+import '../core/theme.dart';
+
+/// سلايدر الصفحة الرئيسية من لوحة التحكم (GET /api/home → slider)
+/// بعرض الشاشة كاملاً، النقاط فوق الصورة، تشغيل تلقائي يتوقف عند اللمس، والضغط يفتح الرابط داخل التطبيق
+class HomeSlider extends StatefulWidget {
+  const HomeSlider({super.key, required this.data});
+  final Map<String, dynamic> data;
+
+  /// null إذا لا توجد شرائح
+  static Widget? maybe(Object? raw) {
+    if (raw is! Map) return null;
+    final slides = toList(raw['slides']);
+    if (slides.isEmpty) return null;
+    return HomeSlider(data: Map<String, dynamic>.from(raw));
+  }
+
+  @override
+  State<HomeSlider> createState() => _HomeSliderState();
+}
+
+class _HomeSliderState extends State<HomeSlider> {
+  /// صفحة بداية كبيرة حتى يدور السلايدر في الاتجاهين بلا نهاية
+  static const _base = 10000;
+  late final List<Map<String, dynamic>> _slides = toList(widget.data['slides']);
+  late final PageController _ctrl = PageController(initialPage: _slides.length > 1 ? _base * _slides.length : 0);
+  Timer? _timer;
+  int _index = 0;
+  bool _touching = false;
+
+  bool get _autoplay => widget.data['autoplay'] != false && _slides.length > 1;
+  Duration get _interval => Duration(seconds: toI(widget.data['interval']).clamp(3, 15));
+  String get _effect => toS(widget.data['effect']);
+
+  @override
+  void initState() {
+    super.initState();
+    _start();
+  }
+
+  void _start() {
+    _timer?.cancel();
+    if (!_autoplay) return;
+    _timer = Timer.periodic(_interval, (_) {
+      if (!mounted || _touching || !_ctrl.hasClients) return;
+      if (TickerMode.valuesOf(context).enabled == false) return;
+      _ctrl.nextPage(duration: const Duration(milliseconds: 550), curve: Curves.easeInOutCubic);
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  /// صورة حسب عرض الشاشة (مثل `<picture>` في الموقع)، وهل تُعرض كاملة بلا قص
+  (String, bool) _image(Map<String, dynamic> s, double w) {
+    final img = s['image'] is Map ? Map<String, dynamic>.from(s['image'] as Map) : <String, dynamic>{};
+    final fit = s['fit'] is Map ? Map<String, dynamic>.from(s['fit'] as Map) : <String, dynamic>{};
+    final key = w < 600 ? 'mobile' : (w < 1024 ? 'tablet' : 'desktop');
+    final url = toS(img[key]).isNotEmpty ? toS(img[key]) : toS(img['tablet'] ?? img['desktop']);
+    final contain = key == 'mobile' ? fit['mobile'] == true : (key == 'tablet' ? fit['tablet'] == true : false);
+    return (url, contain);
+  }
+
+  double _ratio(double w) => w < 600 ? 800 / 400 : (w < 1024 ? 1200 / 450 : 1600 / 500);
+
+  Widget _slide(Map<String, dynamic> s, double w, double offset) {
+    final (url, contain) = _image(s, w);
+    final link = toS(s['link']);
+    Widget pic = CachedNetworkImage(
+      imageUrl: url,
+      fit: contain ? BoxFit.contain : BoxFit.cover,
+      width: double.infinity,
+      height: double.infinity,
+      fadeInDuration: const Duration(milliseconds: 150),
+      placeholder: (_, _) => const ColoredBox(color: Color(0xFFDFE3E3)),
+      errorWidget: (_, _, _) => const ColoredBox(color: Color(0xFFDFE3E3)),
+    );
+    // حركات الانتقال التي يختارها المدير (الأساسية منها)
+    switch (_effect) {
+      case 'parallax':
+        pic = Transform.translate(offset: Offset(-offset * w * 0.35, 0), child: pic);
+      case 'zoom':
+        pic = Transform.scale(scale: 1 + offset.abs() * 0.15, child: pic);
+      case 'fade':
+        pic = Opacity(opacity: (1 - offset.abs()).clamp(0.0, 1.0), child: pic);
+      case 'cards':
+        pic = Transform.scale(scale: 1 - offset.abs() * 0.12, child: pic);
+    }
+    return Semantics(
+      label: toS(s['alt']),
+      button: link.isNotEmpty,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: link.isEmpty ? null : () => openLink(context, link),
+        child: ClipRect(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: contain ? const LinearGradient(colors: [Color(0xFF232F3E), Color(0xFF37475A)]) : null,
+            ),
+            child: pic,
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final w = MediaQuery.sizeOf(context).width;
+    final n = _slides.length;
+    return Container(
+      decoration: const BoxDecoration(
+        boxShadow: [BoxShadow(color: Color(0x24000000), blurRadius: 10, offset: Offset(0, 3))],
+      ),
+      child: AspectRatio(
+        aspectRatio: _ratio(w),
+        child: Listener(
+          onPointerDown: (_) => _touching = true,
+          onPointerUp: (_) {
+            _touching = false;
+            _start();
+          },
+          onPointerCancel: (_) => _touching = false,
+          child: Stack(
+            children: [
+              PageView.builder(
+                controller: _ctrl,
+                itemCount: n > 1 ? null : 1,
+                onPageChanged: (p) => setState(() => _index = p % n),
+                itemBuilder: (_, p) => AnimatedBuilder(
+                  animation: _ctrl,
+                  builder: (_, _) {
+                    final page = _ctrl.hasClients && _ctrl.position.haveDimensions
+                        ? (_ctrl.page ?? p.toDouble())
+                        : _ctrl.initialPage.toDouble();
+                    return _slide(_slides[p % n], w, (p - page).clamp(-1.0, 1.0));
+                  },
+                ),
+              ),
+              if (n > 1)
+                Positioned(
+                  bottom: 8,
+                  left: 0,
+                  right: 0,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      for (var i = 0; i < n; i++)
+                        GestureDetector(
+                          onTap: () {
+                            final cur = _ctrl.page?.round() ?? 0;
+                            final target = cur - (cur % n) + i;
+                            _ctrl.animateToPage(
+                              target,
+                              duration: const Duration(milliseconds: 450),
+                              curve: Curves.easeInOutCubic,
+                            );
+                          },
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 6),
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 250),
+                              width: i == _index ? 20 : 8,
+                              height: 8,
+                              decoration: BoxDecoration(
+                                color: i == _index ? AppColors.accent : Colors.white.withValues(alpha: 0.75),
+                                borderRadius: BorderRadius.circular(4),
+                                boxShadow: const [BoxShadow(color: Color(0x40000000), blurRadius: 3)],
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// بطاقات الأقسام: البلوكات المتتالية تُدمج في صف واحد مثل الموقع
+/// الجوال: بطاقتان بجانب بعض (كل بطاقة 2×2)، التابلت: 3، الشاشات الكبيرة: حتى 4
+class CategoryCardsRow extends StatelessWidget {
+  const CategoryCardsRow({super.key, required this.cards, required this.tileBuilder});
+
+  final List<Map<String, dynamic>> cards;
+  final Widget Function(Map<String, dynamic> item) tileBuilder;
+
+  @override
+  Widget build(BuildContext context) {
+    final w = MediaQuery.sizeOf(context).width;
+    final n = cards.length;
+    final cols = math.min(n, w >= 1024 ? 4 : (w >= 600 ? 3 : 2));
+    const gap = 10.0;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(10, 10, 10, 0),
+      child: LayoutBuilder(
+        builder: (context, c) {
+          final cardW = (c.maxWidth - gap * (cols - 1)) / cols;
+          return Wrap(
+            spacing: gap,
+            runSpacing: gap,
+            children: [
+              for (final card in cards)
+                SizedBox(
+                  width: cardW,
+                  child: _Card(card: card, tileBuilder: tileBuilder, wide: cols == 1),
+                ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _Card extends StatelessWidget {
+  const _Card({required this.card, required this.tileBuilder, required this.wide});
+
+  final Map<String, dynamic> card;
+  final Widget Function(Map<String, dynamic> item) tileBuilder;
+  final bool wide;
+
+  @override
+  Widget build(BuildContext context) {
+    final items = toList(card['items']).take(4).toList();
+    final link = toS(card['link']);
+    final perRow = wide ? 4 : 2;
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            toS(card['title']),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: wide ? 18 : 15, fontWeight: FontWeight.w700, height: 1.35),
+          ),
+          const SizedBox(height: 8),
+          LayoutBuilder(
+            builder: (context, c) {
+              const g = 8.0;
+              final tw = (c.maxWidth - g * (perRow - 1)) / perRow;
+              return Wrap(
+                spacing: g,
+                runSpacing: g,
+                children: [for (final it in items) SizedBox(width: tw, child: tileBuilder(it))],
+              );
+            },
+          ),
+          if (link.isNotEmpty)
+            InkWell(
+              onTap: () => openLink(context, link),
+              child: const Padding(
+                padding: EdgeInsets.only(top: 8, bottom: 2),
+                child: Text('عرض المزيد', style: TextStyle(color: AppColors.link, fontSize: 13)),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}

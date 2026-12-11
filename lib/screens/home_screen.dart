@@ -5,6 +5,7 @@ import '../core/links.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
 import '../widgets/common.dart';
+import '../widgets/home_slider.dart';
 import '../widgets/product_card.dart';
 import '../widgets/tiles.dart';
 import 'brands_screen.dart';
@@ -48,12 +49,23 @@ class HomeScreen extends StatelessWidget {
         builder: (context, data, reload) {
           final sections = toList(data.home['sections']);
           final hero = data.home['hero'] is Map ? Map<String, dynamic>.from(data.home['hero'] as Map) : null;
+          final slider = HomeSlider.maybe(data.home['slider']);
+          // بلوكات «بطاقات الأقسام» المتتالية تُدمج في صف واحد (مثل الموقع)
+          final blocks = <Map<String, dynamic>>[];
+          for (final s in sections) {
+            final prev = blocks.isEmpty ? null : blocks.last;
+            if (s['type'] == 'categories' && prev != null && prev['type'] == 'categories') {
+              prev['cards'] = [...toList(prev['cards']), ...toList(s['cards'])];
+            } else {
+              blocks.add(s['type'] == 'categories' ? {...s, 'cards': toList(s['cards'])} : s);
+            }
+          }
           return RefreshIndicator(
             color: AppColors.orange,
             onRefresh: reload,
             child: ListView(
               padding: const EdgeInsets.only(bottom: 24),
-              children: [for (final s in sections) _section(context, s, hero, data.brands)],
+              children: [?slider, for (final s in blocks) _section(context, s, hero, data.brands)],
             ),
           );
         },
@@ -69,7 +81,10 @@ class HomeScreen extends StatelessWidget {
       case 'categories':
         final cards = toList(s['cards']);
         if (cards.isEmpty) return const SizedBox.shrink();
-        return Column(children: [for (final c in cards) _CategoryCard(card: c)]);
+        return CategoryCardsRow(
+          cards: cards,
+          tileBuilder: (it) => _CardTile(item: it),
+        );
       case 'products':
         final products = toList(s['products']).map(Product.fromJson).toList();
         if (products.isEmpty) return const SizedBox.shrink();
@@ -201,35 +216,38 @@ class _Hero extends StatelessWidget {
   }
 }
 
-/// بطاقة أقسام (عنوان + أربع صور أقسام)
-class _CategoryCard extends StatelessWidget {
-  const _CategoryCard({required this.card});
-  final Map<String, dynamic> card;
+/// قسم داخل بطاقة الأقسام: صورة في مربع بإطار خفيف واسم تحته (مثل الموقع)
+class _CardTile extends StatelessWidget {
+  const _CardTile({required this.item});
+  final Map<String, dynamic> item;
 
   @override
-  Widget build(BuildContext context) {
-    final items = toList(card['items']);
-    final link = toS(card['link']);
-    return Container(
-      color: Colors.white,
-      margin: const EdgeInsets.only(top: 8),
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SectionHeader(title: toS(card['title']), onMore: link.isEmpty ? null : () => openLink(context, link)),
-          FourGrid(
-            children: [
-              for (final it in items)
-                CategoryTile(
-                  name: toS(it['name']),
-                  image: toS(it['image']),
-                  onTap: () => openLink(context, toS(it['link'])),
-                ),
-            ],
+  Widget build(BuildContext context) => InkWell(
+    onTap: () => openLink(context, toS(item['link'])),
+    borderRadius: BorderRadius.circular(4),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        AspectRatio(
+          aspectRatio: 1,
+          child: Container(
+            decoration: BoxDecoration(
+              color: Colors.white,
+              border: Border.all(color: const Color(0xFFEEEEEE)),
+              borderRadius: BorderRadius.circular(4),
+            ),
+            padding: const EdgeInsets.all(6),
+            child: NetImage(toS(item['image'])),
           ),
-        ],
-      ),
-    );
-  }
+        ),
+        const SizedBox(height: 4),
+        Text(
+          toS(item['name']),
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontSize: 11.5, height: 1.35),
+        ),
+      ],
+    ),
+  );
 }

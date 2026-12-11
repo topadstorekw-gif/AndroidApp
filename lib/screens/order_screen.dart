@@ -1,10 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../core/api.dart';
 import '../core/local_store.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
 import '../widgets/common.dart';
+import '../widgets/order_extras.dart';
 import 'product_screen.dart';
 
 String orderDate(String iso) {
@@ -138,10 +138,25 @@ class _Timeline extends StatelessWidget {
 
 /// تفاصيل طلب (بعد الطلب مباشرة، أو من «طلباتي»)
 class OrderScreen extends StatelessWidget {
-  const OrderScreen({super.key, required this.order, this.justPlaced = false, this.reviews = const {}});
+  const OrderScreen({
+    super.key,
+    required this.order,
+    this.justPlaced = false,
+    this.reviews = const {},
+    this.viewN,
+    this.viewK,
+    this.invoicePath,
+  });
 
   final Map<String, dynamic> order;
   final bool justPlaced;
+
+  /// رقم الطلب ومفتاحه (لتحميل الفاتورة PDF)
+  final String? viewN;
+  final String? viewK;
+
+  /// invoice_pdf_url من «طلباتي» إن وُجد
+  final String? invoicePath;
 
   /// للطلب المكتمل: حالة تقييم كل منتج (رابط المنتج ← can / pending / approved / rejected)
   final Map<String, String> reviews;
@@ -152,6 +167,9 @@ class OrderScreen extends StatelessWidget {
     final items = toList(o['items']);
     final addr = o['address'] is Map ? Map<String, dynamic>.from(o['address'] as Map) : <String, dynamic>{};
     final delivery = o['delivery'] is Map ? Map<String, dynamic>.from(o['delivery'] as Map) : null;
+    final status = toS(o['status']);
+    final shipment = status == 'cancelled' || status == 'refunded' ? null : ShipmentBox.of(o['shipment']);
+    final canPdf = (viewK ?? '').isNotEmpty || orderKeys(invoicePath) != null;
     final addressLine = [
       addr['country_name'],
       addr['governorate'],
@@ -205,6 +223,7 @@ class OrderScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 16),
                   _Timeline(status: toS(o['status']), history: toList(o['history'])),
+                  if (shipment != null) ...[ShipmentBox(shipment: shipment), const SizedBox(height: 8)],
                   const Divider(),
                   _row('تاريخ الطلب', orderDate(toS(o['created_at']))),
                   _row('طريقة الدفع', toS(o['payment_label'])),
@@ -253,9 +272,17 @@ class OrderScreen extends StatelessWidget {
                     ),
                   const Divider(),
                   _row('المجموع الفرعي', kwd(toD(o['subtotal']))),
-                  if (toD(o['discount']) > 0) _row('الخصم', '- ${kwd(toD(o['discount']))}'),
+                  if (toD(o['discount']) > 0)
+                    _row(
+                      toS(o['coupon']).isEmpty ? 'الخصم' : 'الخصم (${toS(o['coupon'])})',
+                      '- ${kwd(toD(o['discount']))}',
+                    ),
                   _row('التوصيل', toD(o['shipping_fee']) == 0 ? 'مجاني' : kwd(toD(o['shipping_fee']))),
                   _row('الإجمالي', kwd(toD(o['total'])), bold: true),
+                  if (canPdf) ...[
+                    const SizedBox(height: 10),
+                    InvoicePdfButton(number: viewN ?? toS(o['number']), k: viewK ?? '', path: invoicePath),
+                  ],
                 ],
               ),
             ),
@@ -360,10 +387,13 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
   Future<void> _open(Map<String, dynamic> o) async {
     setState(() => _opening = toS(o['n']));
     try {
-      final r = await Api.instance.get('orders/view', query: {'n': o['n'], 'k': o['k']});
-      if (!mounted) return;
-      Navigator.of(context)
-          .push(MaterialPageRoute(builder: (_) => OrderScreen(order: Map<String, dynamic>.from(r['order'] as Map))));
+      final order = await fetchOrderView(context, toS(o['n']), toS(o['k']));
+      if (order == null || !mounted) return;
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => OrderScreen(order: order, viewN: toS(o['n']), viewK: toS(o['k'])),
+        ),
+      );
     } catch (e) {
       if (mounted) toast(context, e.toString());
     } finally {

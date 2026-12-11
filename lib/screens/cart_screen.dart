@@ -2,9 +2,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../core/cart.dart';
+import '../core/discount.dart';
+import '../core/local_store.dart';
 import '../core/models.dart';
+import '../core/store_settings.dart';
 import '../core/theme.dart';
 import '../widgets/common.dart';
+import '../widgets/discount_widgets.dart';
 import 'checkout_screen.dart';
 import 'product_screen.dart';
 
@@ -29,15 +33,64 @@ class CartAction extends StatelessWidget {
   }
 }
 
-class CartScreen extends StatelessWidget {
+class CartScreen extends StatefulWidget {
   const CartScreen({super.key, this.inTab = false});
 
   /// داخل تبويب السلة (بدون زر رجوع)
   final bool inTab;
 
   @override
+  State<CartScreen> createState() => _CartScreenState();
+}
+
+class _CartScreenState extends State<CartScreen> {
+  final _discount = DiscountState(StoreSettings.couponsEnabled(StoreSettings.cached));
+  DeliveryNoticeData? _notice = DeliveryNoticeData.from(StoreSettings.cached);
+  String _country = 'KW';
+  late final Cart _cart;
+
+  @override
+  void initState() {
+    super.initState();
+    _cart = context.read<Cart>();
+    _cart.addListener(_cartChanged);
+    _discount.addListener(_changed);
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _cart.removeListener(_cartChanged);
+    _discount.dispose();
+    super.dispose();
+  }
+
+  void _changed() {
+    if (mounted) setState(() {});
+  }
+
+  void _cartChanged() => _discount.refresh(_cart, country: _country);
+
+  Future<void> _load({bool fresh = false}) async {
+    final saved = toS((await LocalStore.address())['country']);
+    if (saved.isNotEmpty) _country = saved;
+    _discount.refresh(_cart, country: _country, now: true);
+    try {
+      final s = await StoreSettings.get(fresh: fresh);
+      if (!mounted) return;
+      setState(() {
+        _notice = DeliveryNoticeData.from(s);
+        _discount.codesEnabled = StoreSettings.couponsEnabled(s);
+      });
+    } catch (_) {}
+  }
+
+  @override
   Widget build(BuildContext context) {
     final cart = context.watch<Cart>();
+    final inTab = widget.inTab;
+    final discount = _discount.amount(cart.subtotal);
+    final notice = DeliveryNotice(data: _notice, country: _country, cart: true, onExpired: () => _load(fresh: true));
     return Scaffold(
       appBar: AppBar(
         automaticallyImplyLeading: !inTab,
@@ -67,11 +120,23 @@ class CartScreen extends StatelessWidget {
                 ),
               ),
             )
-          : ListView.separated(
+          : ListView(
               padding: const EdgeInsets.all(10),
-              itemCount: cart.items.length,
-              separatorBuilder: (_, _) => const SizedBox(height: 8),
-              itemBuilder: (_, i) => _CartRow(item: cart.items[i]),
+              children: [
+                notice,
+                for (final item in cart.items)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: _CartRow(item: item),
+                  ),
+                if (_discount.codesEnabled)
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: CouponBox(discount: _discount, country: _country),
+                    ),
+                  ),
+              ],
             ),
       bottomNavigationBar: cart.isEmpty
           ? null
@@ -82,19 +147,54 @@ class CartScreen extends StatelessWidget {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
+                    OfferLine(discount: _discount),
+                    if (discount > 0)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 4),
+                        child: Row(
+                          children: [
+                            const Text('الخصم', style: TextStyle(color: Color(0xFF067D62))),
+                            const Spacer(),
+                            Text(
+                              '− ${kwd(discount)}',
+                              style: const TextStyle(color: Color(0xFF067D62), fontWeight: FontWeight.w700),
+                            ),
+                          ],
+                        ),
+                      ),
                     Row(
                       children: [
-                        const Text('المجموع الفرعي', style: TextStyle(fontSize: 16)),
+                        Text(
+                          discount > 0 ? 'المجموع بعد الخصم' : 'المجموع الفرعي',
+                          style: const TextStyle(fontSize: 16),
+                        ),
                         const Spacer(),
-                        Text(kwd(cart.subtotal), style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700)),
+                        if (discount > 0) ...[
+                          Text(
+                            kwd(cart.subtotal),
+                            style: const TextStyle(
+                              color: AppColors.muted,
+                              decoration: TextDecoration.lineThrough,
+                              fontSize: 13,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                        ],
+                        Text(
+                          kwd(cart.subtotal - discount),
+                          style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
+                        ),
                       ],
                     ),
                     const SizedBox(height: 4),
-                    const Align(
+                    Align(
                       alignment: AlignmentDirectional.centerStart,
                       child: Text(
-                        'التوصيل يُحسب في الخطوة التالية',
-                        style: TextStyle(color: AppColors.muted, fontSize: 12.5),
+                        _discount.freeShipping ? 'التوصيل مجاني لهذا الطلب 🎉' : 'التوصيل يُحسب في الخطوة التالية',
+                        style: TextStyle(
+                          color: _discount.freeShipping ? const Color(0xFF067D62) : AppColors.muted,
+                          fontSize: 12.5,
+                        ),
                       ),
                     ),
                     const SizedBox(height: 10),
