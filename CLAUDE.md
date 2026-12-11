@@ -17,7 +17,9 @@
 - `build-apk.yml` ← ملف `topad-apk` (أندرويد، arm64).
 - `build-ipa.yml` ← ملف `topad-ipa` غير موقّع، على `macos-15-intel` (أجهزة arm64 كانت مزدحمة وتُلغى). يثبّته على جواله بـ **Sideloadly**
   بحساب Apple ID مجاني (يعمل 7 أيام). لا يوجد حساب Apple Developer بعد.
-- المستودع خاص: دقائق ماك تُحسب ×10، لذلك البناء يدوي.
+- المستودع صار **عاماً** (ديسمبر 2026): دقائق Actions مجانية. البناء يبقى يدوياً.
+- Firebase (firebase-ios-sdk 13) يحتاج **Xcode 26**: الـ workflow يختار أحدث Xcode مثبّت (خطوة Select newest Xcode). أجهزة macos-15 (arm64) كثيراً «not acquired» — macos-15-intel يعمل.
+- **أول IPA ناجح: الإصدار 0.10 (11 ديسمبر 2026، run 48883078167)**. APK 0.10 لم يُبنَ بعد.
 
 ## المعرّفات
 - أندرويد: `applicationId = com.topadstore.app` (الـ namespace/الكود Kotlin: `com.topadstore.topad`).
