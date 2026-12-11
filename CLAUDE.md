@@ -56,6 +56,9 @@
   - تفاصيل الطلب: سطر الخصم باسم الكوبون/العرض، و«طلباتي» في الحساب تعرض الشركة ورقم التتبع.
 
 ## الخطوات القادمة / المعلّق
+- **ديسمبر 2026: بناء الآيفون متوقف بسبب فوترة GitHub** («recent account payments have failed or your spending limit needs to be increased»)
+  — دقائق Actions المجانية للمستودع الخاص انتهت. المالك سيصلح الفوترة (Billing and plans ← Spending limits) أو ينتظر بداية الشهر.
+  `build-ipa.yml` فيه الآن خيار runner (macos-15-intel افتراضي، أو macos-15/14/latest): `-f 'inputs[runner]=macos-15'`.
 - **الإصدار 0.9 لم يُبنَ بعد** (مكتبة جديدة: share_plus لمشاركة فاتورة PDF). أول بناء APK/IPA يؤكد أنه يُبنى.
   الإصلاحات في المتجر لأجل 0.9 (settings/public.delivery_notice و slider.slides[].fit) تحتاج رفع تحديث المتجر؛ بدونها التطبيق يعمل
   لكن بدون تنبيه أوقات التوصيل (والسلايدر يقص الصور الاحتياطية).
