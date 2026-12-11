@@ -84,7 +84,7 @@ class _AddressesScreenState extends State<AddressesScreen> {
           ? null
           : FloatingActionButton.extended(
               backgroundColor: AppColors.accent,
-              foregroundColor: AppColors.text,
+              foregroundColor: AppColors.onAccent,
               onPressed: () => _edit(),
               icon: const Icon(Icons.add_location_alt_outlined),
               label: Text(tr('عنوان جديد')),

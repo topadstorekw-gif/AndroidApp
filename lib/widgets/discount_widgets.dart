@@ -216,8 +216,8 @@ class _CouponBoxState extends State<CouponBox> {
                 child: FilledButton(
                   style: FilledButton.styleFrom(
                     minimumSize: const Size(84, 48),
-                    backgroundColor: AppColors.nav,
-                    foregroundColor: Colors.white,
+                    backgroundColor: AppColors.dark ? AppColors.accentDark : AppColors.nav,
+                    foregroundColor: AppColors.dark ? AppColors.onAccent : Colors.white,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                   ),
                   onPressed: _busy ? null : _apply,

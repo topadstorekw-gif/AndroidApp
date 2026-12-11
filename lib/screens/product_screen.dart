@@ -143,7 +143,7 @@ class _ProductScreenState extends State<ProductScreen> {
             children: [
               if (p.brandName != null && p.brandName!.isNotEmpty) _BrandRow(product: p),
               Text(p.name, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, height: 1.45)),
-              if (p.nameEn.isNotEmpty) ...[
+              if (p.nameEn.isNotEmpty && !L.en) ...[
                 const SizedBox(height: 4),
                 Text(
                   p.nameEn,
@@ -727,6 +727,9 @@ class _ActionButton extends StatelessWidget {
   final IconData icon;
   final String label;
   final Color color;
+
+  /// لون النص حسب الخلفية (داكن على الأصفر والبرتقالي)
+  Color get _fg => color.computeLuminance() > 0.4 ? AppColors.onAccent : AppColors.text;
   final VoidCallback onTap;
 
   @override
@@ -741,11 +744,11 @@ class _ActionButton extends StatelessWidget {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, size: 19, color: AppColors.text),
+            Icon(icon, size: 19, color: _fg),
             const SizedBox(width: 6),
             Text(
               label,
-              style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: AppColors.text, height: 1.3),
+              style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: _fg, height: 1.3),
             ),
           ],
         ),

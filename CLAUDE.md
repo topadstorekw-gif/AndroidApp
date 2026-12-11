@@ -76,6 +76,21 @@
   - مكتبات جديدة: app_links, local_auth (+android/darwin), flutter_secure_storage, speech_to_text. **لم يُبنَ بعد** — أول بناء يؤكد التغييرات الأصلية (AppCompat/FragmentActivity).
   - المتجر (commit 1df5441) فيه migration جديدة app_cart_and_stock_alerts — يحتاج رفع + «تحديث الآن».
 
+- **الإصدار 0.11 (ديسمبر 2026) — 16 ميزة:**
+  - الوضع الليلي: `AppColors` صارت getters تتغير حسب `AppColors.dark` (لا تستخدم `const` مع ألوانها، ولا `Colors.white` كخلفية: استخدم
+    `AppColors.card/soft/border`، والنص فوق الأصفر/البرتقالي `AppColors.onAccent`). `core/prefs.dart` (`AppPrefs`: theme_mode_v1، lang_v1) +
+    «المظهر واللغة» في حسابي. عند التغيير يُعاد بناء كل الشاشات (`_TopadAppState._changed`).
+  - الإنجليزية: كل نص عربي في الواجهة داخل `tr('نص {0}', [x])` (`core/i18n.dart`)، والترجمة في `core/i18n_en.dart` (المفتاح = النص العربي).
+    **أي نص جديد: لفّه بـ tr() وأضف ترجمته**؛ قوائم ثابتة فيها tr تكون getters وليس const. `Product.name` يرجع name_en بالإنجليزية (الأصل `nameAr`)،
+    `Country.label` لاسم الدولة. الاتجاه LTR بالإنجليزية. رسائل الخادم تبقى عربية (يُرسل Accept-Language).
+  - `widgets/app_gate.dart` (`AppGate` حول التطبيق): من settings/public.app → صيانة / تحديث إجباري (min_version) / تنبيه تحديث (latest_version)،
+    شاشة «لا يوجد اتصال» (ApiException بدون status)، والنافذة الإعلانية app_popup (once/daily/always). يُعاد الفحص عند الرجوع للتطبيق كل 5 دقائق.
+  - اختصارات الأيقونة (quick_actions) في `_ShellState._initShortcuts`؛ أيقونات أندرويد `res/drawable/ic_sc_*.xml` (+ `res/raw/keep.xml`).
+  - فلتر متقدم `widgets/filter_sheet.dart`، أسئلة المنتج `widgets/questions.dart`، الإلغاء/الإرجاع `widgets/order_requests.dart` (image_picker)،
+    الاستلام من المحل والحد الأدنى في checkout/cart، الحجز المسبق (preorder في Product/CartItem)، مزامنة المفضلة `Push.watchFavorites` (تنبيه نزول السعر).
+  - مكتبات جديدة: image_picker، quick_actions. **لم يُبنَ بعد.**
+  - مراقبة الموقع: `.github/workflows/uptime.yml` كل 10 دقائق (فشل = بريد من GitHub؛ ntfy اختياري بـ secret NTFY_TOPIC).
+
 ## الخطوات القادمة / المعلّق
 - **ديسمبر 2026: بناء الآيفون متوقف بسبب فوترة GitHub** («recent account payments have failed or your spending limit needs to be increased»)
   — دقائق Actions المجانية للمستودع الخاص انتهت. المالك سيصلح الفوترة (Billing and plans ← Spending limits) أو ينتظر بداية الشهر.

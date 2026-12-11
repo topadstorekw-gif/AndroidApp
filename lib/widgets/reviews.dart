@@ -359,7 +359,10 @@ class _ReviewsSectionState extends State<ReviewsSection> {
           if (_me['can_review'] == true) ...[
             const SizedBox(height: 10),
             FilledButton(
-              style: FilledButton.styleFrom(backgroundColor: const Color(0xFFFFD814), foregroundColor: AppColors.text),
+              style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFFFFD814),
+                foregroundColor: AppColors.onAccent,
+              ),
               onPressed: () => _write(null),
               child: Text(tr('اكتب تقييماً')),
             ),
@@ -691,7 +694,10 @@ class _ReviewFormState extends State<_ReviewForm> {
             ),
             const SizedBox(height: 12),
             FilledButton(
-              style: FilledButton.styleFrom(backgroundColor: const Color(0xFFFFD814), foregroundColor: AppColors.text),
+              style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFFFFD814),
+                foregroundColor: AppColors.onAccent,
+              ),
               onPressed: _busy ? null : _save,
               child: _busy
                   ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))

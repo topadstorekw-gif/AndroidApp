@@ -100,7 +100,7 @@ class AccountScreen extends StatelessWidget {
             const SizedBox(height: 8),
             Center(
               child: Text(
-                tr('{0} · الإصدار {1}', [AppConfig.appName, Push.version]),
+                tr('{0} · الإصدار {1}', [L.en ? 'Topad' : AppConfig.appName, Push.version]),
                 style: TextStyle(color: AppColors.muted, fontSize: 12),
               ),
             ),

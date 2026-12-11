@@ -75,7 +75,7 @@ ThemeData buildTheme() {
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         backgroundColor: AppColors.accent,
-        foregroundColor: AppColors.text,
+        foregroundColor: AppColors.onAccent,
         disabledBackgroundColor: dark ? const Color(0xFF2A3038) : const Color(0xFFE7E9EC),
         minimumSize: const Size.fromHeight(48),
         textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),

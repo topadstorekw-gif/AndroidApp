@@ -167,6 +167,7 @@ class _AppGateState extends State<AppGate> with WidgetsBindingObserver {
         title: tr('يلزم تحديث التطبيق'),
         message: toS(_app['update_message']),
         button: tr('حدّث الآن'),
+        buttonIcon: Icons.download_rounded,
         busy: false,
         onPressed: _openStore,
       ),
@@ -200,12 +201,14 @@ class BlockScreen extends StatelessWidget {
     required this.title,
     required this.message,
     required this.button,
+    this.buttonIcon = Icons.refresh_rounded,
     required this.busy,
     required this.onPressed,
   });
 
   final IconData icon;
   final String title, message, button;
+  final IconData buttonIcon;
   final bool busy;
   final VoidCallback onPressed;
 
@@ -245,7 +248,7 @@ class BlockScreen extends StatelessWidget {
                   onPressed: busy ? null : onPressed,
                   icon: busy
                       ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                      : const Icon(Icons.refresh_rounded),
+                      : Icon(buttonIcon),
                   label: Text(button),
                 ),
               ),

@@ -333,7 +333,7 @@ class _ReorderButtonState extends State<ReorderButton> {
     style: FilledButton.styleFrom(
       minimumSize: const Size.fromHeight(46),
       backgroundColor: AppColors.accent,
-      foregroundColor: AppColors.text,
+      foregroundColor: AppColors.onAccent,
     ),
     onPressed: _busy || widget.items.isEmpty ? null : _reorder,
     icon: _busy

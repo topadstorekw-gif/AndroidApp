@@ -53,7 +53,7 @@ class _Tab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = selected ? AppColors.header : const Color(0xFF9AA0A6);
+    final color = selected ? (AppColors.dark ? AppColors.accent : AppColors.header) : const Color(0xFF9AA0A6);
     return Semantics(
       selected: selected,
       button: true,
