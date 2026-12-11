@@ -279,6 +279,7 @@ class OrderScreen extends StatelessWidget {
                     ),
                   _row('التوصيل', toD(o['shipping_fee']) == 0 ? 'مجاني' : kwd(toD(o['shipping_fee']))),
                   _row('الإجمالي', kwd(toD(o['total'])), bold: true),
+                  if (!justPlaced && items.isNotEmpty) ...[const SizedBox(height: 10), ReorderButton(items: items)],
                   if (canPdf) ...[
                     const SizedBox(height: 10),
                     InvoicePdfButton(number: viewN ?? toS(o['number']), k: viewK ?? '', path: invoicePath),

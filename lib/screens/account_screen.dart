@@ -12,6 +12,7 @@ import '../widgets/order_extras.dart';
 import 'addresses_screen.dart';
 import 'auth_screen.dart';
 import 'order_screen.dart';
+import 'favorites_screen.dart';
 import 'profile_screen.dart';
 import 'track_screen.dart';
 
@@ -48,6 +49,12 @@ class AccountScreen extends StatelessWidget {
                     subtitle: 'الطلبات التي أرسلتها بدون حساب',
                     onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MyOrdersScreen())),
                   ),
+                _Item(
+                  icon: Icons.favorite_border_rounded,
+                  title: 'المفضلة',
+                  subtitle: 'المنتجات التي حفظتها بالقلب ♡',
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const FavoritesScreen())),
+                ),
                 _Item(
                   icon: Icons.local_shipping_outlined,
                   title: 'تتبع طلبك',

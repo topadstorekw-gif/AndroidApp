@@ -7,13 +7,17 @@ import '../core/models.dart';
 import '../core/theme.dart';
 import '../widgets/common.dart';
 import '../widgets/product_card.dart';
+import '../widgets/voice_search.dart';
 import 'listing_screen.dart';
 
-void openSearch(BuildContext context) =>
-    Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SearchScreen()));
+void openSearch(BuildContext context, {String? query}) =>
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => SearchScreen(query: query)));
 
 class SearchScreen extends StatefulWidget {
-  const SearchScreen({super.key});
+  const SearchScreen({super.key, this.query});
+
+  /// من البحث الصوتي في الرئيسية
+  final String? query;
 
   @override
   State<SearchScreen> createState() => _SearchScreenState();
@@ -28,6 +32,16 @@ class _SearchScreenState extends State<SearchScreen> {
   String _query = '';
   List<Product> _products = [];
   List<Map<String, dynamic>> _categories = [];
+
+  @override
+  void initState() {
+    super.initState();
+    final q = widget.query;
+    if (q != null && q.isNotEmpty) {
+      _controller.text = q;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _search(q));
+    }
+  }
 
   @override
   void dispose() {
@@ -83,19 +97,30 @@ class _SearchScreenState extends State<SearchScreen> {
         titleSpacing: 0,
         title: TextField(
           controller: _controller,
-          autofocus: true,
+          autofocus: widget.query == null,
           textInputAction: TextInputAction.search,
           onChanged: _onChanged,
           onSubmitted: _search,
           decoration: InputDecoration(
             hintText: 'ابحث عن منتج، علامة أو قسم',
             prefixIcon: const Icon(Icons.search),
-            suffixIcon: IconButton(
-              icon: const Icon(Icons.close),
-              onPressed: () {
-                _controller.clear();
-                _search('');
-              },
+            suffixIcon: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                VoiceSearchButton(
+                  onText: (t) {
+                    _controller.text = t;
+                    _search(t);
+                  },
+                ),
+                IconButton(
+                  icon: const Icon(Icons.close),
+                  onPressed: () {
+                    _controller.clear();
+                    _search('');
+                  },
+                ),
+              ],
             ),
           ),
         ),

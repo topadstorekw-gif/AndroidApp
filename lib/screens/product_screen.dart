@@ -1,15 +1,22 @@
 import 'package:flutter_widget_from_html_core/flutter_widget_from_html_core.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../core/api.dart';
+import '../core/auth.dart';
 import '../core/cart.dart';
 import '../core/config.dart';
+import '../core/library.dart';
+import '../core/push.dart';
+import '../core/store_settings.dart';
 import '../core/links.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
 import '../widgets/cart_popup.dart';
 import '../widgets/common.dart';
+import '../widgets/favorite_button.dart';
+import '../widgets/forms.dart';
 import '../widgets/product_card.dart';
 import '../widgets/reviews.dart';
 import 'cart_screen.dart';
@@ -48,6 +55,9 @@ class _ProductScreenState extends State<ProductScreen> {
   int? _rateCount;
   bool _scrolled = false;
 
+  /// رقم واتساب المتجر (settings/public.whatsapp) لزر «اسأل عن المنتج»
+  String? _whatsapp = toS(StoreSettings.cached?['whatsapp']).isEmpty ? null : toS(StoreSettings.cached?['whatsapp']);
+
   void _toReviews() {
     final c = _reviewsKey.currentContext;
     if (c != null) Scrollable.ensureVisible(c, duration: const Duration(milliseconds: 400), curve: Curves.easeOutCubic);
@@ -68,6 +78,13 @@ class _ProductScreenState extends State<ProductScreen> {
         _p = p;
         _error = null;
       });
+      context.read<Library>().viewed(p.toProduct()); // «شاهدتها مؤخراً»
+      StoreSettings.get()
+          .then((st) {
+            final w = toS(st['whatsapp']);
+            if (mounted) setState(() => _whatsapp = w.isEmpty ? null : w);
+          })
+          .catchError((_) {});
       try {
         final b = await Api.instance.get('products/${p.id}/blocks');
         if (mounted) setState(() => _blocks = toList(b['blocks']));
@@ -82,7 +99,19 @@ class _ProductScreenState extends State<ProductScreen> {
     final p = _p;
     return Scaffold(
       backgroundColor: Colors.white,
-      appBar: AppBar(actions: const [CartAction()]),
+      appBar: AppBar(
+        actions: [
+          if (p != null)
+            Builder(
+              builder: (ctx) => IconButton(
+                tooltip: 'مشاركة المنتج',
+                icon: const Icon(Icons.share_outlined),
+                onPressed: () => shareProduct(ctx, p.toProduct()),
+              ),
+            ),
+          const CartAction(),
+        ],
+      ),
       body: p == null
           ? (_error == null
                 ? const LoadingView()
@@ -144,6 +173,7 @@ class _ProductScreenState extends State<ProductScreen> {
               ),
               const SizedBox(height: 8),
               _stockLine(p),
+              if (_whatsapp != null) ...[const SizedBox(height: 12), _WhatsAppButton(number: _whatsapp!, product: p)],
               if (p.shortDescription.isNotEmpty) ...[
                 const SizedBox(height: 12),
                 Text(p.shortDescription, style: const TextStyle(fontSize: 15, height: 1.5)),
@@ -292,13 +322,18 @@ class _ProductScreenState extends State<ProductScreen> {
       children: [
         AspectRatio(
           aspectRatio: 1,
-          child: PageView.builder(
-            itemCount: images.length,
-            onPageChanged: (i) => setState(() => _image = i),
-            itemBuilder: (_, i) => GestureDetector(
-              onTap: () => _zoom(images, i),
-              child: Padding(padding: const EdgeInsets.all(16), child: NetImage(images[i])),
-            ),
+          child: Stack(
+            children: [
+              PageView.builder(
+                itemCount: images.length,
+                onPageChanged: (i) => setState(() => _image = i),
+                itemBuilder: (_, i) => GestureDetector(
+                  onTap: () => _zoom(images, i),
+                  child: Padding(padding: const EdgeInsets.all(16), child: NetImage(images[i])),
+                ),
+              ),
+              PositionedDirectional(top: 12, end: 12, child: FavoriteButton(product: p.toProduct(), size: 42)),
+            ],
           ),
         ),
         if (images.length > 1)
@@ -392,7 +427,7 @@ class _ProductScreenState extends State<ProductScreen> {
                 )
               : _ActionButton(
                   icon: Icons.notifications_active_outlined,
-                  label: 'أبلغني عند توفره',
+                  label: 'أعلمني عند التوفر',
                   color: const Color(0xFFF2F4F5),
                   onTap: () => _notify(p),
                 ),
@@ -416,34 +451,166 @@ class _ProductScreenState extends State<ProductScreen> {
   }
 
   Future<void> _notify(ProductDetail p) async {
-    final controller = TextEditingController();
-    final email = await showDialog<String>(
+    await showModalBottomSheet<void>(
       context: context,
-      builder: (d) => AlertDialog(
-        title: const Text('أبلغني عند توفره'),
-        content: TextField(
-          controller: controller,
-          keyboardType: TextInputType.emailAddress,
-          textDirection: TextDirection.ltr,
-          decoration: const InputDecoration(hintText: 'بريدك الإلكتروني'),
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
+      builder: (_) => _NotifySheet(product: p, email: context.read<Auth>().customer?.email ?? ''),
+    );
+  }
+}
+
+/// «أعلمني عند التوفر»: إشعار على الجوال (إن كانت الإشعارات مفعّلة) أو بريد إلكتروني
+class _NotifySheet extends StatefulWidget {
+  const _NotifySheet({required this.product, required this.email});
+  final ProductDetail product;
+  final String email;
+
+  @override
+  State<_NotifySheet> createState() => _NotifySheetState();
+}
+
+class _NotifySheetState extends State<_NotifySheet> {
+  late final _email = TextEditingController(text: widget.email);
+  String? _busy;
+  String? _error;
+  String? _done;
+
+  @override
+  void dispose() {
+    _email.dispose();
+    super.dispose();
+  }
+
+  Future<void> _send(String via) async {
+    if (via == 'email' && !validEmail(_email.text)) {
+      setState(() => _error = 'اكتب بريداً إلكترونياً صحيحاً');
+      return;
+    }
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _busy = via;
+      _error = null;
+    });
+    try {
+      final r = via == 'push'
+          ? await Api.instance.post('app/stock-alert', {'token': Push.token, 'product_id': widget.product.id})
+          : await Api.instance.post('products/${widget.product.id}/notify', {'email': _email.text.trim()});
+      if (mounted) setState(() => _done = toS(r['message']));
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } finally {
+      if (mounted) setState(() => _busy = null);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final canPush = Push.token != null;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(20, 18, 20, 18 + MediaQuery.viewInsetsOf(context).bottom),
+      child: SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.notifications_active_outlined, color: AppColors.orange),
+                const SizedBox(width: 8),
+                const Expanded(
+                  child: Text('أعلمني عند التوفر', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+                ),
+                IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close)),
+              ],
+            ),
+            Text(
+              widget.product.name,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: AppColors.muted, height: 1.4),
+            ),
+            const SizedBox(height: 14),
+            if (_done != null) ...[
+              FormMessage(_done, success: true),
+              FilledButton(onPressed: () => Navigator.pop(context), child: const Text('تمام')),
+            ] else ...[
+              FormMessage(_error),
+              if (canPush) ...[
+                BusyButton(label: '🔔 إشعار على جوالي', busy: _busy == 'push', onPressed: () => _send('push')),
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 12),
+                  child: Row(
+                    children: [
+                      Expanded(child: Divider()),
+                      Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 10),
+                        child: Text('أو بالبريد', style: TextStyle(color: AppColors.muted)),
+                      ),
+                      Expanded(child: Divider()),
+                    ],
+                  ),
+                ),
+              ],
+              AppField(
+                controller: _email,
+                label: 'البريد الإلكتروني',
+                hint: 'name@email.com',
+                keyboard: TextInputType.emailAddress,
+                ltr: true,
+              ),
+              OutlinedButton(
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(48),
+                  foregroundColor: AppColors.text,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                ),
+                onPressed: _busy != null ? null : () => _send('email'),
+                child: _busy == 'email'
+                    ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Text('أرسل لي بريداً'),
+              ),
+            ],
+          ],
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(d), child: const Text('إلغاء')),
-          FilledButton(
-            style: FilledButton.styleFrom(minimumSize: const Size(90, 40)),
-            onPressed: () => Navigator.pop(d, controller.text.trim()),
-            child: const Text('إرسال'),
-          ),
-        ],
       ),
     );
-    if (email == null || email.isEmpty || !mounted) return;
-    try {
-      final r = await Api.instance.post('products/${p.id}/notify', {'email': email});
-      if (mounted) toast(context, toS(r['message']).isEmpty ? 'سنرسل لك بريداً عند توفر المنتج.' : toS(r['message']));
-    } catch (e) {
-      if (mounted) toast(context, e.toString());
-    }
+  }
+}
+
+/// مشاركة رابط المنتج (واتساب، رسائل…)؛ الرابط يفتح المنتج في التطبيق لمن عنده (أندرويد)
+Future<void> shareProduct(BuildContext context, Product p) async {
+  final box = context.findRenderObject() as RenderBox?;
+  final origin = box == null ? null : box.localToGlobal(Offset.zero) & box.size;
+  final url = '${AppConfig.baseUrl}/p/${Uri.encodeComponent(p.slug)}';
+  await SharePlus.instance.share(
+    ShareParams(text: '${p.name}\n${kwd(p.price)}\n$url', subject: p.name, sharePositionOrigin: origin),
+  );
+}
+
+/// «اسأل عن المنتج على واتساب» مع اسم المنتج ورابطه جاهزين في الرسالة
+class _WhatsAppButton extends StatelessWidget {
+  const _WhatsAppButton({required this.number, required this.product});
+  final String number;
+  final ProductDetail product;
+
+  @override
+  Widget build(BuildContext context) {
+    final url = '${AppConfig.baseUrl}/p/${Uri.encodeComponent(product.slug)}';
+    final text = 'مرحباً، أستفسر عن هذا المنتج:\n${product.name}\n$url';
+    return OutlinedButton.icon(
+      style: OutlinedButton.styleFrom(
+        foregroundColor: const Color(0xFF128C7E),
+        side: const BorderSide(color: Color(0xFF25D366)),
+        minimumSize: const Size.fromHeight(44),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      ),
+      onPressed: () => openExternal('https://wa.me/$number?text=${Uri.encodeComponent(text)}'),
+      icon: const Icon(Icons.chat_rounded, color: Color(0xFF25D366)),
+      label: const Text('اسأل عن المنتج على واتساب', style: TextStyle(fontWeight: FontWeight.w700)),
+    );
   }
 }
 

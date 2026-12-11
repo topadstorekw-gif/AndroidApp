@@ -46,3 +46,8 @@ kotlin {
 flutter {
     source = "../.."
 }
+
+dependencies {
+    // ثيم AppCompat لنافذة البصمة على أندرويد القديم
+    implementation("androidx.appcompat:appcompat:1.7.0")
+}

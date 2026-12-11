@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../screens/account_screen.dart';
+import '../screens/cart_screen.dart';
+import '../screens/favorites_screen.dart';
 import '../screens/listing_screen.dart';
 import '../screens/order_screen.dart';
 import '../screens/product_screen.dart';
@@ -37,6 +39,13 @@ void openLink(BuildContext context, String? link) {
       return;
     case 'deals':
       openListing(context, ListingKind.deals, '');
+      return;
+    case 'cart':
+      // تذكير السلة المتروكة
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CartScreen()));
+      return;
+    case 'favorites':
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => const FavoritesScreen()));
       return;
     case 'track':
       Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TrackOrderScreen()));

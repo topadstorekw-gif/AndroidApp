@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'api.dart';
+import 'biometric.dart';
 import 'models.dart';
 
 /// العميل المسجّل دخوله
@@ -134,6 +135,7 @@ class Auth extends ChangeNotifier {
 
   Future<String> deleteAccount(String password) async {
     final r = await Api.instance.send('DELETE', 'account', {'password': password, 'confirm': 'حذف'});
+    await Biometric.clear(); // لا يبقى دخول بالبصمة لحساب محذوف
     _set(null);
     return toS(r['message']);
   }

@@ -3,7 +3,10 @@ import 'package:provider/provider.dart';
 
 import '../core/api.dart';
 import '../core/auth.dart';
+import '../core/biometric.dart';
+import '../core/countries.dart';
 import '../core/links.dart';
+import '../core/models.dart';
 import '../core/theme.dart';
 import '../widgets/common.dart';
 import '../widgets/forgot_sheet.dart';
@@ -153,6 +156,43 @@ class _LoginFormState extends State<_LoginForm> {
   bool _busy = false;
   String? _error;
 
+  /// الدخول بالبصمة: الحساب المحفوظ (بدون كلمة المرور) ونوع البصمة في الجهاز
+  Map<String, dynamic>? _bio;
+  bool _bioDevice = false;
+  String _bioLabel = 'البصمة';
+
+  @override
+  void initState() {
+    super.initState();
+    _loadBio();
+  }
+
+  Future<void> _loadBio() async {
+    final can = await Biometric.available();
+    if (!can) return;
+    final saved = await Biometric.saved();
+    final label = await Biometric.label();
+    if (mounted) {
+      setState(() {
+        _bioDevice = true;
+        _bio = saved;
+        _bioLabel = label;
+      });
+    }
+  }
+
+  Future<void> _bioLogin() async {
+    final c = await Biometric.unlock();
+    if (c == null || !mounted) return;
+    await _login(
+      email: toS(c['email']).isEmpty ? null : toS(c['email']),
+      phone: toS(c['phone']).isEmpty ? null : toS(c['phone']),
+      country: toS(c['country']).isEmpty ? null : toS(c['country']),
+      password: toS(c['password']),
+      fromBio: true,
+    );
+  }
+
   @override
   void dispose() {
     _email.dispose();
@@ -163,6 +203,21 @@ class _LoginFormState extends State<_LoginForm> {
 
   Future<void> _submit() async {
     if (!(_form.currentState?.validate() ?? false)) return;
+    await _login(
+      email: _byPhone ? null : _email.text.trim(),
+      phone: _byPhone ? localPhone(_phone.text) : null,
+      country: _byPhone ? _country : null,
+      password: _password.text,
+    );
+  }
+
+  Future<void> _login({
+    String? email,
+    String? phone,
+    String? country,
+    required String password,
+    bool fromBio = false,
+  }) async {
     setState(() {
       _busy = true;
       _error = null;
@@ -170,26 +225,73 @@ class _LoginFormState extends State<_LoginForm> {
     });
     try {
       final msg = await context.read<Auth>().login(
-        email: _byPhone ? null : _email.text.trim(),
-        phone: _byPhone ? localPhone(_phone.text) : null,
-        phoneCountry: _byPhone ? _country : null,
-        password: _password.text,
+        email: email,
+        phone: phone,
+        phoneCountry: country,
+        password: password,
       );
       if (!mounted) return;
+      if (!fromBio && _bioDevice) {
+        final same = _bio != null && (_bio!['email'] == email && _bio!['phone'] == phone);
+        // نفس الحساب: نحدّث كلمة المرور المحفوظة بهدوء. حساب آخر أو لا شيء محفوظ: نسأل
+        if (same || await _askBio()) {
+          await Biometric.save(email: email, phone: phone, country: country, password: password);
+        }
+        if (!mounted) return;
+      }
       toast(context, msg.isEmpty ? 'أهلاً بعودتك!' : msg);
       Navigator.pop(context, true);
     } on ApiException catch (e) {
       if (!mounted) return;
       if (e.code == 'unverified') {
-        widget.onUnverified(e.email ?? _email.text.trim());
+        widget.onUnverified(e.email ?? email ?? '');
         return;
+      }
+      if (fromBio && (e.status == 401 || e.status == 422)) {
+        // تغيّرت كلمة المرور: نوقف الدخول بالبصمة حتى يدخل بكلمة المرور الجديدة
+        await Biometric.clear();
+        if (!mounted) return;
+        setState(() {
+          _bio = null;
+          _byPhone = phone != null;
+          if (email != null) _email.text = email;
+          if (phone != null) _phone.text = phone;
+        });
       }
       setState(() {
         _busy = false;
-        _error = e.message;
+        _error = fromBio && (e.status == 401 || e.status == 422)
+            ? 'تغيّرت كلمة المرور. ادخل بكلمة المرور الجديدة ثم فعّل $_bioLabel من جديد.'
+            : e.message;
       });
     }
   }
+
+  Future<bool> _askBio() async =>
+      await showDialog<bool>(
+        context: context,
+        builder: (d) => AlertDialog(
+          icon: Icon(
+            _bioLabel == 'بصمة الوجه' ? Icons.face_retouching_natural : Icons.fingerprint,
+            size: 44,
+            color: AppColors.orange,
+          ),
+          title: Text('الدخول ب$_bioLabel؟'),
+          content: Text(
+            'في المرة القادمة ادخل لحسابك ب$_bioLabel بدون كتابة كلمة المرور. تُحفظ بياناتك مشفّرة في جوالك فقط.',
+            style: const TextStyle(height: 1.6),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('ليس الآن')),
+            FilledButton(
+              style: FilledButton.styleFrom(minimumSize: const Size(100, 42)),
+              onPressed: () => Navigator.pop(d, true),
+              child: const Text('تفعيل'),
+            ),
+          ],
+        ),
+      ) ??
+      false;
 
   /// رسالة نجاح (بعد تغيير كلمة المرور أو إرسال رابط الاستعادة)
   String? _notice;
@@ -216,6 +318,29 @@ class _LoginFormState extends State<_LoginForm> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (_bio != null) ...[
+              BioLoginButton(
+                label: _bioLabel,
+                account: toS(_bio!['email']).isNotEmpty
+                    ? toS(_bio!['email'])
+                    : '+${countryOf(toS(_bio!['country'])).dial} ${toS(_bio!['phone'])}',
+                busy: _busy,
+                onTap: _bioLogin,
+              ),
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 14),
+                child: Row(
+                  children: [
+                    Expanded(child: Divider()),
+                    Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 10),
+                      child: Text('أو بكلمة المرور', style: TextStyle(color: AppColors.muted)),
+                    ),
+                    Expanded(child: Divider()),
+                  ],
+                ),
+              ),
+            ],
             if (_byPhone)
               PhoneInput(controller: _phone, country: _country, onCountry: (v) => setState(() => _country = v))
             else
@@ -471,5 +596,66 @@ class _VerifyPanelState extends State<_VerifyPanel> {
         child: Text(_busy ? 'جارٍ الإرسال…' : 'لم تصلك الرسالة؟ أعد الإرسال'),
       ),
     ],
+  );
+}
+
+/// زر «الدخول بالبصمة / بصمة الوجه» أعلى نموذج الدخول
+class BioLoginButton extends StatelessWidget {
+  const BioLoginButton({
+    super.key,
+    required this.label,
+    required this.account,
+    required this.busy,
+    required this.onTap,
+  });
+
+  final String label;
+  final String account;
+  final bool busy;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: const Color(0xFFFFF7E6),
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(14),
+      side: const BorderSide(color: Color(0xFFF5C26B)),
+    ),
+    child: InkWell(
+      borderRadius: BorderRadius.circular(14),
+      onTap: busy ? null : onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        child: Row(
+          children: [
+            Container(
+              width: 50,
+              height: 50,
+              decoration: const BoxDecoration(color: AppColors.orange, shape: BoxShape.circle),
+              child: Icon(
+                label == 'بصمة الوجه' ? Icons.face_retouching_natural : Icons.fingerprint,
+                color: Colors.white,
+                size: 30,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('الدخول ب$label', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                  Text(
+                    account,
+                    textDirection: TextDirection.ltr,
+                    style: const TextStyle(color: AppColors.muted, fontSize: 13),
+                  ),
+                ],
+              ),
+            ),
+            const Icon(Icons.chevron_left_rounded, color: AppColors.muted),
+          ],
+        ),
+      ),
+    ),
   );
 }

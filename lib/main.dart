@@ -5,6 +5,8 @@ import 'core/api.dart';
 import 'core/auth.dart';
 import 'core/cart.dart';
 import 'core/config.dart';
+import 'core/deep_links.dart';
+import 'core/library.dart';
 import 'core/push.dart';
 import 'core/theme.dart';
 import 'screens/account_screen.dart';
@@ -22,16 +24,21 @@ Future<void> main() async {
   auth.refresh(); // حالة الدخول (بدون انتظار، حتى يفتح التطبيق بسرعة)
   // إشعارات العروض والطلبات: يربط الجهاز بحساب العميل عند الدخول أو الخروج
   auth.addListener(() => Push.customerChanged(auth.customer?.id));
+  Push.watchCart(cart); // تذكير السلة المتروكة
+  final library = Library();
+  await library.load();
   runApp(
     MultiProvider(
       providers: [
         ChangeNotifierProvider.value(value: cart),
         ChangeNotifierProvider.value(value: auth),
+        ChangeNotifierProvider.value(value: library),
       ],
       child: const TopadApp(),
     ),
   );
   Push.init();
+  DeepLinks.init(); // روابط الموقع المشتركة تفتح في التطبيق
 }
 
 class TopadApp extends StatelessWidget {

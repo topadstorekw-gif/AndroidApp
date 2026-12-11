@@ -21,7 +21,7 @@
 - أندرويد: `applicationId = com.topadstore.app` (الـ namespace/الكود Kotlin: `com.topadstore.topad`).
 - آيفون: Bundle ID `com.topadstore.topad`، أقل إصدار iOS 15.
 
-## ما تم (حتى الإصدار 0.9)
+## ما تم (حتى الإصدار 0.10)
 - الرئيسية، الأقسام، العلامات، العروض، البحث، صفحة المنتج، السلة، إتمام الطلب، حساب العميل (دخول/تسجيل/عناوين/طلبات/حذف الحساب).
 - نافذة «تمت الإضافة للسلة» (`widgets/cart_popup.dart`) — أُصلح تكرارها على الآيفون (المفتاح يُنشأ مرة واحدة خارج builder).
 - زر السلة في بطاقة المنتج: إشعار الإضافة فقط بدون رقم/لون أخضر (طلب المالك).
@@ -54,6 +54,23 @@
   - «نسيت كلمة المرور» `widgets/forgot_sheet.dart`: البريد (رابط) أو واتساب (رمز 6 أرقام ← كلمة مرور جديدة ← account/reset، بدون دخول تلقائي:
     رسالة «سجّل دخولك» والبريد يُعبّأ). تبويب واتساب يظهر فقط إذا settings/public.reset_whatsapp.
   - تفاصيل الطلب: سطر الخصم باسم الكوبون/العرض، و«طلباتي» في الحساب تعرض الشركة ورقم التتبع.
+
+- **الإصدار 0.10 (ديسمبر 2026) — 9 مميزات جديدة:**
+  1. «أعلمني عند التوفر» (`_NotifySheet` في product_screen): إشعار على الجوال (POST app/stock-alert {token, product_id}، فقط إذا عنده رمز إشعارات) أو البريد (products/{id}/notify).
+  2. المفضلة ❤️ و 3. «شاهدتها مؤخراً»: `core/library.dart` (`Library` في shared_preferences: favorites_v1، recent_v1 حتى 20)، `widgets/favorite_button.dart`
+     (قلب في بطاقة المنتج وصفحة المنتج)، `screens/favorites_screen.dart` (`FavoritesScreen` من حسابي + `RecentStrip` في الرئيسية بعد أول قسم).
+  4. تذكير السلة المتروكة: `Push.watchCart` يرسل POST app/cart {token, count, total, names} بعد 4 ثوانٍ من تغيّر السلة؛ الإرسال من المتجر (AppPush::runCartReminders).
+  5. مشاركة المنتج (`shareProduct` بـ share_plus، زر في AppBar) + فتح روابط الموقع في التطبيق `core/deep_links.dart` (app_links → openLink).
+     أندرويد: intent-filter لـ topadstore.com /p /c /b بدون autoVerify (يسأل المستخدم أول مرة)؛ التحقق التلقائي يحتاج مفتاح توقيع ثابت + assetlinks.json.
+     آيفون: Universal Links تحتاج حساب Apple Developer (Associated Domains) — غير مفعّلة.
+  6. «اطلب مرة ثانية» `ReorderButton` في order_extras (يجلب كل منتج products/{slug} ويضيف المتوفر للسلة ويعرض غير المتوفر).
+  7. الدخول بالبصمة/الوجه `core/biometric.dart` (local_auth + flutter_secure_storage مفتاح bio_login_v1): يُسأل بعد الدخول بكلمة المرور،
+     وزر في شاشة الدخول؛ 401/422 يمسح البيانات المحفوظة؛ حذف الحساب يمسحها. أندرويد يحتاج `FlutterFragmentActivity` + ثيم AppCompat (تم).
+  8. البحث الصوتي `widgets/voice_search.dart` (speech_to_text، عربي يفضّل ar-KW): ميكروفون في مربع البحث بالرئيسية وشاشة البحث.
+     صلاحيات: RECORD_AUDIO + queries RecognitionService (أندرويد)، NSMicrophone/NSSpeechRecognition (آيفون).
+  9. زر واتساب في صفحة المنتج (رقم من settings/public.whatsapp → wa.me مع اسم المنتج ورابطه).
+  - مكتبات جديدة: app_links, local_auth (+android/darwin), flutter_secure_storage, speech_to_text. **لم يُبنَ بعد** — أول بناء يؤكد التغييرات الأصلية (AppCompat/FragmentActivity).
+  - المتجر (commit 1df5441) فيه migration جديدة app_cart_and_stock_alerts — يحتاج رفع + «تحديث الآن».
 
 ## الخطوات القادمة / المعلّق
 - **ديسمبر 2026: بناء الآيفون متوقف بسبب فوترة GitHub** («recent account payments have failed or your spending limit needs to be increased»)

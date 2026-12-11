@@ -8,7 +8,9 @@ import '../widgets/common.dart';
 import '../widgets/home_slider.dart';
 import '../widgets/product_card.dart';
 import '../widgets/tiles.dart';
+import '../widgets/voice_search.dart';
 import 'brands_screen.dart';
+import 'favorites_screen.dart';
 import 'listing_screen.dart';
 import 'search_screen.dart';
 
@@ -65,7 +67,15 @@ class HomeScreen extends StatelessWidget {
             onRefresh: reload,
             child: ListView(
               padding: const EdgeInsets.only(bottom: 24),
-              children: [?slider, for (final s in blocks) _section(context, s, hero, data.brands)],
+              children: [
+                ?slider,
+                for (final (i, s) in blocks.indexed) ...[
+                  _section(context, s, hero, data.brands),
+                  // «شاهدتها مؤخراً» بعد أول قسم (أو أعلى الصفحة إن لم توجد أقسام)
+                  if (i == 0) const RecentStrip(),
+                ],
+                if (blocks.isEmpty) const RecentStrip(),
+              ],
             ),
           );
         },
@@ -150,14 +160,21 @@ class _SearchBox extends StatelessWidget {
     child: InkWell(
       borderRadius: BorderRadius.circular(8),
       onTap: onTap,
-      child: const SizedBox(
+      child: SizedBox(
         height: 42,
         child: Row(
           children: [
-            SizedBox(width: 12),
-            Icon(Icons.search, color: AppColors.muted),
-            SizedBox(width: 8),
-            Text('ابحث عن منتج…', style: TextStyle(color: AppColors.muted, fontSize: 15)),
+            const SizedBox(width: 12),
+            const Icon(Icons.search, color: AppColors.muted),
+            const SizedBox(width: 8),
+            const Expanded(
+              child: Text('ابحث عن منتج…', style: TextStyle(color: AppColors.muted, fontSize: 15)),
+            ),
+            // البحث الصوتي 🎤
+            VoiceSearchButton(
+              color: AppColors.nav,
+              onText: (t) => openSearch(context, query: t),
+            ),
           ],
         ),
       ),

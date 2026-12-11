@@ -2,12 +2,14 @@ import 'dart:async';
 import 'dart:io' show Platform;
 
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../widgets/push_banner.dart';
 import 'api.dart';
+import 'cart.dart';
 import 'links.dart';
 import 'models.dart';
 
@@ -20,7 +22,7 @@ class Push {
   Push._();
 
   static final navigatorKey = GlobalKey<NavigatorState>();
-  static const _version = '0.9.0';
+  static const _version = '0.10.0';
   static const _prefsKey = 'push_config';
 
   static bool _started = false;
@@ -29,9 +31,42 @@ class Push {
 
   static String get _platform => Platform.isIOS ? 'ios' : 'android';
 
+  /// رمز الجهاز (لـ «أعلمني عند التوفر» بالإشعار)، أو null إذا الإشعارات غير مفعّلة/مرفوضة
+  static String? get token => _token;
+
+  // ===== تذكير السلة المتروكة: نرسل ملخص السلة للمتجر عند تغيّرها (بعد ثوانٍ من آخر تعديل) =====
+  static Cart? _cart;
+  static Timer? _cartTimer;
+  static String? _cartSent;
+
+  static void watchCart(Cart cart) {
+    _cart = cart;
+    cart.addListener(() {
+      _cartTimer?.cancel();
+      _cartTimer = Timer(const Duration(seconds: 4), _syncCart);
+    });
+  }
+
+  static Future<void> _syncCart() async {
+    final c = _cart, t = _token;
+    if (c == null || t == null) return;
+    final body = {
+      'token': t,
+      'count': c.count,
+      'total': double.parse(c.subtotal.toStringAsFixed(3)),
+      'names': c.items.take(5).map((i) => i.name).toList(),
+    };
+    final key = '${c.count}|${c.items.map((i) => '${i.id}x${i.qty}').join(',')}';
+    if (key == _cartSent) return;
+    try {
+      await Api.instance.post('app/cart', body);
+      _cartSent = key;
+    } catch (_) {}
+  }
+
   /// يُستدعى بعد فتح التطبيق (بدون انتظار)
   static Future<void> init() async {
-    if (_started || !(Platform.isAndroid || Platform.isIOS)) return;
+    if (_started || kIsWeb || !(Platform.isAndroid || Platform.isIOS)) return;
     _started = true;
     try {
       final options = await _options();
@@ -67,6 +102,7 @@ class Push {
       // ignore: deprecated_member_use
       _token = await fm.getToken();
       await _register();
+      await _syncCart();
     } catch (e) {
       debugPrint('push: $e');
     }

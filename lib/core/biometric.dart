@@ -1,0 +1,84 @@
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:local_auth/local_auth.dart';
+import 'package:local_auth_android/local_auth_android.dart';
+import 'package:local_auth_darwin/local_auth_darwin.dart';
+
+/// الدخول بالبصمة أو بصمة الوجه:
+/// بعد دخول ناجح بكلمة المرور نسأل العميل إن أراد التفعيل، فنحفظ بيانات الدخول مشفّرة في خزنة الجوال
+/// (Keychain على الآيفون، Keystore على أندرويد)، ولا تُقرأ إلا بعد نجاح البصمة.
+class Biometric {
+  Biometric._();
+
+  static const _key = 'bio_login_v1';
+  static const _storage = FlutterSecureStorage();
+  static final _auth = LocalAuthentication();
+
+  /// هل في الجوال بصمة/وجه مسجّل؟
+  static Future<bool> available() async {
+    if (kIsWeb) return false;
+    try {
+      return await _auth.isDeviceSupported() && await _auth.canCheckBiometrics;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// «بصمة الوجه» أو «البصمة» حسب الجهاز
+  static Future<String> label() async {
+    try {
+      final types = await _auth.getAvailableBiometrics();
+      if (types.contains(BiometricType.face)) return 'بصمة الوجه';
+    } catch (_) {}
+    return 'البصمة';
+  }
+
+  /// بيانات الدخول المحفوظة (بدون كلمة المرور) لعرض «ادخل كـ …»
+  static Future<Map<String, dynamic>?> saved() async {
+    if (kIsWeb) return null;
+    try {
+      final raw = await _storage.read(key: _key);
+      if (raw == null) return null;
+      final m = Map<String, dynamic>.from(jsonDecode(raw) as Map);
+      return m..remove('password');
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<void> save({String? email, String? phone, String? country, required String password}) => _storage.write(
+    key: _key,
+    value: jsonEncode({'email': email, 'phone': phone, 'country': country, 'password': password}),
+  );
+
+  static Future<void> clear() async {
+    try {
+      await _storage.delete(key: _key);
+    } catch (_) {}
+  }
+
+  /// يطلب البصمة ثم يرجع بيانات الدخول كاملة، أو null إذا ألغى العميل/فشلت
+  static Future<Map<String, dynamic>?> unlock() async {
+    try {
+      final ok = await _auth.authenticate(
+        localizedReason: 'سجّل دخولك إلى توباد',
+        biometricOnly: true,
+        authMessages: const [
+          AndroidAuthMessages(
+            signInTitle: 'الدخول إلى توباد',
+            signInHint: 'ضع إصبعك على مستشعر البصمة',
+            cancelButton: 'إلغاء',
+          ),
+          IOSAuthMessages(localizedFallbackTitle: 'استخدم كلمة المرور'),
+        ],
+      );
+      if (!ok) return null;
+      final raw = await _storage.read(key: _key);
+      return raw == null ? null : Map<String, dynamic>.from(jsonDecode(raw) as Map);
+    } catch (_) {
+      return null;
+    }
+  }
+}

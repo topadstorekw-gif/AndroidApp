@@ -67,6 +67,12 @@
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
 	<!-- إشعارات العروض والطلبات (Firebase) -->
+	<key>NSFaceIDUsageDescription</key>
+	<string>لتسجيل الدخول إلى حسابك ببصمة الوجه بدل كتابة كلمة المرور.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>للبحث عن المنتجات بالصوت.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>لتحويل صوتك إلى نص في البحث عن المنتجات.</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>remote-notification</string>

@@ -38,6 +38,17 @@ class Product {
   bool get onSale => old != null && old! > price;
   int get discountPercent => onSale ? (((old! - price) / old!) * 100).round() : 0;
 
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'slug': slug,
+    'name': name,
+    'price': price,
+    'old': old,
+    'stock': stock,
+    'image': image,
+    'brand': brand,
+  };
+
   factory Product.fromJson(Map<String, dynamic> j) => Product(
     id: toI(j['id']),
     slug: toS(j['slug']),

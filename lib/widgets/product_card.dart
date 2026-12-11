@@ -7,6 +7,7 @@ import '../core/theme.dart';
 import '../screens/product_screen.dart';
 import 'cart_popup.dart';
 import 'common.dart';
+import 'favorite_button.dart';
 
 /// بطاقة منتج: الصورة، الاسم، السعر، وزر الإضافة للسلة
 class ProductCard extends StatelessWidget {
@@ -59,6 +60,7 @@ class ProductCard extends StatelessWidget {
                         ),
                       ),
                     ),
+                  PositionedDirectional(top: 6, end: 6, child: FavoriteButton(product: p, size: 32)),
                 ],
               ),
             ),

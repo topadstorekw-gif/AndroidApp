@@ -2,6 +2,10 @@
     <uses-permission android:name="android.permission.INTERNET"/>
     <!-- إشعارات العروض والطلبات (أندرويد 13+ يطلب إذن المستخدم) -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <!-- البحث الصوتي -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <!-- الدخول بالبصمة -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
     <application
         android:label="توباد"
         android:name="${applicationName}"
@@ -26,6 +30,17 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+            <!-- روابط المنتجات والأقسام من الموقع (مثل رابط مشاركة منتج) تُفتح في التطبيق.
+                 التحقق التلقائي يحتاج توقيع ثابت للتطبيق + ملف assetlinks.json في المتجر؛ قبل ذلك يختار المستخدم «فتح بالتطبيق» -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="https" android:host="topadstore.com" android:pathPrefix="/p/"/>
+                <data android:scheme="https" android:host="topadstore.com" android:pathPrefix="/c/"/>
+                <data android:scheme="https" android:host="topadstore.com" android:pathPrefix="/b/"/>
+                <data android:scheme="https" android:host="www.topadstore.com"/>
             </intent-filter>
         </activity>
         <!-- إشعارات Firebase: أيقونة شعار توباد البيضاء، لونها، وقناة الإشعارات -->
@@ -62,6 +77,10 @@
         <intent>
             <action android:name="android.intent.action.SENDTO"/>
             <data android:scheme="mailto"/>
+        </intent>
+        <!-- البحث الصوتي (خدمة التعرف على الكلام في الجوال) -->
+        <intent>
+            <action android:name="android.speech.RecognitionService"/>
         </intent>
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>

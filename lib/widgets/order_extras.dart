@@ -2,13 +2,16 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../core/api.dart';
+import '../core/cart.dart';
 import '../core/links.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
+import '../screens/cart_screen.dart';
 import 'common.dart';
 import 'forms.dart';
 
@@ -265,4 +268,79 @@ class ShipmentBox extends StatelessWidget {
       ),
     );
   }
+}
+
+/// «اطلب مرة ثانية»: يضيف منتجات الطلب للسلة بالأسعار والمخزون الحالي، ثم يفتح السلة
+class ReorderButton extends StatefulWidget {
+  const ReorderButton({super.key, required this.items});
+
+  /// منتجات الطلب: slug + qty (+ name)
+  final List<Map<String, dynamic>> items;
+
+  @override
+  State<ReorderButton> createState() => _ReorderButtonState();
+}
+
+class _ReorderButtonState extends State<ReorderButton> {
+  bool _busy = false;
+
+  Future<void> _reorder() async {
+    final cart = context.read<Cart>();
+    setState(() => _busy = true);
+    var added = 0;
+    final missing = <String>[];
+    for (final i in widget.items) {
+      final slug = toS(i['slug']).isNotEmpty ? toS(i['slug']) : toS(i['product_slug']);
+      final name = toS(i['name']);
+      if (slug.isEmpty) {
+        missing.add(name);
+        continue;
+      }
+      try {
+        final d = await Api.instance.get('products/${Uri.encodeComponent(slug)}');
+        final p = ProductDetail.fromJson(Map<String, dynamic>.from(d['product'] as Map)).toProduct();
+        final n = p.inStock ? cart.add(p, toI(i['qty']).clamp(1, 99)) : 0;
+        if (n > 0) {
+          added += n;
+        } else {
+          missing.add(name);
+        }
+      } catch (_) {
+        missing.add(name);
+      }
+    }
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (missing.isNotEmpty) {
+      await showDialog<void>(
+        context: context,
+        builder: (d) => AlertDialog(
+          title: Text(added > 0 ? 'أضفنا المتوفر للسلة' : 'المنتجات غير متوفرة حالياً'),
+          content: Text(
+            'غير متوفر الآن:\n${missing.map((m) => '• $m').join('\n')}',
+            style: const TextStyle(height: 1.6),
+          ),
+          actions: [TextButton(onPressed: () => Navigator.pop(d), child: const Text('حسناً'))],
+        ),
+      );
+      if (!mounted) return;
+    }
+    if (added > 0) {
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CartScreen()));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => FilledButton.icon(
+    style: FilledButton.styleFrom(
+      minimumSize: const Size.fromHeight(46),
+      backgroundColor: AppColors.accent,
+      foregroundColor: AppColors.text,
+    ),
+    onPressed: _busy || widget.items.isEmpty ? null : _reorder,
+    icon: _busy
+        ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+        : const Icon(Icons.replay_rounded),
+    label: Text(_busy ? 'جاري الإضافة للسلة…' : 'اطلب مرة ثانية'),
+  );
 }
