@@ -124,3 +124,8 @@
 - `shipment` في GET /api/account/orders (لكل طلب) و /api/account/orders/{number} و /api/orders/view: `null` أو
   `{carrier: courier|dhl|aramex|arabex|fedex|other, carrier_name, carrier_name_en, is_courier, tracking_number?, tracking_url?, shipped_at?}`.
   (تم في 0.9: `ShipmentBox`).
+
+## مصدر الطلب (متجر matjari 558335e)
+- عند POST /api/orders أرسل مع X-App-Platform (android|ios) هذه الرؤوس الاختيارية حتى تظهر في لوحة التحكم ← صفحة الطلب ← «مصدر الطلب وجهاز العميل»:
+  `X-App-Version` (مثل 0.11.0)، `X-Device-Model` (مثل SM-S918B أو iPhone15,2)، `X-OS-Version` (مثل 14 أو 17.2). الحروف المسموحة: حروف وأرقام ومسافة . , ( ) / + -
+- بدونها يظهر رقم النسخة من app_devices فقط. لا تغيير في الاستجابة.
