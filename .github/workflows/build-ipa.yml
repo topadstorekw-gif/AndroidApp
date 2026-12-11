@@ -4,10 +4,16 @@ name: Build iOS IPA
 
 on:
   workflow_dispatch:
+    inputs:
+      runner:
+        description: 'نوع جهاز الماك (إذا كان أحدهما مزدحماً جرّب الآخر)'
+        type: choice
+        default: macos-15-intel
+        options: [macos-15-intel, macos-15, macos-14, macos-latest]
 
 jobs:
   build:
-    runs-on: macos-15-intel
+    runs-on: ${{ inputs.runner || 'macos-15-intel' }}
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
