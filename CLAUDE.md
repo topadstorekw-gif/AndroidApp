@@ -70,3 +70,8 @@
 - سلايدر الصفحة الرئيسية (ديسمبر 2026): `GET /api/home` فيه حقل جديد `slider: {autoplay, interval (ثوانٍ), sizes, slides:[{image:{desktop,tablet,mobile} (روابط كاملة؛
   الجوال يرجع لصورة التابلت ثم الكمبيوتر), alt, link ("/c/slug" أو "/p/slug" أو "/b/slug" أو رابط كامل أو null)}]}`. نسبة صورة الجوال 800×400 (2:1)، والتابلت 1200×450. وفيه effect (slide|fade|zoom|parallax|cube|cards) = حركة الانتقال التي اختارها المدير (اختياري تطبيقها).
   يمكن عرضه أعلى الشاشة الرئيسية بـ PageView وفتح الرابط داخل التطبيق (قسم/منتج/علامة) — الحقل إضافي فلا يكسر النسخة الحالية.
+
+## تحديث من المتجر: الشحن ورقم التتبع
+- `shipment` في GET /api/account/orders (لكل طلب) و /api/account/orders/{number} و /api/orders/view: `null` أو
+  `{carrier: courier|dhl|aramex|arabex|fedex|other, carrier_name, carrier_name_en, is_courier, tracking_number?, tracking_url?, shipped_at?}`.
+  اعرض «مع مندوب المتجر» عند is_courier، وإلا اسم الشركة + رقم التتبع (نسخ) + زر «تتبع الشحنة» يفتح tracking_url في المتصفح إن وُجد.
