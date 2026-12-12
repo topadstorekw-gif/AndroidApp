@@ -39,11 +39,9 @@ class ProductCard extends StatelessWidget {
                   children: [
                     Positioned.fill(
                       child: Container(
-                        // صور المنتجات على خلفية فاتحة حتى في الوضع الليلي
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFF5F6F7),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
+                        // خلفية بيضاء مثل صور المنتجات نفسها (حتى ما يظهر مربع أبيض داخل مربع رمادي)،
+                        // وتبقى بيضاء في الوضع الليلي
+                        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
                         clipBehavior: Clip.antiAlias,
                         padding: const EdgeInsets.all(8),
                         child: NetImage(p.image),

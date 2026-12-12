@@ -6,13 +6,11 @@ import '../core/links.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
 import '../widgets/common.dart';
-import '../widgets/category_circles.dart';
 import '../widgets/home_slider.dart';
 import '../widgets/product_card.dart';
 import '../widgets/tiles.dart';
 import '../widgets/voice_search.dart';
 import 'brands_screen.dart';
-import 'favorites_screen.dart';
 import 'listing_screen.dart';
 import 'search_screen.dart';
 
@@ -69,16 +67,7 @@ class HomeScreen extends StatelessWidget {
             onRefresh: reload,
             child: ListView(
               padding: const EdgeInsets.only(bottom: 24),
-              children: [
-                ?slider,
-                const CategoryCircles(),
-                for (final (i, s) in blocks.indexed) ...[
-                  _section(context, s, hero, data.brands),
-                  // «شاهدتها مؤخراً» بعد أول قسم (أو أعلى الصفحة إن لم توجد أقسام)
-                  if (i == 0) const RecentStrip(),
-                ],
-                if (blocks.isEmpty) const RecentStrip(),
-              ],
+              children: [?slider, for (final s in blocks) _section(context, s, hero, data.brands)],
             ),
           );
         },
