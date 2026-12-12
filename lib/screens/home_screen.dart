@@ -6,6 +6,7 @@ import '../core/links.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
 import '../widgets/common.dart';
+import '../widgets/category_circles.dart';
 import '../widgets/home_slider.dart';
 import '../widgets/product_card.dart';
 import '../widgets/tiles.dart';
@@ -70,6 +71,7 @@ class HomeScreen extends StatelessWidget {
               padding: const EdgeInsets.only(bottom: 24),
               children: [
                 ?slider,
+                const CategoryCircles(),
                 for (final (i, s) in blocks.indexed) ...[
                   _section(context, s, hero, data.brands),
                   // «شاهدتها مؤخراً» بعد أول قسم (أو أعلى الصفحة إن لم توجد أقسام)
@@ -100,10 +102,9 @@ class HomeScreen extends StatelessWidget {
         final products = toList(s['products']).map(Product.fromJson).toList();
         if (products.isEmpty) return const SizedBox.shrink();
         final link = s['link'] as String?;
-        return Container(
-          color: AppColors.card,
-          margin: const EdgeInsets.only(top: 8),
-          padding: const EdgeInsets.only(bottom: 12),
+        // على خلفية المتجر الرمادية مباشرة (بدون شريط أبيض)
+        return Padding(
+          padding: const EdgeInsets.only(top: 4, bottom: 4),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -112,10 +113,7 @@ class HomeScreen extends StatelessWidget {
                 onMore: link == null || link.isEmpty ? null : () => openLink(context, link),
               ),
               if (s['layout'] == 'grid')
-                ColoredBox(
-                  color: AppColors.page,
-                  child: ProductGrid(products: products, shrink: true),
-                )
+                ProductGrid(products: products, shrink: true)
               else
                 ProductStrip(products: products),
             ],
@@ -124,10 +122,9 @@ class HomeScreen extends StatelessWidget {
       case 'brands':
         final list = brands.where((b) => b.logo.isNotEmpty).toList();
         if (list.isEmpty) return const SizedBox.shrink();
-        return Container(
-          color: AppColors.card,
-          margin: const EdgeInsets.only(top: 8),
-          padding: const EdgeInsets.only(bottom: 12),
+        // على خلفية المتجر الرمادية مباشرة (بدون شريط أبيض)
+        return Padding(
+          padding: const EdgeInsets.only(top: 4, bottom: 4),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

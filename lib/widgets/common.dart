@@ -112,10 +112,17 @@ class SectionHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
+    padding: const EdgeInsets.fromLTRB(14, 16, 14, 4),
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
+        // خط برتقالي صغير بجانب العنوان
+        Container(
+          width: 4,
+          height: 18,
+          decoration: BoxDecoration(color: AppColors.orange, borderRadius: BorderRadius.circular(2)),
+        ),
+        const SizedBox(width: 8),
         Expanded(
           child: Text(
             title,
@@ -124,7 +131,29 @@ class SectionHeader extends StatelessWidget {
             style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, height: 1.3),
           ),
         ),
-        if (onMore != null) MoreButton(onTap: onMore!),
+        // «عرض الكل» رابط أزرق
+        if (onMore != null)
+          InkWell(
+            onTap: onMore,
+            borderRadius: BorderRadius.circular(6),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    tr('عرض الكل'),
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.link),
+                  ),
+                  Icon(
+                    L.en ? Icons.chevron_right_rounded : Icons.chevron_left_rounded,
+                    size: 18,
+                    color: AppColors.link,
+                  ),
+                ],
+              ),
+            ),
+          ),
       ],
     ),
   );

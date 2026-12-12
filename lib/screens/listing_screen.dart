@@ -159,7 +159,7 @@ class _ListingScreenState extends State<ListingScreen> {
                 crossAxisCount: MediaQuery.sizeOf(context).width >= 600 ? 3 : 2,
                 mainAxisSpacing: 10,
                 crossAxisSpacing: 10,
-                childAspectRatio: 0.64,
+                childAspectRatio: 0.72,
               ),
               delegate: SliverChildBuilderDelegate(
                 (_, i) => ProductCard(product: products[i]),

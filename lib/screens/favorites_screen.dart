@@ -48,10 +48,8 @@ class RecentStrip extends StatelessWidget {
   Widget build(BuildContext context) {
     final list = context.watch<Library>().recent;
     if (list.isEmpty) return const SizedBox.shrink();
-    return Container(
-      color: AppColors.card,
-      margin: const EdgeInsets.only(top: 8),
-      padding: const EdgeInsets.only(bottom: 12),
+    return Padding(
+      padding: const EdgeInsets.only(top: 4, bottom: 4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

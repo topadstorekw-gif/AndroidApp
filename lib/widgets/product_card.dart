@@ -19,23 +19,26 @@ class ProductCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = product;
+    // ظل خفيف بدل الإطار، وزوايا أنعم
     return Card(
       clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: AppColors.border),
-      ),
+      margin: EdgeInsets.zero,
+      elevation: 2,
+      color: AppColors.card,
+      surfaceTintColor: Colors.transparent,
+      shadowColor: const Color(0x22000000),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       child: InkWell(
         onTap: () => openProduct(context, p.slug, preview: p),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             AspectRatio(
-              aspectRatio: 1,
+              aspectRatio: 1.15,
               child: Stack(
                 children: [
                   Positioned.fill(
-                    child: Padding(padding: const EdgeInsets.all(8), child: NetImage(p.image)),
+                    child: Padding(padding: const EdgeInsets.all(6), child: NetImage(p.image)),
                   ),
                   if (p.onSale)
                     PositionedDirectional(
@@ -80,7 +83,7 @@ class ProductCard extends StatelessWidget {
             ),
             Expanded(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(10, 2, 10, 8),
+                padding: const EdgeInsets.fromLTRB(10, 2, 10, 6),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -88,13 +91,14 @@ class ProductCard extends StatelessWidget {
                       p.name,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 13.5, height: 1.35),
+                      style: const TextStyle(fontSize: 12.5, height: 1.35),
                     ),
-                    const Spacer(),
+                    // السعر تحت الاسم مباشرة (بدون فراغ)
+                    const SizedBox(height: 4),
                     Row(
                       children: [
                         Expanded(
-                          child: PriceView(price: p.price, old: p.old, size: 15),
+                          child: PriceView(price: p.price, old: p.old, size: 14),
                         ),
                         if (p.canBuy) _AddButton(product: p),
                       ],
@@ -161,7 +165,7 @@ class _CartGlyph extends StatelessWidget {
 }
 
 class _AddButtonState extends State<_AddButton> with SingleTickerProviderStateMixin {
-  static const double _size = 44;
+  static const double _size = 38;
   late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1400));
   bool _down = false;
 
@@ -296,7 +300,7 @@ class ProductGrid extends StatelessWidget {
         crossAxisCount: cols,
         mainAxisSpacing: 10,
         crossAxisSpacing: 10,
-        childAspectRatio: 0.64,
+        childAspectRatio: 0.72,
       ),
       itemCount: products.length,
       itemBuilder: (_, i) => ProductCard(product: products[i]),
@@ -312,13 +316,13 @@ class ProductStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-    height: 268,
+    height: 236,
     child: ListView.separated(
       scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.symmetric(horizontal: 10),
+      padding: const EdgeInsets.fromLTRB(10, 2, 10, 6),
       itemCount: products.length,
       separatorBuilder: (_, _) => const SizedBox(width: 10),
-      itemBuilder: (_, i) => SizedBox(width: 165, child: ProductCard(product: products[i])),
+      itemBuilder: (_, i) => SizedBox(width: 148, child: ProductCard(product: products[i])),
     ),
   );
 }
