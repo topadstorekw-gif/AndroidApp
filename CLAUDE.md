@@ -137,6 +137,8 @@
 
 - **الإصدار 0.11.4 — خط الآيفون San Francisco (طلب المالك):** `theme.dart`: `fontFamily: _apple ? null : 'Cairo'` — الآيفون يستخدم خط النظام
   (SF Pro + SF Arabic)، وأندرويد يبقى Cairo لأن رخصة Apple تمنع تضمين SF في التطبيق أو استخدامه على أندرويد.
+  **IPA 0.11.4 بُني (12 ديسمبر، run 49019195597)** بعد 3 محاولات فاشلة من GitHub (لا يوجد جهاز ماك فاضي «not acquired» مرتين،
+  ثم انقطاع DNS أثناء تنزيل حزم Firebase) — في هذه الحالات أعد التشغيل فقط، الكود سليم. APK لم يُبنَ.
 
 ## الخطوات القادمة / المعلّق
 - **ديسمبر 2026: بناء الآيفون متوقف بسبب فوترة GitHub** («recent account payments have failed or your spending limit needs to be increased»)
