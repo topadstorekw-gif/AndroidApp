@@ -150,6 +150,8 @@
 - **الإصدار 0.11.6 (طلب المالك):** مربع صورة المنتج في البطاقة صار أبيض (كان رمادياً #F5F6F7 فظهرت الصور ذات الخلفية البيضاء كمربع أبيض)؛
   **حُذف «شاهدتها مؤخراً»** من الرئيسية (حُذف `RecentStrip`، و`Library` ما زال يسجّل المشاهدات بدون عرض)؛
   **حُذفت دوائر الأقسام** تحت السلايدر بالكامل (حُذف `category_circles.dart`). لا تُرجعهما إلا بطلب المالك.
+  **IPA 0.11.6 بُني (run 49038791883)**. قبله رُفض تشغيل بخطأ فوترة GitHub («recent account payments have failed») — المالك أصلحه من Billing؛
+  عند تكراره أخبره بنفس الخطوات (github.com/settings/billing ← Payment information و Spending limits).
 
 ## الخطوات القادمة / المعلّق
 - **ديسمبر 2026: بناء الآيفون متوقف بسبب فوترة GitHub** («recent account payments have failed or your spending limit needs to be increased»)
