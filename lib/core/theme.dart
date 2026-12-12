@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// ألوان الموقع نفسها — ومجموعة ثانية للوضع الليلي (AppColors.dark يضبطه AppPrefs)
@@ -45,6 +46,8 @@ class AppColors {
   static Color get onAccent => const Color(0xFF0F1111);
 }
 
+bool get _apple => defaultTargetPlatform == TargetPlatform.iOS || defaultTargetPlatform == TargetPlatform.macOS;
+
 ThemeData buildTheme() {
   final dark = AppColors.dark;
   final scheme = ColorScheme.fromSeed(
@@ -58,8 +61,9 @@ ThemeData buildTheme() {
   );
   return ThemeData(
     brightness: dark ? Brightness.dark : Brightness.light,
-    // الآيفون: خط النظام نفسه (SF). أندرويد: Noto Sans Arabic المضمّن في التطبيق (أقرب خط مجاني له)
-    fontFamily: 'Cairo',
+    // الآيفون: خط النظام San Francisco (SF Pro للإنجليزي و SF Arabic للعربي) — طلب المالك.
+    // أندرويد: Cairo المضمّن (رخصة Apple لا تسمح بتضمين خط SF داخل التطبيق ولا استخدامه على أندرويد).
+    fontFamily: _apple ? null : 'Cairo',
     colorScheme: scheme,
     scaffoldBackgroundColor: AppColors.page,
     appBarTheme: AppBarTheme(

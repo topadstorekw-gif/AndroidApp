@@ -1,7 +1,7 @@
 name: topad
 description: "تطبيق متجر توباد"
 publish_to: 'none'
-version: 0.11.3+16
+version: 0.11.4+17
 
 environment:
   sdk: ^3.14.0
@@ -42,7 +42,7 @@ flutter:
   assets:
     - assets/logo.png
   fonts:
-    # خط التطبيق كله (أندرويد وآيفون): Cairo — رخصة OFL في assets/fonts
+    # خط أندرويد: Cairo — رخصة OFL في assets/fonts (الآيفون يستخدم خط النظام San Francisco)
     - family: Cairo
       fonts:
         - asset: assets/fonts/Cairo-Regular.ttf
