@@ -88,7 +88,7 @@
   - اختصارات الأيقونة (quick_actions) في `_ShellState._initShortcuts`؛ أيقونات أندرويد `res/drawable/ic_sc_*.xml` (+ `res/raw/keep.xml`).
   - فلتر متقدم `widgets/filter_sheet.dart`، أسئلة المنتج `widgets/questions.dart`، الإلغاء/الإرجاع `widgets/order_requests.dart` (image_picker)،
     الاستلام من المحل والحد الأدنى في checkout/cart، الحجز المسبق (preorder في Product/CartItem)، مزامنة المفضلة `Push.watchFavorites` (تنبيه نزول السعر).
-  - مكتبات جديدة: image_picker، quick_actions. **لم يُبنَ بعد.**
+  - مكتبات جديدة: image_picker، quick_actions. **IPA 0.11 بُني (12 ديسمبر، run 48961056468)**؛ APK 0.11 لم يُبنَ بعد.
   - مراقبة الموقع: `.github/workflows/uptime.yml` كل 10 دقائق (فشل = بريد من GitHub؛ ntfy اختياري بـ secret NTFY_TOPIC).
 
 ## الخطوات القادمة / المعلّق
