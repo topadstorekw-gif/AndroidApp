@@ -4,10 +4,10 @@ import 'dart:math' as math;
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../core/i18n.dart';
 import '../core/links.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
+import 'common.dart';
 
 /// سلايدر الصفحة الرئيسية من لوحة التحكم (GET /api/home → slider)
 /// بعرض الشاشة كاملاً، النقاط فوق الصورة، تشغيل تلقائي يتوقف عند اللمس، والضغط يفتح الرابط داخل التطبيق
@@ -266,12 +266,9 @@ class _Card extends StatelessWidget {
             },
           ),
           if (link.isNotEmpty)
-            InkWell(
-              onTap: () => openLink(context, link),
-              child: Padding(
-                padding: EdgeInsets.only(top: 8, bottom: 2),
-                child: Text(tr('عرض المزيد'), style: TextStyle(color: AppColors.link, fontSize: 13)),
-              ),
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: MoreButton(onTap: () => openLink(context, link), label: 'عرض المزيد'),
             ),
         ],
       ),

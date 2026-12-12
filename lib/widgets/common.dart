@@ -131,35 +131,14 @@ class SectionHeader extends StatelessWidget {
             style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, height: 1.3),
           ),
         ),
-        // «عرض الكل» رابط أزرق
-        if (onMore != null)
-          InkWell(
-            onTap: onMore,
-            borderRadius: BorderRadius.circular(6),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    tr('عرض الكل'),
-                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.link),
-                  ),
-                  Icon(
-                    L.en ? Icons.chevron_right_rounded : Icons.chevron_left_rounded,
-                    size: 18,
-                    color: AppColors.link,
-                  ),
-                ],
-              ),
-            ),
-          ),
+        // «عرض الكل»: كبسولة برتقالية مع دائرة سهم (تصميم 1، اعتمده المالك)
+        if (onMore != null) MoreButton(onTap: onMore!),
       ],
     ),
   );
 }
 
-/// زر «عرض الكل» صغير بشكل كبسولة
+/// زر «عرض الكل» / «عرض المزيد»: كبسولة برتقالية فاتحة فيها دائرة برتقالية بسهم
 class MoreButton extends StatelessWidget {
   const MoreButton({super.key, required this.onTap, this.label = 'عرض الكل'});
 
@@ -168,22 +147,27 @@ class MoreButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-    color: AppColors.soft,
-    shape: const StadiumBorder(),
+    color: AppColors.orange.withValues(alpha: 0.12),
+    shape: StadiumBorder(side: BorderSide(color: AppColors.orange.withValues(alpha: 0.35))),
     child: InkWell(
       customBorder: const StadiumBorder(),
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsetsDirectional.fromSTEB(12, 5, 8, 5),
+        padding: const EdgeInsetsDirectional.fromSTEB(12, 5, 6, 5),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
               tr(label),
-              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.icon, height: 1.3),
+              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppColors.orange, height: 1.3),
             ),
-            const SizedBox(width: 2),
-            Icon(L.en ? Icons.chevron_right_rounded : Icons.chevron_left_rounded, size: 18, color: AppColors.icon),
+            const SizedBox(width: 6),
+            Container(
+              width: 20,
+              height: 20,
+              decoration: BoxDecoration(color: AppColors.orange, shape: BoxShape.circle),
+              child: Icon(L.en ? Icons.arrow_forward_rounded : Icons.arrow_back_rounded, size: 14, color: Colors.white),
+            ),
           ],
         ),
       ),

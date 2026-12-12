@@ -474,6 +474,7 @@ const Map<String, String> enStrings = {
   'اطلب مرة ثانية': 'Order again',
   'كلمة المرور': 'Password',
   'عرض الكل': 'See all',
+  'خصم {0}%': '{0}% off',
   'أقسام المتجر': 'Store categories',
   'تسوق حسب العلامة التجارية': 'Shop by brand',
   'التخفيضات': 'Deals',

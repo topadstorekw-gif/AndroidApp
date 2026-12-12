@@ -19,97 +19,158 @@ class ProductCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = product;
-    // ظل خفيف بدل الإطار، وزوايا أنعم
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      margin: EdgeInsets.zero,
-      elevation: 2,
+    // تصميم B (اعتمده المالك): زوايا ناعمة وظل خفيف، الصورة داخل مربع فاتح،
+    // سعر كبير والعملة صغيرة، وزر السلة الأصفر بجانب السعر (يسار بالعربي)
+    return Material(
       color: AppColors.card,
-      surfaceTintColor: Colors.transparent,
+      borderRadius: BorderRadius.circular(16),
+      elevation: 1.5,
       shadowColor: const Color(0x22000000),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: () => openProduct(context, p.slug, preview: p),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            AspectRatio(
-              aspectRatio: 1.15,
-              child: Stack(
-                children: [
-                  Positioned.fill(
-                    child: Padding(padding: const EdgeInsets.all(6), child: NetImage(p.image)),
-                  ),
-                  if (p.onSale)
-                    PositionedDirectional(
-                      top: 8,
-                      start: 8,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(color: AppColors.sale, borderRadius: BorderRadius.circular(4)),
-                        child: Text(
-                          '-${p.discountPercent}%',
-                          style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700),
-                        ),
-                      ),
-                    ),
-                  if (p.isPreorder)
-                    PositionedDirectional(
-                      bottom: 6,
-                      start: 6,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(color: AppColors.warn, borderRadius: BorderRadius.circular(6)),
-                        child: Text(
-                          tr('حجز مسبق'),
-                          style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w700),
-                        ),
-                      ),
-                    )
-                  else if (!p.inStock)
+        child: Padding(
+          padding: const EdgeInsets.all(7),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: Stack(
+                  children: [
                     Positioned.fill(
                       child: Container(
-                        color: AppColors.card.withValues(alpha: 0.6),
-                        alignment: Alignment.center,
-                        child: Text(
-                          tr('نفدت الكمية'),
-                          style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.sale),
+                        // صور المنتجات على خلفية فاتحة حتى في الوضع الليلي
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF5F6F7),
+                          borderRadius: BorderRadius.circular(12),
                         ),
+                        clipBehavior: Clip.antiAlias,
+                        padding: const EdgeInsets.all(8),
+                        child: NetImage(p.image),
                       ),
                     ),
-                  PositionedDirectional(top: 6, end: 6, child: FavoriteButton(product: p, size: 32)),
-                ],
+                    if (p.onSale)
+                      PositionedDirectional(
+                        top: 6,
+                        start: 6,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                          decoration: BoxDecoration(color: AppColors.sale, borderRadius: BorderRadius.circular(20)),
+                          child: Text(
+                            tr('خصم {0}%', ['${p.discountPercent}']),
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w700,
+                              height: 1.2,
+                            ),
+                          ),
+                        ),
+                      ),
+                    if (p.isPreorder)
+                      PositionedDirectional(
+                        bottom: 6,
+                        start: 6,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(color: AppColors.warn, borderRadius: BorderRadius.circular(20)),
+                          child: Text(
+                            tr('حجز مسبق'),
+                            style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                      )
+                    else if (!p.inStock)
+                      Positioned.fill(
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.6),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          alignment: Alignment.center,
+                          child: Text(
+                            tr('نفدت الكمية'),
+                            style: const TextStyle(fontWeight: FontWeight.w700, color: Color(0xFFCC0C39)),
+                          ),
+                        ),
+                      ),
+                    PositionedDirectional(top: 4, end: 4, child: FavoriteButton(product: p, size: 30)),
+                  ],
+                ),
               ),
-            ),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(10, 2, 10, 6),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(3, 8, 3, 0),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      p.name,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 12.5, height: 1.35),
+                    SizedBox(
+                      height: 34,
+                      child: Text(
+                        p.name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, height: 1.35),
+                      ),
                     ),
-                    // السعر تحت الاسم مباشرة (بدون فراغ)
                     const SizedBox(height: 4),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: PriceView(price: p.price, old: p.old, size: 14),
-                        ),
-                        if (p.canBuy) _AddButton(product: p),
-                      ],
+                    SizedBox(
+                      height: 40,
+                      child: Row(
+                        children: [
+                          Expanded(child: _CardPrice(product: p)),
+                          if (p.canBuy) _AddButton(product: p),
+                        ],
+                      ),
                     ),
                   ],
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
+    );
+  }
+}
+
+/// سعر البطاقة: الرقم كبير والعملة صغيرة، والسعر القديم مشطوب تحته
+class _CardPrice extends StatelessWidget {
+  const _CardPrice({required this.product});
+
+  final Product product;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = product;
+    final color = p.onSale ? AppColors.sale : AppColors.text;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: AlignmentDirectional.centerStart,
+          child: Text.rich(
+            TextSpan(
+              children: [
+                TextSpan(
+                  text: p.price.toStringAsFixed(3),
+                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: color, height: 1.1),
+                ),
+                TextSpan(
+                  text: L.en ? ' KWD' : ' د.ك',
+                  style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: color),
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (p.onSale)
+          Text(
+            kwd(p.old!),
+            style: TextStyle(fontSize: 11, color: AppColors.muted, decoration: TextDecoration.lineThrough, height: 1.3),
+          ),
+      ],
     );
   }
 }
@@ -300,7 +361,7 @@ class ProductGrid extends StatelessWidget {
         crossAxisCount: cols,
         mainAxisSpacing: 10,
         crossAxisSpacing: 10,
-        childAspectRatio: 0.72,
+        childAspectRatio: 0.66,
       ),
       itemCount: products.length,
       itemBuilder: (_, i) => ProductCard(product: products[i]),
@@ -316,13 +377,13 @@ class ProductStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-    height: 236,
+    height: 250,
     child: ListView.separated(
       scrollDirection: Axis.horizontal,
       padding: const EdgeInsets.fromLTRB(10, 2, 10, 6),
       itemCount: products.length,
       separatorBuilder: (_, _) => const SizedBox(width: 10),
-      itemBuilder: (_, i) => SizedBox(width: 148, child: ProductCard(product: products[i])),
+      itemBuilder: (_, i) => SizedBox(width: 152, child: ProductCard(product: products[i])),
     ),
   );
 }
