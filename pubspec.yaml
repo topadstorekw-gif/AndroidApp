@@ -1,7 +1,7 @@
 name: topad
 description: "تطبيق متجر توباد"
 publish_to: 'none'
-version: 0.11.0+13
+version: 0.11.1+14
 
 environment:
   sdk: ^3.14.0
@@ -42,18 +42,16 @@ flutter:
   assets:
     - assets/logo.png
   fonts:
-    # أندرويد فقط: أقرب خط مجاني لخط الآيفون. على الآيفون يُستخدم خط النظام (SF)
-    - family: NotoSansArabic
+    # خط التطبيق كله (أندرويد وآيفون): IBM Plex Sans Arabic — رخصة OFL في assets/fonts
+    - family: IBMPlexSansArabic
       fonts:
-        - asset: assets/fonts/NotoSansArabic_400Regular.ttf
-        - asset: assets/fonts/NotoSansArabic_500Medium.ttf
+        - asset: assets/fonts/IBMPlexSansArabic-Regular.ttf
+        - asset: assets/fonts/IBMPlexSansArabic-Medium.ttf
           weight: 500
-        - asset: assets/fonts/NotoSansArabic_600SemiBold.ttf
+        - asset: assets/fonts/IBMPlexSansArabic-SemiBold.ttf
           weight: 600
-        - asset: assets/fonts/NotoSansArabic_700Bold.ttf
+        - asset: assets/fonts/IBMPlexSansArabic-Bold.ttf
           weight: 700
-        - asset: assets/fonts/NotoSansArabic_800ExtraBold.ttf
-          weight: 800
 
 flutter_launcher_icons:
   android: true

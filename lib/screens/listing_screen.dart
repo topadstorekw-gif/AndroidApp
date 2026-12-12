@@ -72,7 +72,7 @@ class _ListingScreenState extends State<ListingScreen> {
     final cat = _data?['category'] is Map ? Map<String, dynamic>.from(_data!['category'] as Map) : null;
     final title = cat != null
         ? toS(cat['name'])
-        : (widget.title ?? (widget.kind == ListingKind.deals ? tr('العروض') : ''));
+        : (widget.title ?? (widget.kind == ListingKind.deals ? tr('التخفيضات') : ''));
     return Scaffold(
       appBar: AppBar(title: Text(title)),
       body: _data == null

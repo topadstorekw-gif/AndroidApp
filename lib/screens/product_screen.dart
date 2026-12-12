@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter_widget_from_html_core/flutter_widget_from_html_core.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -52,6 +53,9 @@ class _ProductScreenState extends State<ProductScreen> {
   String? _error;
   int _qty = 1;
   int _image = 0;
+
+  /// نسبة عرض/ارتفاع الصورة الأولى: المعرض يأخذ شكل الصورة بدل مربع ثابت (حتى لا يبقى فراغ أبيض)
+  double _ratio = 1;
   final _reviewsKey = GlobalKey();
   double? _rateAvg;
   int? _rateCount;
@@ -81,6 +85,7 @@ class _ProductScreenState extends State<ProductScreen> {
         _error = null;
       });
       context.read<Library>().viewed(p.toProduct()); // «شاهدتها مؤخراً»
+      _measure(p.images.isEmpty ? '' : p.images.first);
       StoreSettings.get()
           .then((st) {
             final w = toS(st['whatsapp']);
@@ -94,6 +99,19 @@ class _ProductScreenState extends State<ProductScreen> {
     } catch (e) {
       if (mounted) setState(() => _error = e.toString());
     }
+  }
+
+  void _measure(String path) {
+    final url = Api.img(path);
+    if (url.isEmpty) return;
+    final stream = CachedNetworkImageProvider(url).resolve(ImageConfiguration.empty);
+    late final ImageStreamListener l;
+    l = ImageStreamListener((info, _) {
+      final r = info.image.width / info.image.height;
+      if (mounted && r.isFinite && r > 0) setState(() => _ratio = r.clamp(0.8, 1.8));
+      stream.removeListener(l);
+    }, onError: (_, _) => stream.removeListener(l));
+    stream.addListener(l);
   }
 
   @override
@@ -137,7 +155,7 @@ class _ProductScreenState extends State<ProductScreen> {
       children: [
         _gallery(p),
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -327,20 +345,23 @@ class _ProductScreenState extends State<ProductScreen> {
     final images = p.images.isEmpty ? [''] : p.images;
     return Column(
       children: [
-        AspectRatio(
-          aspectRatio: 1,
-          child: Stack(
-            children: [
-              PageView.builder(
-                itemCount: images.length,
-                onPageChanged: (i) => setState(() => _image = i),
-                itemBuilder: (_, i) => GestureDetector(
-                  onTap: () => _zoom(images, i),
-                  child: Padding(padding: const EdgeInsets.all(16), child: NetImage(images[i])),
+        AnimatedSize(
+          duration: const Duration(milliseconds: 200),
+          child: AspectRatio(
+            aspectRatio: _ratio,
+            child: Stack(
+              children: [
+                PageView.builder(
+                  itemCount: images.length,
+                  onPageChanged: (i) => setState(() => _image = i),
+                  itemBuilder: (_, i) => GestureDetector(
+                    onTap: () => _zoom(images, i),
+                    child: Padding(padding: const EdgeInsets.fromLTRB(12, 8, 12, 4), child: NetImage(images[i])),
+                  ),
                 ),
-              ),
-              PositionedDirectional(top: 12, end: 12, child: FavoriteButton(product: p.toProduct(), size: 42)),
-            ],
+                PositionedDirectional(top: 12, end: 12, child: FavoriteButton(product: p.toProduct(), size: 42)),
+              ],
+            ),
           ),
         ),
         if (images.length > 1)

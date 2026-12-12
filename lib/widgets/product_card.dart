@@ -110,30 +110,123 @@ class ProductCard extends StatelessWidget {
   }
 }
 
-class _AddButton extends StatelessWidget {
+/// زر الإضافة للسلة مع حركة: ينضغط الزر، تطير أيقونة السلة للأعلى، تنتشر حلقة حوله،
+/// وتظهر علامة ✓ بارتداد ثم يرجع لشكله (اللون نفسه بدون أرقام — طلب المالك)
+class _AddButton extends StatefulWidget {
   const _AddButton({required this.product});
 
   final Product product;
 
   @override
+  State<_AddButton> createState() => _AddButtonState();
+}
+
+class _AddButtonState extends State<_AddButton> with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1400));
+  bool _down = false;
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  void _tap() {
+    final added = context.read<Cart>().add(widget.product, 1);
+    if (added > 0) {
+      _c.forward(from: 0);
+      CartPopup.show(context, product: widget.product);
+    } else {
+      toast(context, tr('لا توجد كمية إضافية متوفرة'));
+    }
+  }
+
+  /// قيمة من 0 إلى 1 داخل جزء من مدة الحركة
+  double _seg(double t, double a, double b, [Curve curve = Curves.linear]) =>
+      curve.transform(((t - a) / (b - a)).clamp(0.0, 1.0));
+
+  @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: 36,
-      height: 36,
-      child: Material(
-        color: AppColors.accent,
-        shape: const CircleBorder(),
-        child: InkWell(
-          customBorder: const CircleBorder(),
-          onTap: () {
-            final added = context.read<Cart>().add(product, 1);
-            if (added > 0) {
-              CartPopup.show(context, product: product);
-            } else {
-              toast(context, tr('لا توجد كمية إضافية متوفرة'));
-            }
+    return GestureDetector(
+      onTapDown: (_) => setState(() => _down = true),
+      onTapCancel: () => setState(() => _down = false),
+      onTapUp: (_) => setState(() => _down = false),
+      onTap: _tap,
+      child: AnimatedScale(
+        scale: _down ? 0.82 : 1,
+        duration: const Duration(milliseconds: 110),
+        child: AnimatedBuilder(
+          animation: _c,
+          builder: (context, _) {
+            final t = _c.value;
+            final running = _c.isAnimating;
+            // الحلقة تنتشر وتختفي
+            final ring = _seg(t, 0, 0.45, Curves.easeOut);
+            // أيقونة السلة تطير للأعلى وتختفي
+            final fly = _seg(t, 0, 0.3, Curves.easeIn);
+            // علامة ✓ تظهر بارتداد ثم تختفي، والسلة ترجع
+            final check = running ? _seg(t, 0.2, 0.45, Curves.elasticOut) * (1 - _seg(t, 0.8, 1)) : 0.0;
+            final back = running ? _seg(t, 0.8, 1, Curves.easeOutBack) : 1.0;
+            // ارتداد الزر نفسه
+            final bump = running ? 1 + 0.18 * Curves.easeOut.transform(1 - (_seg(t, 0.15, 0.5) - 0.5).abs() * 2) : 1.0;
+            return SizedBox(
+              width: 36,
+              height: 36,
+              child: Stack(
+                clipBehavior: Clip.none,
+                alignment: Alignment.center,
+                children: [
+                  if (running && ring < 1)
+                    Container(
+                      width: 36 + 22 * ring,
+                      height: 36 + 22 * ring,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: AppColors.orange.withValues(alpha: 1 - ring),
+                          width: 2.5 * (1 - ring) + 0.5,
+                        ),
+                      ),
+                    ),
+                  Transform.scale(
+                    scale: bump,
+                    child: Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(color: AppColors.accent, shape: BoxShape.circle),
+                      alignment: Alignment.center,
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          if (running && t < 0.3)
+                            Transform.translate(
+                              offset: Offset(0, -26 * fly),
+                              child: Opacity(
+                                opacity: 1 - fly,
+                                child: Transform.rotate(
+                                  angle: -0.5 * fly,
+                                  child: Icon(Icons.add_shopping_cart, size: 19, color: AppColors.onAccent),
+                                ),
+                              ),
+                            ),
+                          if (check > 0.01)
+                            Transform.scale(
+                              scale: check,
+                              child: Icon(Icons.check_rounded, size: 22, color: AppColors.onAccent),
+                            ),
+                          if (!running || t >= 0.8)
+                            Transform.scale(
+                              scale: back,
+                              child: Icon(Icons.add_shopping_cart, size: 19, color: AppColors.onAccent),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            );
           },
-          child: Icon(Icons.add_shopping_cart, size: 19, color: AppColors.text),
         ),
       ),
     );

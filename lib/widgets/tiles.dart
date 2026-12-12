@@ -92,7 +92,7 @@ class BrandGridTile extends StatelessWidget {
                 ? Text(
                     brand.name,
                     textAlign: TextAlign.center,
-                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
+                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12, color: AppColors.onAccent),
                   )
                 : NetImage(brand.logo),
           ),

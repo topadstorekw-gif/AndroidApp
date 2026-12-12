@@ -3,15 +3,18 @@ import 'package:material_ui/material_ui.dart';
 import '../core/theme.dart';
 
 class BottomItem {
-  const BottomItem(this.icon, this.selectedIcon, this.label, {this.badge = 0});
+  const BottomItem(this.icon, this.selectedIcon, this.label, {this.badge = 0, this.cart = false});
 
   final IconData icon;
   final IconData selectedIcon;
   final String label;
   final int badge;
+
+  /// السلة: العدد يُكتب داخل أيقونة السلة (مثل أمازون)
+  final bool cart;
 }
 
-/// الشريط السفلي: ظل خفيف، والتبويب المختار داخل كبسولة ملوّنة
+/// الشريط السفلي بأسلوب أمازون: خلفية بيضاء وخط علوي رفيع، والتبويب المختار بخط ملوّن أعلاه
 class AppBottomBar extends StatelessWidget {
   const AppBottomBar({super.key, required this.items, required this.index, required this.onTap});
 
@@ -24,12 +27,12 @@ class AppBottomBar extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: AppColors.card,
-        boxShadow: [BoxShadow(color: Color(0x1A000000), blurRadius: 16, offset: Offset(0, -3))],
+        border: Border(top: BorderSide(color: AppColors.border)),
       ),
       child: SafeArea(
         top: false,
         child: SizedBox(
-          height: 62,
+          height: 58,
           child: Row(
             children: [
               for (var i = 0; i < items.length; i++)
@@ -53,54 +56,88 @@ class _Tab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = selected ? (AppColors.dark ? AppColors.accent : AppColors.header) : const Color(0xFF9AA0A6);
+    final active = AppColors.link;
+    final color = selected ? active : AppColors.text;
+    final icon = Icon(selected ? item.selectedIcon : item.icon, size: 26, color: color);
     return Semantics(
       selected: selected,
       button: true,
       label: item.label,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
+      child: InkResponse(
         onTap: onTap,
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
+        containedInkWell: true,
+        highlightShape: BoxShape.rectangle,
+        child: Stack(
+          alignment: Alignment.topCenter,
           children: [
+            // الخط العلوي للتبويب المختار
             AnimatedContainer(
-              duration: const Duration(milliseconds: 220),
+              duration: const Duration(milliseconds: 200),
               curve: Curves.easeOutCubic,
-              width: selected ? 54 : 40,
-              height: 30,
+              width: selected ? 46 : 0,
+              height: 3,
               decoration: BoxDecoration(
-                color: selected ? AppColors.warnBgStrong : Colors.transparent,
-                borderRadius: BorderRadius.circular(15),
-              ),
-              alignment: Alignment.center,
-              child: Badge(
-                isLabelVisible: item.badge > 0,
-                label: Text(
-                  item.badge > 99 ? '99+' : '${item.badge}',
-                  style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700),
-                ),
-                backgroundColor: AppColors.orange,
-                textColor: Colors.white,
-                offset: const Offset(9, -6),
-                child: Icon(selected ? item.selectedIcon : item.icon, size: 22, color: color),
+                color: active,
+                borderRadius: const BorderRadius.vertical(bottom: Radius.circular(3)),
               ),
             ),
-            const SizedBox(height: 3),
-            AnimatedDefaultTextStyle(
-              duration: const Duration(milliseconds: 200),
-              style: TextStyle(
-                fontFamily: DefaultTextStyle.of(context).style.fontFamily,
-                fontSize: 11,
-                height: 1.2,
-                color: color,
-                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-              ),
-              child: Text(item.label),
+            Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                if (item.cart) _CartIcon(icon: icon, count: item.badge) else icon,
+                const SizedBox(height: 2),
+                Text(
+                  item.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11,
+                    height: 1.2,
+                    color: color,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  ),
+                ),
+              ],
             ),
           ],
         ),
       ),
     );
   }
+}
+
+/// أيقونة السلة والعدد فوق السلة باللون البرتقالي، مع نبضة عند تغيّر العدد
+class _CartIcon extends StatelessWidget {
+  const _CartIcon({required this.icon, required this.count});
+
+  final Widget icon;
+  final int count;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: 34,
+    height: 28,
+    child: Stack(
+      clipBehavior: Clip.none,
+      alignment: Alignment.center,
+      children: [
+        Positioned(bottom: 0, child: icon),
+        if (count > 0)
+          Positioned(
+            top: -7,
+            child: TweenAnimationBuilder<double>(
+              key: ValueKey(count),
+              tween: Tween(begin: 1.6, end: 1),
+              duration: const Duration(milliseconds: 380),
+              curve: Curves.elasticOut,
+              builder: (_, s, child) => Transform.scale(scale: s, child: child),
+              child: Text(
+                count > 99 ? '99+' : '$count',
+                style: TextStyle(color: AppColors.orange, fontSize: 13, fontWeight: FontWeight.w700, height: 1.2),
+              ),
+            ),
+          ),
+      ],
+    ),
+  );
 }

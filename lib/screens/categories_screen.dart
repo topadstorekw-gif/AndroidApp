@@ -6,62 +6,80 @@ import '../core/models.dart';
 import '../core/theme.dart';
 import '../widgets/common.dart';
 import '../widgets/tiles.dart';
-import 'brands_screen.dart';
 import 'listing_screen.dart';
 
-/// كل الأقسام
+/// كل الأقسام، وتحتها «تسوق حسب العلامة التجارية» (العروض صارت في الشريط السفلي)
 class CategoriesScreen extends StatelessWidget {
   const CategoriesScreen({super.key});
+
+  static Future<(List<Category>, List<Brand>)> _load() async {
+    final r = await Future.wait([
+      Api.instance.get('categories'),
+      Api.instance.get('brands').catchError((Object _) => <String, dynamic>{}),
+    ]);
+    return (
+      toList(r[0]['categories']).map(Category.fromJson).toList(),
+      toList(r[1]['brands']).map(Brand.fromJson).toList(),
+    );
+  }
 
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: Text(tr('الأقسام'))),
-    body: AsyncLoader<List<Category>>(
-      load: () async => toList((await Api.instance.get('categories'))['categories']).map(Category.fromJson).toList(),
-      builder: (context, cats, reload) => RefreshIndicator(
-        color: AppColors.orange,
-        onRefresh: reload,
-        child: ListView(
-          padding: const EdgeInsets.all(12),
-          children: [
-            _Shortcut(
-              icon: Icons.local_offer_outlined,
-              title: tr('العروض والتخفيضات'),
-              onTap: () => openListing(context, ListingKind.deals, ''),
-            ),
-            const SizedBox(height: 8),
-            _Shortcut(
-              icon: Icons.verified_outlined,
-              title: tr('كل العلامات التجارية'),
-              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const BrandsScreen())),
-            ),
-            const SizedBox(height: 14),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 14),
+    body: AsyncLoader<(List<Category>, List<Brand>)>(
+      load: _load,
+      builder: (context, data, reload) {
+        final (cats, brands) = data;
+        return RefreshIndicator(
+          color: AppColors.orange,
+          onRefresh: reload,
+          child: ListView(
+            padding: const EdgeInsets.all(12),
+            children: [
+              _Section(
+                title: tr('أقسام المتجر'),
                 child: FourGrid(children: [for (final c in cats) _CategoryTile(category: c)]),
               ),
-            ),
-          ],
-        ),
-      ),
+              if (brands.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                _Section(
+                  title: tr('تسوق حسب العلامة التجارية'),
+                  child: FourGrid(
+                    aspect: 0.78,
+                    children: [
+                      for (final b in brands)
+                        BrandGridTile(brand: b, onTap: () => openListing(context, ListingKind.brand, b.slug)),
+                    ],
+                  ),
+                ),
+              ],
+            ],
+          ),
+        );
+      },
     ),
   );
 }
 
-class _Shortcut extends StatelessWidget {
-  const _Shortcut({required this.icon, required this.title, required this.onTap});
-  final IconData icon;
+class _Section extends StatelessWidget {
+  const _Section({required this.title, required this.child});
   final String title;
-  final VoidCallback onTap;
+  final Widget child;
 
   @override
   Widget build(BuildContext context) => Card(
-    child: ListTile(
-      leading: Icon(icon, color: AppColors.orange),
-      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
-      trailing: Icon(L.en ? Icons.chevron_right : Icons.chevron_left),
-      onTap: onTap,
+    child: Padding(
+      padding: const EdgeInsets.only(top: 14, bottom: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+            child: Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+          ),
+          child,
+        ],
+      ),
     ),
   );
 }
