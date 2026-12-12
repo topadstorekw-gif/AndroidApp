@@ -80,13 +80,14 @@ class BrandGridTile extends StatelessWidget {
       children: [
         AspectRatio(
           aspectRatio: 1,
+          // الشعار يملأ المربع كله بدون حشوة بيضاء حوله
           child: Container(
+            clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(12),
               border: Border.all(color: AppColors.border),
             ),
-            padding: const EdgeInsets.all(8),
             alignment: Alignment.center,
             child: brand.logo.isEmpty
                 ? Text(
@@ -94,7 +95,7 @@ class BrandGridTile extends StatelessWidget {
                     textAlign: TextAlign.center,
                     style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12, color: AppColors.onAccent),
                   )
-                : NetImage(brand.logo),
+                : NetImage(brand.logo, fit: BoxFit.cover, width: double.infinity, height: double.infinity),
           ),
         ),
         const SizedBox(height: 5),

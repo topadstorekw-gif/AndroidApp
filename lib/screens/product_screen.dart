@@ -680,16 +680,19 @@ class _BrandRow extends StatelessWidget {
             padding: const EdgeInsets.all(8),
             child: Row(
               children: [
+                // الشعار يملأ المربع كله بدون حشوة بيضاء حوله
                 Container(
-                  width: 44,
-                  height: 44,
-                  padding: const EdgeInsets.all(4),
+                  width: 48,
+                  height: 48,
+                  clipBehavior: Clip.antiAlias,
                   decoration: BoxDecoration(
                     color: AppColors.card,
                     borderRadius: BorderRadius.circular(10),
                     border: Border.all(color: AppColors.border),
                   ),
-                  child: logo.isEmpty ? Icon(Icons.verified_outlined, color: AppColors.muted) : NetImage(logo),
+                  child: logo.isEmpty
+                      ? Icon(Icons.verified_outlined, color: AppColors.muted)
+                      : NetImage(logo, fit: BoxFit.cover, width: 48, height: 48),
                 ),
                 const SizedBox(width: 10),
                 Expanded(

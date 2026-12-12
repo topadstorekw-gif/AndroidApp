@@ -59,7 +59,7 @@ ThemeData buildTheme() {
   return ThemeData(
     brightness: dark ? Brightness.dark : Brightness.light,
     // الآيفون: خط النظام نفسه (SF). أندرويد: Noto Sans Arabic المضمّن في التطبيق (أقرب خط مجاني له)
-    fontFamily: 'IBMPlexSansArabic',
+    fontFamily: 'Cairo',
     colorScheme: scheme,
     scaffoldBackgroundColor: AppColors.page,
     appBarTheme: AppBarTheme(

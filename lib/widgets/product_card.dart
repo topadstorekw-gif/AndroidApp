@@ -121,7 +121,47 @@ class _AddButton extends StatefulWidget {
   State<_AddButton> createState() => _AddButtonState();
 }
 
+const _yellow = Color(0xFFFFD814);
+const _yellowDark = Color(0xFFF7CA00);
+
+/// أيقونة السلة مع دائرة «+» صغيرة في زاويتها
+class _CartGlyph extends StatelessWidget {
+  const _CartGlyph();
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: 28,
+    height: 26,
+    child: Stack(
+      clipBehavior: Clip.none,
+      children: [
+        const Positioned(
+          left: 0,
+          bottom: 0,
+          child: Icon(Icons.shopping_cart_outlined, size: 23, color: Color(0xFF0F1111)),
+        ),
+        Positioned(
+          right: -1,
+          top: -2,
+          child: Container(
+            width: 13,
+            height: 13,
+            decoration: BoxDecoration(
+              color: const Color(0xFF0F1111),
+              shape: BoxShape.circle,
+              border: Border.all(color: _yellow, width: 1.5),
+            ),
+            alignment: Alignment.center,
+            child: const Icon(Icons.add_rounded, size: 10, color: _yellow),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
 class _AddButtonState extends State<_AddButton> with SingleTickerProviderStateMixin {
+  static const double _size = 44;
   late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1400));
   bool _down = false;
 
@@ -153,7 +193,7 @@ class _AddButtonState extends State<_AddButton> with SingleTickerProviderStateMi
       onTapUp: (_) => setState(() => _down = false),
       onTap: _tap,
       child: AnimatedScale(
-        scale: _down ? 0.82 : 1,
+        scale: _down ? 0.86 : 1,
         duration: const Duration(milliseconds: 110),
         child: AnimatedBuilder(
           animation: _c,
@@ -170,55 +210,59 @@ class _AddButtonState extends State<_AddButton> with SingleTickerProviderStateMi
             // ارتداد الزر نفسه
             final bump = running ? 1 + 0.18 * Curves.easeOut.transform(1 - (_seg(t, 0.15, 0.5) - 0.5).abs() * 2) : 1.0;
             return SizedBox(
-              width: 36,
-              height: 36,
+              width: _size,
+              height: _size,
               child: Stack(
                 clipBehavior: Clip.none,
                 alignment: Alignment.center,
                 children: [
                   if (running && ring < 1)
                     Container(
-                      width: 36 + 22 * ring,
-                      height: 36 + 22 * ring,
+                      width: _size + 24 * ring,
+                      height: _size + 24 * ring,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
                         border: Border.all(
-                          color: AppColors.orange.withValues(alpha: 1 - ring),
-                          width: 2.5 * (1 - ring) + 0.5,
+                          color: _yellowDark.withValues(alpha: 1 - ring),
+                          width: 3 * (1 - ring) + 0.5,
                         ),
                       ),
                     ),
                   Transform.scale(
                     scale: bump,
                     child: Container(
-                      width: 36,
-                      height: 36,
-                      decoration: BoxDecoration(color: AppColors.accent, shape: BoxShape.circle),
+                      width: _size,
+                      height: _size,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        // أصفر أمازون مع تدرّج خفيف وإطار وظل
+                        gradient: const LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [Color(0xFFFFE34F), _yellow],
+                        ),
+                        border: Border.all(color: _yellowDark),
+                        boxShadow: const [BoxShadow(color: Color(0x33B38F00), blurRadius: 8, offset: Offset(0, 3))],
+                      ),
                       alignment: Alignment.center,
                       child: Stack(
                         alignment: Alignment.center,
+                        clipBehavior: Clip.none,
                         children: [
                           if (running && t < 0.3)
                             Transform.translate(
-                              offset: Offset(0, -26 * fly),
+                              offset: Offset(0, -30 * fly),
                               child: Opacity(
                                 opacity: 1 - fly,
-                                child: Transform.rotate(
-                                  angle: -0.5 * fly,
-                                  child: Icon(Icons.add_shopping_cart, size: 19, color: AppColors.onAccent),
-                                ),
+                                child: Transform.rotate(angle: -0.5 * fly, child: const _CartGlyph()),
                               ),
                             ),
                           if (check > 0.01)
                             Transform.scale(
                               scale: check,
-                              child: Icon(Icons.check_rounded, size: 22, color: AppColors.onAccent),
+                              child: const Icon(Icons.check_rounded, size: 26, color: Color(0xFF0F1111)),
                             ),
-                          if (!running || t >= 0.8)
-                            Transform.scale(
-                              scale: back,
-                              child: Icon(Icons.add_shopping_cart, size: 19, color: AppColors.onAccent),
-                            ),
+                          if (!running || t >= 0.8) Transform.scale(scale: back, child: const _CartGlyph()),
                         ],
                       ),
                     ),
