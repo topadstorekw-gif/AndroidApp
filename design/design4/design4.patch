@@ -1,0 +1,2182 @@
+diff -ruN '--exclude=main.dart' '--exclude=config.dart' a/lib/core/models.dart b/lib/core/models.dart
+--- a/lib/core/models.dart	2026-12-11 23:16:05.860827430 +0000
++++ b/lib/core/models.dart	2026-12-13 20:15:29.947476813 +0000
+@@ -26,6 +26,8 @@
+     this.created = '',
+     this.preorder = false,
+     this.nameEn = '',
++    this.ratingAvg,
++    this.ratingCount = 0,
+   }) : nameAr = name;
+ 
+   final int id;
+@@ -45,6 +47,8 @@
+   /// الحجز المسبق: المنتج نافد لكن يمكن طلبه ويُشحن عند توفره
+   final bool preorder;
+   final String nameEn;
++  final double? ratingAvg;
++  final int ratingCount;
+ 
+   bool get inStock => stock > 0;
+   bool get canBuy => stock > 0 || preorder;
+@@ -78,6 +82,8 @@
+     created: toS(j['created']),
+     preorder: j['preorder'] == true,
+     nameEn: toS(j['name_en']),
++    ratingAvg: j['rating'] is Map ? toD((j['rating'] as Map)['average']) : null,
++    ratingCount: j['rating'] is Map ? toI((j['rating'] as Map)['count']) : 0,
+   );
+ }
+ 
+diff -ruN '--exclude=main.dart' '--exclude=config.dart' a/lib/core/theme.dart b/lib/core/theme.dart
+--- a/lib/core/theme.dart	2026-12-13 19:22:27.096802023 +0000
++++ b/lib/core/theme.dart	2026-12-13 20:14:56.647489785 +0000
+@@ -13,7 +13,7 @@
+   static Color get accent => const Color(0xFFFEBD69);
+   static Color get accentDark => const Color(0xFFF3A847);
+   static Color get orange => const Color(0xFFFF9900);
+-  static Color get page => _p(0xFFEAEDED, 0xFF0B0E12);
++  static Color get page => _p(0xFFE3E6E6, 0xFF0B0E12);
+   static Color get text => _p(0xFF0F1111, 0xFFE8EAED);
+   static Color get muted => _p(0xFF565959, 0xFF9AA1A9);
+   static Color get sale => _p(0xFFCC0C39, 0xFFFF5C7A);
+@@ -46,6 +46,7 @@
+   static Color get onAccent => const Color(0xFF0F1111);
+ }
+ 
++// ignore: unused_element
+ bool get _apple => defaultTargetPlatform == TargetPlatform.iOS || defaultTargetPlatform == TargetPlatform.macOS;
+ 
+ ThemeData buildTheme() {
+@@ -63,7 +64,7 @@
+     brightness: dark ? Brightness.dark : Brightness.light,
+     // الآيفون: خط النظام San Francisco (SF Pro للإنجليزي و SF Arabic للعربي) — طلب المالك.
+     // أندرويد: Cairo المضمّن (رخصة Apple لا تسمح بتضمين خط SF داخل التطبيق ولا استخدامه على أندرويد).
+-    fontFamily: _apple ? null : 'Cairo',
++    fontFamily: 'Ember',
+     colorScheme: scheme,
+     scaffoldBackgroundColor: AppColors.page,
+     appBarTheme: AppBarTheme(
+@@ -75,12 +76,13 @@
+     ),
+     filledButtonTheme: FilledButtonThemeData(
+       style: FilledButton.styleFrom(
+-        backgroundColor: AppColors.accent,
++        backgroundColor: const Color(0xFFFFD814),
+         foregroundColor: AppColors.onAccent,
+         disabledBackgroundColor: dark ? const Color(0xFF2A3038) : const Color(0xFFE7E9EC),
+-        minimumSize: const Size.fromHeight(48),
+-        textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
++        minimumSize: const Size.fromHeight(46),
++        elevation: 0,
++        textStyle: const TextStyle(fontFamily: 'Ember', fontSize: 15, fontWeight: FontWeight.w600),
++        shape: const StadiumBorder(side: BorderSide(color: Color(0xFFFCD200))),
+       ),
+     ),
+     inputDecorationTheme: InputDecorationTheme(
+@@ -98,14 +100,14 @@
+       ),
+       focusedBorder: OutlineInputBorder(
+         borderRadius: BorderRadius.circular(8),
+-        borderSide: const BorderSide(color: Color(0xFFE77600), width: 2),
++        borderSide: const BorderSide(color: Color(0xFF007185), width: 1.5),
+       ),
+     ),
+     cardTheme: CardThemeData(
+       color: AppColors.card,
+       elevation: 0,
+       margin: EdgeInsets.zero,
+-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
++      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+     ),
+     snackBarTheme: SnackBarThemeData(
+       backgroundColor: AppColors.nav,
+diff -ruN '--exclude=main.dart' '--exclude=config.dart' a/lib/screens/auth_screen.dart b/lib/screens/auth_screen.dart
+--- a/lib/screens/auth_screen.dart	2026-12-11 23:16:06.001588347 +0000
++++ b/lib/screens/auth_screen.dart	2026-12-13 20:20:35.048643553 +0000
+@@ -39,23 +39,59 @@
+ 
+   @override
+   Widget build(BuildContext context) {
++    Widget form(bool register) => AnimatedSwitcher(
++      duration: const Duration(milliseconds: 200),
++      child: register
++          ? _RegisterForm(
++              key: const ValueKey('reg'),
++              onVerify: (email) => setState(() {
++                _verifyEmail = email;
++                _justRegistered = true;
++              }),
++            )
++          : _LoginForm(
++              key: const ValueKey('login'),
++              onUnverified: (email) => setState(() {
++                _verifyEmail = email;
++                _justRegistered = false;
++              }),
++            ),
++    );
++    // صفحة دخول بأسلوب أمازون: شعار بالأعلى، عنوان كبير، وخياران (دخول / حساب جديد) بأزرار راديو،
++    // ونموذج الخيار المختار داخل صندوقه
+     return Scaffold(
+       backgroundColor: AppColors.card,
+       appBar: AppBar(
++        backgroundColor: AppColors.card,
++        foregroundColor: AppColors.text,
++        surfaceTintColor: Colors.transparent,
++        centerTitle: true,
+         leading: IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(context, false)),
+-        title: Text(_verifyEmail != null ? tr('تفعيل الحساب') : (_register ? tr('إنشاء حساب') : tr('تسجيل الدخول'))),
++        title: Row(
++          mainAxisSize: MainAxisSize.min,
++          children: [
++            ClipRRect(
++              borderRadius: BorderRadius.circular(8),
++              child: Image.asset('assets/logo.png', width: 32, height: 32),
++            ),
++            const SizedBox(width: 8),
++            Text(tr('توباد'), style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: AppColors.text)),
++          ],
++        ),
++        bottom: PreferredSize(
++          preferredSize: const Size.fromHeight(3),
++          child: Container(
++            height: 3,
++            decoration: const BoxDecoration(
++              gradient: LinearGradient(colors: [Color(0xFFFEBD69), Color(0xFFF3A847), Color(0xFFE77600)]),
++            ),
++          ),
++        ),
+       ),
+       body: SafeArea(
+         child: ListView(
+-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
++          padding: const EdgeInsets.fromLTRB(16, 20, 16, 28),
+           children: [
+-            Center(
+-              child: ClipRRect(
+-                borderRadius: BorderRadius.circular(16),
+-                child: Image.asset('assets/logo.png', width: 72, height: 72),
+-              ),
+-            ),
+-            const SizedBox(height: 20),
+             if (_verifyEmail != null)
+               _VerifyPanel(
+                 email: _verifyEmail!,
+@@ -66,25 +102,72 @@
+                 }),
+               )
+             else ...[
+-              _Toggle(register: _register, onChanged: (v) => setState(() => _register = v)),
+-              const SizedBox(height: 20),
+-              AnimatedSwitcher(
+-                duration: const Duration(milliseconds: 200),
+-                child: _register
+-                    ? _RegisterForm(
+-                        key: const ValueKey('reg'),
+-                        onVerify: (email) => setState(() {
+-                          _verifyEmail = email;
+-                          _justRegistered = true;
+-                        }),
+-                      )
+-                    : _LoginForm(
+-                        key: const ValueKey('login'),
+-                        onUnverified: (email) => setState(() {
+-                          _verifyEmail = email;
+-                          _justRegistered = false;
+-                        }),
+-                      ),
++              Text(
++                _register ? tr('إنشاء حساب') : tr('أهلاً بك'),
++                style: TextStyle(fontSize: 26, fontWeight: FontWeight.w600, height: 1.3, color: AppColors.text),
++              ),
++              const SizedBox(height: 4),
++              Text(
++                _register
++                    ? tr('أنشئ حسابك خلال دقيقة وتابع طلباتك وعروضك الخاصة.')
++                    : tr('سجّل دخولك لمتابعة طلباتك، المفضلة والعروض الخاصة بك.'),
++                style: TextStyle(fontSize: 14, color: AppColors.muted, height: 1.5),
++              ),
++              const SizedBox(height: 18),
++              Container(
++                decoration: BoxDecoration(
++                  borderRadius: BorderRadius.circular(10),
++                  border: Border.all(color: const Color(0xFFD5D9D9)),
++                ),
++                clipBehavior: Clip.antiAlias,
++                child: Column(
++                  crossAxisAlignment: CrossAxisAlignment.stretch,
++                  children: [
++                    _Option(
++                      selected: !_register,
++                      title: tr('تسجيل الدخول'),
++                      subtitle: tr('لديك حساب بالفعل؟'),
++                      onTap: () => setState(() => _register = false),
++                      child: _register ? null : form(false),
++                    ),
++                    const Divider(height: 1, thickness: 1, color: Color(0xFFD5D9D9)),
++                    _Option(
++                      selected: _register,
++                      title: tr('إنشاء حساب'),
++                      subtitle: tr('جديد على توباد؟'),
++                      onTap: () => setState(() => _register = true),
++                      child: _register ? form(true) : null,
++                    ),
++                  ],
++                ),
++              ),
++              const SizedBox(height: 22),
++              Row(
++                children: [
++                  Icon(Icons.lock_outline_rounded, size: 16, color: AppColors.muted),
++                  const SizedBox(width: 6),
++                  Expanded(
++                    child: Text(
++                      tr('اتصالك آمن ومشفّر. لن نشارك بياناتك مع أي جهة.'),
++                      style: TextStyle(fontSize: 12.5, color: AppColors.muted),
++                    ),
++                  ),
++                ],
++              ),
++              const SizedBox(height: 18),
++              const Divider(height: 1),
++              const SizedBox(height: 14),
++              Wrap(
++                alignment: WrapAlignment.center,
++                spacing: 18,
++                children: [
++                  for (final l in [tr('شروط الاستخدام'), tr('سياسة الخصوصية'), tr('مساعدة')])
++                    Text(l, style: TextStyle(fontSize: 13, color: AppColors.link)),
++                ],
++              ),
++              const SizedBox(height: 8),
++              Center(
++                child: Text(tr('© توباد — جميع الحقوق محفوظة'), style: TextStyle(fontSize: 11.5, color: AppColors.muted)),
+               ),
+             ],
+           ],
+@@ -94,6 +177,60 @@
+   }
+ }
+ 
++/// خيار بزر راديو برتقالي (أمازون)، والمختار تكون خلفيته رمادية فاتحة ونموذجه بداخله
++class _Option extends StatelessWidget {
++  const _Option({required this.selected, required this.title, required this.subtitle, required this.onTap, this.child});
++
++  final bool selected;
++  final String title;
++  final String subtitle;
++  final VoidCallback onTap;
++  final Widget? child;
++
++  @override
++  Widget build(BuildContext context) => AnimatedContainer(
++    duration: const Duration(milliseconds: 200),
++    color: selected ? AppColors.card : const Color(0xFFF7F8F8),
++    child: Column(
++      crossAxisAlignment: CrossAxisAlignment.stretch,
++      children: [
++        InkWell(
++          onTap: onTap,
++          child: Padding(
++            padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
++            child: Row(
++              children: [
++                Container(
++                  width: 20,
++                  height: 20,
++                  decoration: BoxDecoration(
++                    shape: BoxShape.circle,
++                    color: Colors.white,
++                    border: Border.all(
++                      color: selected ? const Color(0xFFE77600) : const Color(0xFF888C8C),
++                      width: selected ? 6 : 1.4,
++                    ),
++                  ),
++                ),
++                const SizedBox(width: 12),
++                Text.rich(
++                  TextSpan(
++                    children: [
++                      TextSpan(text: title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
++                      TextSpan(text: '  $subtitle', style: TextStyle(fontSize: 13.5, color: AppColors.muted)),
++                    ],
++                  ),
++                ),
++              ],
++            ),
++          ),
++        ),
++        if (child != null) Padding(padding: const EdgeInsets.fromLTRB(14, 0, 14, 16), child: child),
++      ],
++    ),
++  );
++}
++
+ class _Toggle extends StatelessWidget {
+   const _Toggle({required this.register, required this.onChanged});
+ 
+@@ -378,7 +515,7 @@
+             const SizedBox(height: 8),
+             FormMessage(_notice, success: true),
+             FormMessage(_error),
+-            BusyButton(label: tr('تسجيل الدخول'), busy: _busy, onPressed: _submit),
++            BusyButton(label: tr('متابعة'), busy: _busy, onPressed: _submit),
+           ],
+         ),
+       ),
+@@ -496,7 +633,13 @@
+               isNew: true,
+               validator: (v) => v == _password.text ? null : tr('كلمتا المرور غير متطابقتين'),
+             ),
+-            Text(tr('8 أحرف على الأقل، وفيها حرف ورقم.'), style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
++            Row(
++              children: [
++                const Icon(Icons.info_outline_rounded, size: 17, color: Color(0xFF007185)),
++                const SizedBox(width: 6),
++                Text(tr('8 أحرف على الأقل، وفيها حرف ورقم.'), style: TextStyle(color: AppColors.text, fontSize: 12.5)),
++              ],
++            ),
+             const SizedBox(height: 10),
+             InkWell(
+               onTap: () => setState(() => _terms = !_terms),
+diff -ruN '--exclude=main.dart' '--exclude=config.dart' a/lib/screens/categories_screen.dart b/lib/screens/categories_screen.dart
+--- a/lib/screens/categories_screen.dart	2026-12-13 12:34:23.813542408 +0000
++++ b/lib/screens/categories_screen.dart	2026-12-13 20:19:14.169970488 +0000
+@@ -7,6 +7,7 @@
+ import '../widgets/common.dart';
+ import '../widgets/tiles.dart';
+ import 'listing_screen.dart';
++import 'search_screen.dart';
+ 
+ /// كل الأقسام، وتحتها «تسوق حسب العلامة التجارية» (العروض صارت في الشريط السفلي)
+ class CategoriesScreen extends StatelessWidget {
+@@ -25,7 +26,34 @@
+ 
+   @override
+   Widget build(BuildContext context) => Scaffold(
+-    appBar: AppBar(title: Text(tr('الأقسام'))),
++    appBar: AppBar(
++      toolbarHeight: 60,
++      titleSpacing: 12,
++      flexibleSpace: const DecoratedBox(
++        decoration: BoxDecoration(
++          gradient: LinearGradient(colors: [Color(0xFF131921), Color(0xFF232F3E)], begin: Alignment.topCenter, end: Alignment.bottomCenter),
++        ),
++      ),
++      title: Material(
++        color: Colors.white,
++        borderRadius: BorderRadius.circular(8),
++        clipBehavior: Clip.antiAlias,
++        child: InkWell(
++          onTap: () => openSearch(context),
++          child: SizedBox(
++            height: 44,
++            child: Row(
++              children: [
++                const SizedBox(width: 12),
++                const Icon(Icons.search_rounded, color: Color(0xFF565959)),
++                const SizedBox(width: 8),
++                Text(tr('ابحث في الأقسام'), style: const TextStyle(color: Color(0xFF6F7373), fontSize: 15)),
++              ],
++            ),
++          ),
++        ),
++      ),
++    ),
+     body: AsyncLoader<(List<Category>, List<Brand>)>(
+       load: _load,
+       builder: (context, data, reload) {
+@@ -34,25 +62,47 @@
+           color: AppColors.orange,
+           onRefresh: reload,
+           child: ListView(
+-            padding: const EdgeInsets.all(12),
++            padding: const EdgeInsets.only(bottom: 16),
+             children: [
++              // روابط سريعة (كبسولات) مثل أمازون
++              Container(
++                color: AppColors.card,
++                height: 56,
++                child: ListView(
++                  scrollDirection: Axis.horizontal,
++                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
++                  children: [
++                    _Chip(icon: Icons.local_offer_outlined, label: tr('عروض اليوم'), onTap: () => openListing(context, ListingKind.deals, '')),
++                    _Chip(icon: Icons.trending_up_rounded, label: tr('الأكثر مبيعاً'), onTap: () {}),
++                    _Chip(icon: Icons.fiber_new_outlined, label: tr('وصل حديثاً'), onTap: () {}),
++                    _Chip(icon: Icons.verified_outlined, label: tr('العلامات التجارية'), onTap: () {}),
++                  ],
++                ),
++              ),
+               _Section(
+-                title: tr('أقسام المتجر'),
+-                child: FourGrid(children: [for (final c in cats) _CategoryTile(category: c)]),
++                title: tr('تسوق حسب القسم'),
++                child: GridView.count(
++                  crossAxisCount: 3,
++                  shrinkWrap: true,
++                  physics: const NeverScrollableScrollPhysics(),
++                  padding: const EdgeInsets.symmetric(horizontal: 12),
++                  mainAxisSpacing: 12,
++                  crossAxisSpacing: 10,
++                  childAspectRatio: 0.78,
++                  children: [for (final c in cats) _CategoryTile(category: c)],
++                ),
+               ),
+-              if (brands.isNotEmpty) ...[
+-                const SizedBox(height: 12),
++              if (brands.isNotEmpty)
+                 _Section(
+                   title: tr('تسوق حسب العلامة التجارية'),
+                   child: FourGrid(
+-                    aspect: 0.78,
++                    aspect: 0.8,
+                     children: [
+                       for (final b in brands)
+                         BrandGridTile(brand: b, onTap: () => openListing(context, ListingKind.brand, b.slug)),
+                     ],
+                   ),
+                 ),
+-              ],
+             ],
+           ),
+         );
+@@ -61,25 +111,55 @@
+   );
+ }
+ 
++class _Chip extends StatelessWidget {
++  const _Chip({required this.icon, required this.label, required this.onTap});
++  final IconData icon;
++  final String label;
++  final VoidCallback onTap;
++
++  @override
++  Widget build(BuildContext context) => Padding(
++    padding: const EdgeInsetsDirectional.only(end: 8),
++    child: Material(
++      color: AppColors.soft,
++      shape: StadiumBorder(side: BorderSide(color: AppColors.border)),
++      child: InkWell(
++        customBorder: const StadiumBorder(),
++        onTap: onTap,
++        child: Padding(
++          padding: const EdgeInsets.symmetric(horizontal: 14),
++          child: Row(
++            children: [
++              Icon(icon, size: 17, color: AppColors.text),
++              const SizedBox(width: 6),
++              Text(label, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
++            ],
++          ),
++        ),
++      ),
++    ),
++  );
++}
++
+ class _Section extends StatelessWidget {
+   const _Section({required this.title, required this.child});
+   final String title;
+   final Widget child;
+ 
+   @override
+-  Widget build(BuildContext context) => Card(
+-    child: Padding(
+-      padding: const EdgeInsets.only(top: 14, bottom: 14),
+-      child: Column(
+-        crossAxisAlignment: CrossAxisAlignment.stretch,
+-        children: [
+-          Padding(
+-            padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+-            child: Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+-          ),
+-          child,
+-        ],
+-      ),
++  Widget build(BuildContext context) => Container(
++    color: AppColors.card,
++    margin: const EdgeInsets.only(top: 10),
++    padding: const EdgeInsets.only(top: 14, bottom: 14),
++    child: Column(
++      crossAxisAlignment: CrossAxisAlignment.stretch,
++      children: [
++        Padding(
++          padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
++          child: Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
++        ),
++        child,
++      ],
+     ),
+   );
+ }
+@@ -123,6 +203,33 @@
+   }
+ 
+   @override
+-  Widget build(BuildContext context) =>
+-      CategoryTile(name: category.name, image: category.image, onTap: () => _open(context));
++  Widget build(BuildContext context) => InkWell(
++    onTap: () => _open(context),
++    borderRadius: BorderRadius.circular(8),
++    child: Column(
++      children: [
++        AspectRatio(
++          aspectRatio: 1,
++          child: Container(
++            decoration: BoxDecoration(color: const Color(0xFFF3F4F4), borderRadius: BorderRadius.circular(8)),
++            padding: const EdgeInsets.all(12),
++            child: NetImage(category.image),
++          ),
++        ),
++        const SizedBox(height: 6),
++        Text(
++          category.name,
++          maxLines: 1,
++          overflow: TextOverflow.ellipsis,
++          textAlign: TextAlign.center,
++          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, height: 1.3),
++        ),
++        if (category.children.isNotEmpty)
++          Text(
++            tr('{0} أقسام', [category.children.length]),
++            style: TextStyle(fontSize: 11, color: AppColors.muted, height: 1.3),
++          ),
++      ],
++    ),
++  );
+ }
+diff -ruN '--exclude=main.dart' '--exclude=config.dart' a/lib/screens/home_screen.dart b/lib/screens/home_screen.dart
+--- a/lib/screens/home_screen.dart	2026-12-13 19:22:27.096802023 +0000
++++ b/lib/screens/home_screen.dart	2026-12-13 20:18:47.574346438 +0000
+@@ -15,9 +15,10 @@
+ import 'search_screen.dart';
+ 
+ class HomeData {
+-  HomeData(this.home, this.brands);
++  HomeData(this.home, this.brands, this.cats);
+   final Map<String, dynamic> home;
+   final List<Brand> brands;
++  final List<Category> cats;
+ }
+ 
+ /// الصفحة الرئيسية: نفس الأقسام المرتبة من لوحة التحكم
+@@ -25,26 +26,41 @@
+   const HomeScreen({super.key});
+ 
+   static Future<HomeData> _load() async {
+-    final results = await Future.wait([Api.instance.get('home'), Api.instance.get('brands')]);
+-    return HomeData(results[0], toList(results[1]['brands']).map(Brand.fromJson).toList());
++    final results = await Future.wait([
++      Api.instance.get('home'),
++      Api.instance.get('brands'),
++      Api.instance.get('categories').catchError((Object _) => <String, dynamic>{}),
++    ]);
++    return HomeData(
++      results[0],
++      toList(results[1]['brands']).map(Brand.fromJson).toList(),
++      toList(results[2]['categories']).map(Category.fromJson).toList(),
++    );
+   }
+ 
+   @override
+   Widget build(BuildContext context) {
+     return Scaffold(
++      // الشريط العلوي بأسلوب أمازون: كحلي، شعار + بحث بارز بزر برتقالي، ثم شريط التنقل السريع وشريط التوصيل
+       appBar: AppBar(
+-        toolbarHeight: 64,
+-        titleSpacing: 12,
++        toolbarHeight: 60,
++        titleSpacing: 10,
++        flexibleSpace: const DecoratedBox(
++          decoration: BoxDecoration(
++            gradient: LinearGradient(colors: [Color(0xFF131921), Color(0xFF232F3E)], begin: Alignment.topCenter, end: Alignment.bottomCenter),
++          ),
++        ),
+         title: Row(
+           children: [
+             ClipRRect(
+               borderRadius: BorderRadius.circular(6),
+-              child: Image.asset('assets/logo.png', width: 36, height: 36),
++              child: Image.asset('assets/logo.png', width: 34, height: 34),
+             ),
+-            const SizedBox(width: 10),
++            const SizedBox(width: 8),
+             Expanded(child: _SearchBox(onTap: () => openSearch(context))),
+           ],
+         ),
++        bottom: const PreferredSize(preferredSize: Size.fromHeight(72), child: _NavStrips()),
+       ),
+       body: AsyncLoader<HomeData>(
+         load: _load,
+@@ -67,7 +83,25 @@
+             onRefresh: reload,
+             child: ListView(
+               padding: const EdgeInsets.only(bottom: 24),
+-              children: [?slider, for (final s in blocks) _section(context, s, hero, data.brands)],
++              children: [
++                // البانر وفوقه أول صف من بطاقات الأقسام (مثل واجهة أمازون)
++                if (slider != null && blocks.isNotEmpty && blocks.first['type'] == 'categories')
++                  Stack(
++                    children: [
++                      slider,
++                      Padding(
++                        padding: EdgeInsets.only(top: MediaQuery.sizeOf(context).width / 2 - 34),
++                        child: _section(context, blocks.first, hero, data.brands),
++                      ),
++                    ],
++                  )
++                else
++                  ?slider,
++                for (final s in (slider != null && blocks.isNotEmpty && blocks.first['type'] == 'categories'
++                    ? blocks.skip(1)
++                    : blocks))
++                  _section(context, s, hero, data.brands),
++              ],
+             ),
+           );
+         },
+@@ -91,9 +125,10 @@
+         final products = toList(s['products']).map(Product.fromJson).toList();
+         if (products.isEmpty) return const SizedBox.shrink();
+         final link = s['link'] as String?;
+-        // على خلفية المتجر الرمادية مباشرة (بدون شريط أبيض)
+-        return Padding(
+-          padding: const EdgeInsets.only(top: 4, bottom: 4),
++        // كل قسم منتجات في شريط أبيض بعرض الشاشة (مثل أمازون)
++        return Container(
++          color: AppColors.card,
++          margin: const EdgeInsets.only(top: 10),
+           child: Column(
+             crossAxisAlignment: CrossAxisAlignment.stretch,
+             children: [
+@@ -114,7 +149,7 @@
+         // العلامات على خلفية بيضاء (الشكل القديم، اختيار المالك)
+         return Container(
+           color: AppColors.card,
+-          margin: const EdgeInsets.only(top: 8),
++          margin: const EdgeInsets.only(top: 10),
+           padding: const EdgeInsets.only(bottom: 12),
+           child: Column(
+             crossAxisAlignment: CrossAxisAlignment.stretch,
+@@ -144,25 +179,35 @@
+ 
+   @override
+   Widget build(BuildContext context) => Material(
+-    color: AppColors.card,
++    color: Colors.white,
+     borderRadius: BorderRadius.circular(8),
++    clipBehavior: Clip.antiAlias,
+     child: InkWell(
+-      borderRadius: BorderRadius.circular(8),
+       onTap: onTap,
+       child: SizedBox(
+-        height: 42,
++        height: 44,
+         child: Row(
+           children: [
+             const SizedBox(width: 12),
+-            Icon(Icons.search, color: AppColors.muted),
+-            const SizedBox(width: 8),
+             Expanded(
+-              child: Text(tr('ابحث عن منتج…'), style: TextStyle(color: AppColors.muted, fontSize: 15)),
++              child: Text(
++                tr('ابحث في توباد'),
++                style: const TextStyle(color: Color(0xFF6F7373), fontSize: 15, fontWeight: FontWeight.w400),
++              ),
+             ),
+-            // البحث الصوتي 🎤
+-            VoiceSearchButton(
+-              color: AppColors.icon,
+-              onText: (t) => openSearch(context, query: t),
++            VoiceSearchButton(color: const Color(0xFF565959), onText: (t) => openSearch(context, query: t)),
++            // زر البحث البرتقالي (أمازون)
++            Container(
++              width: 50,
++              height: 44,
++              decoration: const BoxDecoration(
++                gradient: LinearGradient(
++                  colors: [Color(0xFFFEBD69), Color(0xFFF3A847)],
++                  begin: Alignment.topCenter,
++                  end: Alignment.bottomCenter,
++                ),
++              ),
++              child: const Icon(Icons.search_rounded, color: Color(0xFF0F1111), size: 26),
+             ),
+           ],
+         ),
+@@ -171,6 +216,75 @@
+   );
+ }
+ 
++/// شريط التنقل السريع (الكل، العروض، الأقسام…) ثم شريط «التوصيل إلى»
++class _NavStrips extends StatelessWidget {
++  const _NavStrips();
++
++  @override
++  Widget build(BuildContext context) {
++    Widget link(String label, VoidCallback onTap, {IconData? icon, bool bold = false}) => InkWell(
++      onTap: onTap,
++      child: Padding(
++        padding: const EdgeInsets.symmetric(horizontal: 10),
++        child: Row(
++          mainAxisSize: MainAxisSize.min,
++          children: [
++            if (icon != null) ...[Icon(icon, size: 19, color: Colors.white), const SizedBox(width: 4)],
++            Text(
++              label,
++              style: TextStyle(
++                color: Colors.white,
++                fontSize: 13.5,
++                fontWeight: bold ? FontWeight.w700 : FontWeight.w500,
++                height: 1.2,
++              ),
++            ),
++          ],
++        ),
++      ),
++    );
++    return Column(
++      children: [
++        Container(
++          height: 38,
++          color: const Color(0xFF232F3E),
++          child: ListView(
++            scrollDirection: Axis.horizontal,
++            padding: const EdgeInsets.symmetric(horizontal: 4),
++            children: [
++              link(tr('الكل'), () => openListing(context, ListingKind.deals, ''), icon: Icons.menu_rounded, bold: true),
++              link(tr('عروض اليوم'), () => openListing(context, ListingKind.deals, '')),
++              link(tr('الأكثر مبيعاً'), () {}),
++              link(tr('وصل حديثاً'), () {}),
++              link(tr('العلامات التجارية'), () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const BrandsScreen()))),
++              link(tr('سماعات'), () {}),
++              link(tr('ساعات ذكية'), () {}),
++            ],
++          ),
++        ),
++        Container(
++          height: 34,
++          color: const Color(0xFF37475A),
++          padding: const EdgeInsets.symmetric(horizontal: 12),
++          child: Row(
++            children: [
++              const Icon(Icons.location_on_outlined, color: Colors.white, size: 19),
++              const SizedBox(width: 6),
++              Text(tr('التوصيل إلى '), style: const TextStyle(color: Colors.white, fontSize: 13)),
++              Text(tr('الكويت'), style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w700)),
++              const Icon(Icons.keyboard_arrow_down_rounded, color: Colors.white, size: 18),
++              const Spacer(),
++              const Icon(Icons.local_shipping_outlined, color: Color(0xFFFEBD69), size: 17),
++              const SizedBox(width: 5),
++              Text(tr('توصيل خلال 24 ساعة'), style: const TextStyle(color: Color(0xFFFEBD69), fontSize: 12.5, fontWeight: FontWeight.w600)),
++            ],
++          ),
++        ),
++      ],
++    );
++  }
++}
++
+ class _Hero extends StatelessWidget {
+   const _Hero({required this.hero});
+   final Map<String, dynamic> hero;
+@@ -237,12 +351,8 @@
+         AspectRatio(
+           aspectRatio: 1,
+           child: Container(
+-            decoration: BoxDecoration(
+-              color: Colors.white,
+-              border: Border.all(color: AppColors.border),
+-              borderRadius: BorderRadius.circular(4),
+-            ),
+-            padding: const EdgeInsets.all(6),
++            decoration: BoxDecoration(color: const Color(0xFFF3F4F4), borderRadius: BorderRadius.circular(6)),
++            padding: const EdgeInsets.all(8),
+             child: NetImage(toS(item['image'])),
+           ),
+         ),
+@@ -251,7 +361,7 @@
+           toS(item['name']),
+           maxLines: 2,
+           overflow: TextOverflow.ellipsis,
+-          style: const TextStyle(fontSize: 11.5, height: 1.35),
++          style: const TextStyle(fontSize: 12, height: 1.35, fontWeight: FontWeight.w500),
+         ),
+       ],
+     ),
+diff -ruN '--exclude=main.dart' '--exclude=config.dart' a/lib/screens/product_screen.dart b/lib/screens/product_screen.dart
+--- a/lib/screens/product_screen.dart	2026-12-13 19:22:27.096802023 +0000
++++ b/lib/screens/product_screen.dart	2026-12-13 20:20:58.219830310 +0000
+@@ -174,21 +174,63 @@
+                 RatingLine(average: _rateAvg ?? p.ratingAvg!, count: _rateCount ?? p.ratingCount, onTap: _toReviews),
+               ],
+               const SizedBox(height: 12),
++              // السعر بأسلوب أمازون: نسبة الخصم بالأحمر، السعر الكبير مع الكسر المرفوع، وتحته «السعر السابق»
++              const Divider(height: 1),
++              const SizedBox(height: 12),
++              if (p.onSale)
++                Container(
++                  margin: const EdgeInsets.only(bottom: 6),
++                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
++                  decoration: BoxDecoration(color: const Color(0xFFCC0C39), borderRadius: BorderRadius.circular(4)),
++                  child: Text(
++                    tr('عرض لفترة محدودة'),
++                    style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600, height: 1.4),
++                  ),
++                ),
+               Row(
++                crossAxisAlignment: CrossAxisAlignment.start,
+                 children: [
+                   if (p.onSale)
+-                    Container(
+-                      margin: const EdgeInsetsDirectional.only(end: 8),
+-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+-                      decoration: BoxDecoration(color: AppColors.sale, borderRadius: BorderRadius.circular(4)),
++                    Padding(
++                      padding: const EdgeInsetsDirectional.only(end: 10),
+                       child: Text(
+                         '-${p.discountPercent}%',
+-                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
++                        textDirection: TextDirection.ltr,
++                        style: const TextStyle(color: Color(0xFFCC0C39), fontSize: 26, fontWeight: FontWeight.w300, height: 1.1),
+                       ),
+                     ),
+-                  Expanded(
+-                    child: PriceView(price: p.price, old: p.old, size: 24),
++                  AmazonPrice(price: p.price, size: 30),
++                ],
++              ),
++              if (p.onSale) ...[
++                const SizedBox(height: 4),
++                Text.rich(
++                  TextSpan(
++                    style: TextStyle(fontSize: 13, color: AppColors.muted),
++                    children: [
++                      TextSpan(text: tr('السعر السابق: ')),
++                      TextSpan(text: kwd(p.old!), style: const TextStyle(decoration: TextDecoration.lineThrough)),
++                    ],
+                   ),
++                ),
++              ],
++              const SizedBox(height: 10),
++              Text.rich(
++                TextSpan(
++                  style: TextStyle(fontSize: 14, color: AppColors.text, height: 1.5),
++                  children: [
++                    TextSpan(text: tr('توصيل ')),
++                    TextSpan(text: tr('مجاني'), style: TextStyle(color: AppColors.link, fontWeight: FontWeight.w600)),
++                    TextSpan(text: tr(' يصلك ')),
++                    TextSpan(text: tr('غداً'), style: const TextStyle(fontWeight: FontWeight.w700)),
++                  ],
++                ),
++              ),
++              Row(
++                children: [
++                  Icon(Icons.location_on_outlined, size: 16, color: AppColors.link),
++                  const SizedBox(width: 4),
++                  Text(tr('التوصيل إلى الكويت'), style: TextStyle(fontSize: 13, color: AppColors.link)),
+                 ],
+               ),
+               const SizedBox(height: 8),
+@@ -442,12 +484,10 @@
+     return SafeArea(
+       top: false,
+       child: Container(
+-        margin: const EdgeInsets.fromLTRB(12, 6, 12, 10),
+-        padding: const EdgeInsets.all(6),
++        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+         decoration: BoxDecoration(
+           color: AppColors.card,
+-          borderRadius: BorderRadius.circular(30),
+-          boxShadow: const [BoxShadow(color: Color(0x29000000), blurRadius: 18, offset: Offset(0, 6))],
++          boxShadow: const [BoxShadow(color: Color(0x1F000000), blurRadius: 8, offset: Offset(0, -2))],
+         ),
+         child: p.canBuy
+             ? Row(
+@@ -455,8 +495,8 @@
+                   Expanded(
+                     child: _ActionButton(
+                       icon: p.isPreorder ? Icons.event_available_outlined : Icons.add_shopping_cart_rounded,
+-                      label: p.isPreorder ? tr('احجز الآن') : tr('أضف للسلة'),
+-                      colors: const [Color(0xFFFFE34F), Color(0xFFFFD814)],
++                      label: p.isPreorder ? tr('احجز الآن') : tr('أضف إلى السلة'),
++                      colors: const [Color(0xFFFFD814), Color(0xFFFFD814)],
+                       fg: const Color(0xFF0F1111),
+                       onTap: () => _add(p, buyNow: false),
+                     ),
+@@ -466,8 +506,8 @@
+                     child: _ActionButton(
+                       icon: Icons.bolt_rounded,
+                       label: p.isPreorder ? tr('احجز واطلب') : tr('اشترِ الآن'),
+-                      colors: const [Color(0xFF2A3442), Color(0xFF131921)],
+-                      fg: Colors.white,
++                      colors: const [Color(0xFFFFB648), Color(0xFFFFA41C)],
++                      fg: const Color(0xFF0F1111),
+                       onTap: () => _add(p, buyNow: true),
+                     ),
+                   ),
+diff -ruN '--exclude=main.dart' '--exclude=config.dart' a/lib/screens/search_screen.dart b/lib/screens/search_screen.dart
+--- a/lib/screens/search_screen.dart	2026-12-11 23:16:05.864870615 +0000
++++ b/lib/screens/search_screen.dart	2026-12-13 20:19:56.399808568 +0000
+@@ -2,7 +2,12 @@
+ 
+ import 'package:material_ui/material_ui.dart';
+ 
++import 'package:provider/provider.dart';
++
+ import '../core/api.dart';
++import '../core/cart.dart';
++import '../widgets/cart_popup.dart';
++import 'product_screen.dart';
+ import '../core/i18n.dart';
+ import '../core/models.dart';
+ import '../core/theme.dart';
+@@ -97,82 +102,325 @@
+   Widget build(BuildContext context) {
+     return Scaffold(
+       appBar: AppBar(
++        toolbarHeight: 60,
+         titleSpacing: 0,
+-        title: TextField(
+-          controller: _controller,
+-          autofocus: widget.query == null,
+-          textInputAction: TextInputAction.search,
+-          onChanged: _onChanged,
+-          onSubmitted: _search,
+-          decoration: InputDecoration(
+-            hintText: tr('ابحث عن منتج، علامة أو قسم'),
+-            prefixIcon: const Icon(Icons.search),
+-            suffixIcon: Row(
+-              mainAxisSize: MainAxisSize.min,
+-              children: [
+-                VoiceSearchButton(
+-                  onText: (t) {
+-                    _controller.text = t;
+-                    _search(t);
+-                  },
++        flexibleSpace: const DecoratedBox(
++          decoration: BoxDecoration(
++            gradient: LinearGradient(colors: [Color(0xFF131921), Color(0xFF232F3E)], begin: Alignment.topCenter, end: Alignment.bottomCenter),
++          ),
++        ),
++        // خانة بحث أمازون: بيضاء، مايك ومسح، وزر بحث برتقالي في الطرف
++        title: Container(
++          height: 44,
++          margin: const EdgeInsetsDirectional.only(end: 12),
++          clipBehavior: Clip.antiAlias,
++          decoration: BoxDecoration(
++            color: Colors.white,
++            borderRadius: BorderRadius.circular(8),
++            boxShadow: const [BoxShadow(color: Color(0x66F3A847), spreadRadius: 2)],
++          ),
++          child: Row(
++            children: [
++              Expanded(
++                child: TextField(
++                  controller: _controller,
++                  autofocus: widget.query == null,
++                  textInputAction: TextInputAction.search,
++                  onChanged: _onChanged,
++                  onSubmitted: _search,
++                  style: const TextStyle(fontSize: 15.5, color: Color(0xFF0F1111)),
++                  cursorColor: const Color(0xFF007185),
++                  decoration: InputDecoration(
++                    hintText: tr('ابحث عن منتج، علامة أو قسم'),
++                    hintStyle: const TextStyle(color: Color(0xFF6F7373), fontSize: 15),
++                    filled: false,
++                    border: InputBorder.none,
++                    enabledBorder: InputBorder.none,
++                    focusedBorder: InputBorder.none,
++                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
++                  ),
+                 ),
++              ),
++              if (_controller.text.isNotEmpty)
+                 IconButton(
+-                  icon: const Icon(Icons.close),
++                  visualDensity: VisualDensity.compact,
++                  icon: const Icon(Icons.cancel, size: 20, color: Color(0xFF8D9096)),
+                   onPressed: () {
+                     _controller.clear();
+                     _search('');
+                   },
+                 ),
+-              ],
+-            ),
++              VoiceSearchButton(
++                color: const Color(0xFF565959),
++                onText: (t) {
++                  _controller.text = t;
++                  _search(t);
++                },
++              ),
++              GestureDetector(
++                onTap: () => _search(_controller.text),
++                child: Container(
++                  width: 50,
++                  height: 44,
++                  decoration: const BoxDecoration(
++                    gradient: LinearGradient(
++                      colors: [Color(0xFFFEBD69), Color(0xFFF3A847)],
++                      begin: Alignment.topCenter,
++                      end: Alignment.bottomCenter,
++                    ),
++                  ),
++                  child: const Icon(Icons.search_rounded, color: Color(0xFF0F1111), size: 26),
++                ),
++              ),
++            ],
+           ),
+         ),
+-        actions: const [SizedBox(width: 12)],
+       ),
+       body: _body(),
+     );
+   }
+ 
++  static const _recent = ['سماعات لاسلكية', 'شاحن سريع 65 واط', 'ساعة ذكية رياضية'];
++  static const _trending = ['ايربودز', 'جوال', 'سماعة رأس', 'مكبر صوت', 'باور بانك', 'كفرات'];
++
++  /// قبل الكتابة: آخر عمليات البحث + الأكثر بحثاً (مثل أمازون)
++  Widget _suggestions() => ListView(
++    children: [
++      Container(
++        color: AppColors.card,
++        child: Column(
++          crossAxisAlignment: CrossAxisAlignment.stretch,
++          children: [
++            Padding(
++              padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
++              child: Row(
++                children: [
++                  Text(tr('عمليات البحث الأخيرة'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
++                  const Spacer(),
++                  Text(tr('مسح'), style: TextStyle(fontSize: 13.5, color: AppColors.link, fontWeight: FontWeight.w600)),
++                ],
++              ),
++            ),
++            for (final r in _recent)
++              InkWell(
++                onTap: () {
++                  _controller.text = r;
++                  _search(r);
++                },
++                child: Padding(
++                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
++                  child: Row(
++                    children: [
++                      Icon(Icons.history_rounded, size: 21, color: AppColors.muted),
++                      const SizedBox(width: 14),
++                      Expanded(child: Text(r, style: const TextStyle(fontSize: 15))),
++                      Icon(Icons.north_west_rounded, size: 18, color: AppColors.muted),
++                    ],
++                  ),
++                ),
++              ),
++            const SizedBox(height: 6),
++          ],
++        ),
++      ),
++      Container(
++        color: AppColors.card,
++        margin: const EdgeInsets.only(top: 10),
++        padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
++        child: Column(
++          crossAxisAlignment: CrossAxisAlignment.start,
++          children: [
++            Text(tr('الأكثر بحثاً'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
++            const SizedBox(height: 12),
++            Wrap(
++              spacing: 8,
++              runSpacing: 8,
++              children: [
++                for (final s in _trending)
++                  InkWell(
++                    borderRadius: BorderRadius.circular(20),
++                    onTap: () {
++                      _controller.text = s;
++                      _search(s);
++                    },
++                    child: Container(
++                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
++                      decoration: BoxDecoration(
++                        color: AppColors.soft,
++                        borderRadius: BorderRadius.circular(20),
++                        border: Border.all(color: AppColors.border),
++                      ),
++                      child: Row(
++                        mainAxisSize: MainAxisSize.min,
++                        children: [
++                          const Icon(Icons.trending_up_rounded, size: 16, color: Color(0xFFE77600)),
++                          const SizedBox(width: 5),
++                          Text(s, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500)),
++                        ],
++                      ),
++                    ),
++                  ),
++              ],
++            ),
++          ],
++        ),
++      ),
++    ],
++  );
++
+   Widget _body() {
+     if (_loading && _products.isEmpty) return const LoadingView();
+     if (_error != null) return ErrorView(message: _error!, onRetry: () => _search(_controller.text));
+-    if (_query.isEmpty) {
+-      return Center(
+-        child: Text(tr('اكتب اسم المنتج أو العلامة التجارية'), style: TextStyle(color: AppColors.muted)),
+-      );
+-    }
++    if (_query.isEmpty) return _suggestions();
+     if (_products.isEmpty && _categories.isEmpty) {
+       return Center(
+         child: Text(tr('لا توجد نتائج لـ «{0}»', [_query]), style: TextStyle(color: AppColors.muted, fontSize: 15)),
+       );
+     }
++    final list = _filter.apply(_products);
+     return ListView(
+       children: [
+         if (_loading) LinearProgressIndicator(color: AppColors.orange, minHeight: 2),
+-        if (_categories.isNotEmpty)
+-          Padding(
+-            padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+-            child: Wrap(
+-              spacing: 8,
+-              runSpacing: 8,
+-              children: [
+-                for (final c in _categories)
+-                  ActionChip(
+-                    avatar: const Icon(Icons.category_outlined, size: 18),
+-                    label: Text(toS(c['name'])),
+-                    onPressed: () => openListing(context, ListingKind.category, toS(c['slug']), title: toS(c['name'])),
++        Container(
++          color: AppColors.card,
++          padding: const EdgeInsets.only(bottom: 10),
++          child: Column(
++            crossAxisAlignment: CrossAxisAlignment.stretch,
++            children: [
++              FilterBar(count: list.length, filter: _filter, all: _products, onChanged: () => setState(() {})),
++              if (_categories.isNotEmpty)
++                SizedBox(
++                  height: 44,
++                  child: ListView(
++                    scrollDirection: Axis.horizontal,
++                    padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
++                    children: [
++                      for (final c in _categories)
++                        Padding(
++                          padding: const EdgeInsetsDirectional.only(end: 8),
++                          child: InkWell(
++                            borderRadius: BorderRadius.circular(20),
++                            onTap: () => openListing(context, ListingKind.category, toS(c['slug']), title: toS(c['name'])),
++                            child: Container(
++                              padding: const EdgeInsets.symmetric(horizontal: 12),
++                              alignment: Alignment.center,
++                              decoration: BoxDecoration(
++                                borderRadius: BorderRadius.circular(20),
++                                border: Border.all(color: AppColors.border),
++                              ),
++                              child: Text(toS(c['name']), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
++                            ),
++                          ),
++                        ),
++                    ],
+                   ),
+-              ],
+-            ),
++                ),
++            ],
+           ),
+-        FilterBar(
+-          count: _filter.apply(_products).length,
+-          filter: _filter,
+-          all: _products,
+-          onChanged: () => setState(() {}),
+         ),
+-        ProductGrid(products: _filter.apply(_products), shrink: true),
++        Padding(
++          padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
++          child: Text(
++            tr('النتائج'),
++            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
++          ),
++        ),
++        for (final p in list) _ResultRow(product: p),
++        const SizedBox(height: 16),
+       ],
+     );
+   }
+ }
++
++/// نتيجة بحث بأسلوب أمازون: الصورة في جهة والتفاصيل في الجهة الثانية، وزر «أضف إلى السلة»
++class _ResultRow extends StatelessWidget {
++  const _ResultRow({required this.product});
++  final Product product;
++
++  @override
++  Widget build(BuildContext context) {
++    final p = product;
++    return Container(
++      margin: const EdgeInsets.fromLTRB(8, 0, 8, 8),
++      decoration: BoxDecoration(color: AppColors.card, borderRadius: BorderRadius.circular(8)),
++      clipBehavior: Clip.antiAlias,
++      child: InkWell(
++        onTap: () => openProduct(context, p.slug, preview: p),
++        child: IntrinsicHeight(
++          child: Row(
++            crossAxisAlignment: CrossAxisAlignment.stretch,
++            children: [
++              Container(
++                width: 140,
++                color: const Color(0xFFF3F4F4),
++                padding: const EdgeInsets.all(14),
++                child: Stack(
++                  children: [
++                    Positioned.fill(child: NetImage(p.image)),
++                    if (p.onSale)
++                      Container(
++                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
++                        decoration: BoxDecoration(color: const Color(0xFFCC0C39), borderRadius: BorderRadius.circular(3)),
++                        child: Text(
++                          tr('خصم {0}%', ['${p.discountPercent}']),
++                          style: const TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w700, height: 1.4),
++                        ),
++                      ),
++                  ],
++                ),
++              ),
++              Expanded(
++                child: Padding(
++                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
++                  child: Column(
++                    crossAxisAlignment: CrossAxisAlignment.start,
++                    children: [
++                      Text(
++                        p.name,
++                        maxLines: 2,
++                        overflow: TextOverflow.ellipsis,
++                        style: const TextStyle(fontSize: 14.5, height: 1.4, fontWeight: FontWeight.w500),
++                      ),
++                      const SizedBox(height: 4),
++                      Stars(avg: p.ratingAvg ?? 4.5, count: p.ratingCount, size: 14),
++                      const SizedBox(height: 6),
++                      AmazonPrice(price: p.price, old: p.onSale ? p.old : null, size: 22),
++                      const SizedBox(height: 6),
++                      Text.rich(
++                        TextSpan(
++                          style: TextStyle(fontSize: 12.5, color: AppColors.text, height: 1.3),
++                          children: [
++                            TextSpan(text: tr('التوصيل ')),
++                            TextSpan(text: tr('غداً'), style: const TextStyle(fontWeight: FontWeight.w700)),
++                            TextSpan(text: tr(' داخل الكويت')),
++                          ],
++                        ),
++                      ),
++                      const SizedBox(height: 10),
++                      if (p.canBuy)
++                        SizedBox(
++                          height: 36,
++                          width: double.infinity,
++                          child: FilledButton(
++                            style: FilledButton.styleFrom(
++                              minimumSize: const Size(0, 36),
++                              padding: EdgeInsets.zero,
++                              textStyle: const TextStyle(fontFamily: 'Ember', fontSize: 13.5, fontWeight: FontWeight.w600),
++                            ),
++                            onPressed: () {
++                              if (context.read<Cart>().add(p, 1) > 0) CartPopup.show(context, product: p);
++                            },
++                            child: Text(tr('أضف إلى السلة')),
++                          ),
++                        ),
++                    ],
++                  ),
++                ),
++              ),
++            ],
++          ),
++        ),
++      ),
++    );
++  }
++}
+diff -ruN '--exclude=main.dart' '--exclude=config.dart' a/lib/widgets/bottom_bar.dart b/lib/widgets/bottom_bar.dart
+--- a/lib/widgets/bottom_bar.dart	2026-12-12 10:34:46.734782456 +0000
++++ b/lib/widgets/bottom_bar.dart	2026-12-13 20:16:57.226861631 +0000
+@@ -27,7 +27,7 @@
+     return Container(
+       decoration: BoxDecoration(
+         color: AppColors.card,
+-        border: Border(top: BorderSide(color: AppColors.border)),
++        boxShadow: const [BoxShadow(color: Color(0x1F000000), blurRadius: 8, offset: Offset(0, -1))],
+       ),
+       child: SafeArea(
+         top: false,
+@@ -56,9 +56,9 @@
+ 
+   @override
+   Widget build(BuildContext context) {
+-    final active = AppColors.link;
+-    final color = selected ? active : AppColors.text;
+-    final icon = Icon(selected ? item.selectedIcon : item.icon, size: 26, color: color);
++    const active = Color(0xFF007185);
++    final color = selected ? active : const Color(0xFF0F1111);
++    final icon = Icon(selected ? item.selectedIcon : item.icon, size: 25, color: color);
+     return Semantics(
+       selected: selected,
+       button: true,
+@@ -74,8 +74,8 @@
+             AnimatedContainer(
+               duration: const Duration(milliseconds: 200),
+               curve: Curves.easeOutCubic,
+-              width: selected ? 46 : 0,
+-              height: 3,
++              width: selected ? 52 : 0,
++              height: 4,
+               decoration: BoxDecoration(
+                 color: active,
+                 borderRadius: const BorderRadius.vertical(bottom: Radius.circular(3)),
+@@ -94,7 +94,7 @@
+                     fontSize: 11,
+                     height: 1.2,
+                     color: color,
+-                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
++                    fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
+                   ),
+                 ),
+               ],
+@@ -106,7 +106,7 @@
+   }
+ }
+ 
+-/// أيقونة السلة والعدد فوق السلة باللون البرتقالي، مع نبضة عند تغيّر العدد
++/// أيقونة السلة بأسلوب أمازون: العدد برتقالي داخل السلة نفسها
+ class _CartIcon extends StatelessWidget {
+   const _CartIcon({required this.icon, required this.count});
+ 
+@@ -115,7 +115,7 @@
+ 
+   @override
+   Widget build(BuildContext context) => SizedBox(
+-    width: 34,
++    width: 36,
+     height: 28,
+     child: Stack(
+       clipBehavior: Clip.none,
+@@ -124,16 +124,20 @@
+         Positioned(bottom: 0, child: icon),
+         if (count > 0)
+           Positioned(
+-            top: -7,
++            top: -3,
+             child: TweenAnimationBuilder<double>(
+               key: ValueKey(count),
+               tween: Tween(begin: 1.6, end: 1),
+               duration: const Duration(milliseconds: 380),
+               curve: Curves.elasticOut,
+               builder: (_, s, child) => Transform.scale(scale: s, child: child),
+-              child: Text(
+-                count > 99 ? '99+' : '$count',
+-                style: TextStyle(color: AppColors.orange, fontSize: 13, fontWeight: FontWeight.w700, height: 1.2),
++              child: Container(
++                padding: const EdgeInsets.symmetric(horizontal: 5),
++                decoration: BoxDecoration(color: const Color(0xFFF08804), borderRadius: BorderRadius.circular(9)),
++                child: Text(
++                  count > 99 ? '99+' : '$count',
++                  style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w700, height: 1.45),
++                ),
+               ),
+             ),
+           ),
+diff -ruN '--exclude=main.dart' '--exclude=config.dart' a/lib/widgets/common.dart b/lib/widgets/common.dart
+--- a/lib/widgets/common.dart	2026-12-13 19:22:27.096802023 +0000
++++ b/lib/widgets/common.dart	2026-12-13 20:25:49.091380982 +0000
+@@ -103,7 +103,7 @@
+   );
+ }
+ 
+-/// عنوان قسم مع زر «عرض الكل»
++/// عنوان قسم بأسلوب أمازون: عنوان عريض بدون زخارف، ورابط «عرض الكل» بلون الرابط
+ class SectionHeader extends StatelessWidget {
+   const SectionHeader({super.key, required this.title, this.onMore});
+ 
+@@ -112,33 +112,25 @@
+ 
+   @override
+   Widget build(BuildContext context) => Padding(
+-    padding: const EdgeInsets.fromLTRB(14, 16, 14, 4),
++    padding: const EdgeInsets.fromLTRB(12, 14, 12, 8),
+     child: Row(
+       crossAxisAlignment: CrossAxisAlignment.center,
+       children: [
+-        // خط برتقالي صغير بجانب العنوان
+-        Container(
+-          width: 4,
+-          height: 18,
+-          decoration: BoxDecoration(color: AppColors.orange, borderRadius: BorderRadius.circular(2)),
+-        ),
+-        const SizedBox(width: 8),
+         Expanded(
+           child: Text(
+             title,
+             maxLines: 1,
+             overflow: TextOverflow.ellipsis,
+-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, height: 1.3),
++            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, height: 1.3, color: AppColors.text),
+           ),
+         ),
+-        // «عرض الكل»: كبسولة برتقالية مع دائرة سهم (تصميم 1، اعتمده المالك)
+         if (onMore != null) MoreButton(onTap: onMore!),
+       ],
+     ),
+   );
+ }
+ 
+-/// زر «عرض الكل» / «عرض المزيد»: كبسولة بيضاء بظل خفيف، الكلام غامق والسهم برتقالي (تصميم 2، اعتمده المالك)
++/// «عرض الكل» / «عرض المزيد»: رابط أمازون (أزرق مخضر) مع سهم صغير
+ class MoreButton extends StatelessWidget {
+   const MoreButton({super.key, required this.onTap, this.label = 'عرض الكل'});
+ 
+@@ -146,28 +138,20 @@
+   final String label;
+ 
+   @override
+-  Widget build(BuildContext context) => Material(
+-    color: AppColors.card,
+-    elevation: 2,
+-    shadowColor: const Color(0x33000000),
+-    shape: const StadiumBorder(),
+-    child: InkWell(
+-      customBorder: const StadiumBorder(),
+-      onTap: onTap,
+-      child: Padding(
+-        padding: const EdgeInsetsDirectional.fromSTEB(14, 7, 10, 7),
+-        child: Row(
+-          mainAxisSize: MainAxisSize.min,
+-          children: [
+-            Text(
+-              tr(label),
+-              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppColors.text, height: 1.3),
+-            ),
+-            const SizedBox(width: 6),
+-            // arrow_forward ينعكس تلقائياً: يشير لليسار بالعربي ولليمين بالإنجليزي
+-            Icon(Icons.arrow_forward_rounded, size: 16, color: AppColors.orange),
+-          ],
+-        ),
++  Widget build(BuildContext context) => InkWell(
++    onTap: onTap,
++    borderRadius: BorderRadius.circular(6),
++    child: Padding(
++      padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
++      child: Row(
++        mainAxisSize: MainAxisSize.min,
++        children: [
++          Text(
++            tr(label),
++            style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: AppColors.link, height: 1.3),
++          ),
++          Icon(Icons.chevron_right_rounded, size: 18, color: AppColors.link),
++        ],
+       ),
+     ),
+   );
+diff -ruN '--exclude=main.dart' '--exclude=config.dart' a/lib/widgets/forms.dart b/lib/widgets/forms.dart
+--- a/lib/widgets/forms.dart	2026-12-13 13:01:45.466318976 +0000
++++ b/lib/widgets/forms.dart	2026-12-13 20:20:35.049497563 +0000
+@@ -26,10 +26,10 @@
+ 
+ /// ===== تصميم الحقول مثل المتجر أونلاين =====
+ /// ارتفاع 48، حدود #C4C8C8 بزوايا 10، ظل خفيف، وعند الكتابة حدود برتقالية مع هالة ناعمة
+-const _fieldBorder = Color(0xFFC4C8C8);
+-const _fieldFocus = Color(0xFFE77600);
++const _fieldBorder = Color(0xFF888C8C);
++const _fieldFocus = Color(0xFF007185);
+ const _fieldError = Color(0xFFCC0C39);
+-const _fieldRadius = 10.0;
++const _fieldRadius = 8.0;
+ 
+ /// حدود الحقل مع ظل خفيف، وهالة ملوّنة حوله عند التركيز أو الخطأ
+ class SiteBorder extends OutlineInputBorder {
+@@ -59,12 +59,18 @@
+   }) {
+     final r = borderRadius.toRRect(rect);
+     // ظل خفيف تحت الحقل
++    // ظل داخلي خفيف أعلى الحقل (مثل حقول أمازون)
++    canvas.save();
++    canvas.clipRRect(r);
+     canvas.drawRRect(
+-      r.shift(const Offset(0, 1)),
++      r.shift(const Offset(0, -1)).inflate(1),
+       Paint()
+-        ..color = const Color(0x14000000)
+-        ..maskFilter = const MaskFilter.blur(BlurStyle.outer, 2.5),
++        ..style = PaintingStyle.stroke
++        ..strokeWidth = 3
++        ..color = const Color(0x12000000)
++        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.5),
+     );
++    canvas.restore();
+     // الهالة (مثل box-shadow: 0 0 0 3px في الموقع)
+     if (glow != null) {
+       canvas.drawRRect(
+@@ -96,14 +102,14 @@
+       filled: true,
+       fillColor: AppColors.card,
+       isDense: true,
+-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
++      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
+       suffixIcon: suffix,
+       suffixIconConstraints: suffixConstraints,
+       border: const SiteBorder(borderSide: BorderSide(color: _fieldBorder)),
+       enabledBorder: const SiteBorder(borderSide: BorderSide(color: _fieldBorder)),
+       focusedBorder: const SiteBorder(
+         borderSide: BorderSide(color: _fieldFocus, width: 1.4),
+-        glow: Color(0x38E47911),
++        glow: Color(0xFFC8F3FA),
+       ),
+       errorBorder: const SiteBorder(borderSide: BorderSide(color: _fieldError)),
+       focusedErrorBorder: const SiteBorder(
+@@ -120,7 +126,7 @@
+   @override
+   Widget build(BuildContext context) => Padding(
+     padding: const EdgeInsets.only(bottom: 6),
+-    child: Text(text, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, height: 1.3)),
++    child: Text(text, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, height: 1.3)),
+   );
+ }
+ 
+diff -ruN '--exclude=main.dart' '--exclude=config.dart' a/lib/widgets/home_slider.dart b/lib/widgets/home_slider.dart
+--- a/lib/widgets/home_slider.dart	2026-12-12 21:17:48.734006142 +0000
++++ b/lib/widgets/home_slider.dart	2026-12-13 20:16:16.189327532 +0000
+@@ -121,9 +121,6 @@
+     final w = MediaQuery.sizeOf(context).width;
+     final n = _slides.length;
+     return Container(
+-      decoration: const BoxDecoration(
+-        boxShadow: [BoxShadow(color: Color(0x24000000), blurRadius: 10, offset: Offset(0, 3))],
+-      ),
+       child: AspectRatio(
+         aspectRatio: _ratio(w),
+         child: Listener(
+@@ -149,9 +146,27 @@
+                   },
+                 ),
+               ),
++              // تلاشي أسفل البانر إلى لون الصفحة (مثل أمازون) — البطاقات تطلع فوقه
++              Positioned(
++                left: 0,
++                right: 0,
++                bottom: 0,
++                height: 90,
++                child: IgnorePointer(
++                  child: DecoratedBox(
++                    decoration: BoxDecoration(
++                      gradient: LinearGradient(
++                        begin: Alignment.topCenter,
++                        end: Alignment.bottomCenter,
++                        colors: [AppColors.page.withValues(alpha: 0), AppColors.page],
++                      ),
++                    ),
++                  ),
++                ),
++              ),
+               if (n > 1)
+                 Positioned(
+-                  bottom: 8,
++                  top: 10,
+                   left: 0,
+                   right: 0,
+                   child: Row(
+@@ -172,12 +187,11 @@
+                             padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 6),
+                             child: AnimatedContainer(
+                               duration: const Duration(milliseconds: 250),
+-                              width: i == _index ? 20 : 8,
+-                              height: 8,
++                              width: i == _index ? 16 : 6,
++                              height: 6,
+                               decoration: BoxDecoration(
+-                                color: i == _index ? AppColors.accent : Colors.white.withValues(alpha: 0.75),
+-                                borderRadius: BorderRadius.circular(4),
+-                                boxShadow: const [BoxShadow(color: Color(0x40000000), blurRadius: 3)],
++                                color: i == _index ? Colors.white : Colors.white.withValues(alpha: 0.5),
++                                borderRadius: BorderRadius.circular(3),
+                               ),
+                             ),
+                           ),
+@@ -206,9 +220,9 @@
+     final w = MediaQuery.sizeOf(context).width;
+     final n = cards.length;
+     final cols = math.min(n, w >= 1024 ? 4 : (w >= 600 ? 3 : 2));
+-    const gap = 10.0;
++    const gap = 8.0;
+     return Padding(
+-      padding: const EdgeInsets.fromLTRB(10, 10, 10, 0),
++      padding: const EdgeInsets.fromLTRB(8, 0, 8, 0),
+       child: LayoutBuilder(
+         builder: (context, c) {
+           final cardW = (c.maxWidth - gap * (cols - 1)) / cols;
+@@ -242,8 +256,12 @@
+     final link = toS(card['link']);
+     final perRow = wide ? 4 : 2;
+     return Container(
+-      padding: const EdgeInsets.all(10),
+-      decoration: BoxDecoration(color: AppColors.card, borderRadius: BorderRadius.circular(8)),
++      padding: const EdgeInsets.fromLTRB(10, 10, 10, 8),
++      decoration: BoxDecoration(
++        color: AppColors.card,
++        borderRadius: BorderRadius.circular(8),
++        boxShadow: const [BoxShadow(color: Color(0x1A000000), blurRadius: 6, offset: Offset(0, 2))],
++      ),
+       child: Column(
+         crossAxisAlignment: CrossAxisAlignment.start,
+         children: [
+@@ -251,7 +269,7 @@
+             toS(card['title']),
+             maxLines: 2,
+             overflow: TextOverflow.ellipsis,
+-            style: TextStyle(fontSize: wide ? 18 : 15, fontWeight: FontWeight.w700, height: 1.35),
++            style: TextStyle(fontSize: wide ? 18 : 15.5, fontWeight: FontWeight.w700, height: 1.3),
+           ),
+           const SizedBox(height: 8),
+           LayoutBuilder(
+@@ -267,7 +285,7 @@
+           ),
+           if (link.isNotEmpty)
+             Padding(
+-              padding: const EdgeInsets.only(top: 10),
++              padding: const EdgeInsets.only(top: 6),
+               child: MoreButton(onTap: () => openLink(context, link), label: 'عرض المزيد'),
+             ),
+         ],
+diff -ruN '--exclude=main.dart' '--exclude=config.dart' a/lib/widgets/product_card.dart b/lib/widgets/product_card.dart
+--- a/lib/widgets/product_card.dart	2026-12-13 19:22:27.096802023 +0000
++++ b/lib/widgets/product_card.dart	2026-12-13 20:18:47.573771247 +0000
+@@ -10,7 +10,8 @@
+ import 'common.dart';
+ import 'favorite_button.dart';
+ 
+-/// بطاقة منتج: الصورة، الاسم، السعر، وزر الإضافة للسلة
++/// بطاقة منتج مصغّرة بأسلوب أمازون: الصورة على مربع رمادي فاتح، عنوان سطرين، نجوم،
++/// السعر (العدد كبير والكسر والعملة صغيرة)، وزر «أضف» كبسولة صفراء بجانب السعر
+ class ProductCard extends StatelessWidget {
+   const ProductCard({super.key, required this.product});
+ 
+@@ -19,160 +20,197 @@
+   @override
+   Widget build(BuildContext context) {
+     final p = product;
+-    // تصميم B (اعتمده المالك): زوايا ناعمة وظل خفيف، الصورة داخل مربع فاتح،
+-    // سعر كبير والعملة صغيرة، وزر السلة الأصفر بجانب السعر (يسار بالعربي)
+     return Material(
+       color: AppColors.card,
+-      borderRadius: BorderRadius.circular(16),
+-      elevation: 1.5,
+-      shadowColor: const Color(0x22000000),
++      borderRadius: BorderRadius.circular(8),
+       clipBehavior: Clip.antiAlias,
+       child: InkWell(
+         onTap: () => openProduct(context, p.slug, preview: p),
+-        child: Padding(
+-          padding: const EdgeInsets.all(7),
+-          child: Column(
+-            crossAxisAlignment: CrossAxisAlignment.stretch,
+-            children: [
+-              Expanded(
+-                child: Stack(
+-                  children: [
+-                    Positioned.fill(
++        child: Column(
++          crossAxisAlignment: CrossAxisAlignment.stretch,
++          children: [
++            Expanded(
++              child: Stack(
++                children: [
++                  Positioned.fill(
++                    child: Container(
++                      color: const Color(0xFFF3F4F4),
++                      padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
++                      child: NetImage(p.image),
++                    ),
++                  ),
++                  if (p.onSale)
++                    PositionedDirectional(
++                      top: 0,
++                      start: 0,
+                       child: Container(
+-                        // خلفية بيضاء مثل صور المنتجات نفسها (حتى ما يظهر مربع أبيض داخل مربع رمادي)،
+-                        // وتبقى بيضاء في الوضع الليلي
+-                        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
+-                        clipBehavior: Clip.antiAlias,
+-                        padding: const EdgeInsets.all(8),
+-                        child: NetImage(p.image),
++                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
++                        decoration: const BoxDecoration(
++                          color: Color(0xFFCC0C39),
++                          borderRadius: BorderRadiusDirectional.only(bottomEnd: Radius.circular(6)),
++                        ),
++                        child: Text(
++                          tr('خصم {0}%', ['${p.discountPercent}']),
++                          style: const TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w700, height: 1.35),
++                        ),
+                       ),
+                     ),
+-                    if (p.onSale)
+-                      PositionedDirectional(
+-                        top: 6,
+-                        start: 6,
+-                        child: Container(
+-                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+-                          decoration: BoxDecoration(color: AppColors.sale, borderRadius: BorderRadius.circular(20)),
+-                          child: Text(
+-                            tr('خصم {0}%', ['${p.discountPercent}']),
+-                            style: const TextStyle(
+-                              color: Colors.white,
+-                              fontSize: 10.5,
+-                              fontWeight: FontWeight.w700,
+-                              height: 1.2,
+-                            ),
+-                          ),
++                  if (p.isPreorder)
++                    PositionedDirectional(
++                      bottom: 6,
++                      start: 6,
++                      child: Container(
++                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
++                        decoration: BoxDecoration(color: const Color(0xFF232F3E), borderRadius: BorderRadius.circular(3)),
++                        child: Text(
++                          tr('حجز مسبق'),
++                          style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w600, height: 1.4),
+                         ),
+                       ),
+-                    if (p.isPreorder)
+-                      PositionedDirectional(
+-                        bottom: 6,
+-                        start: 6,
+-                        child: Container(
+-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+-                          decoration: BoxDecoration(color: AppColors.warn, borderRadius: BorderRadius.circular(20)),
+-                          child: Text(
+-                            tr('حجز مسبق'),
+-                            style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700),
+-                          ),
+-                        ),
+-                      )
+-                    else if (!p.inStock)
+-                      Positioned.fill(
+-                        child: Container(
+-                          decoration: BoxDecoration(
+-                            color: Colors.white.withValues(alpha: 0.6),
+-                            borderRadius: BorderRadius.circular(12),
+-                          ),
+-                          alignment: Alignment.center,
+-                          child: Text(
+-                            tr('نفدت الكمية'),
+-                            style: const TextStyle(fontWeight: FontWeight.w700, color: Color(0xFFCC0C39)),
+-                          ),
++                    )
++                  else if (!p.inStock)
++                    Positioned.fill(
++                      child: Container(
++                        color: Colors.white.withValues(alpha: 0.6),
++                        alignment: Alignment.center,
++                        child: Text(
++                          tr('نفدت الكمية'),
++                          style: const TextStyle(fontWeight: FontWeight.w700, color: Color(0xFFCC0C39)),
+                         ),
+                       ),
+-                    PositionedDirectional(top: 4, end: 4, child: FavoriteButton(product: p, size: 30)),
+-                  ],
+-                ),
++                    ),
++                  PositionedDirectional(top: 2, end: 2, child: FavoriteButton(product: p, size: 28)),
++                ],
+               ),
+-              Padding(
+-                padding: const EdgeInsets.fromLTRB(3, 8, 3, 0),
+-                child: Column(
+-                  crossAxisAlignment: CrossAxisAlignment.start,
+-                  children: [
+-                    SizedBox(
+-                      height: 34,
+-                      child: Text(
+-                        p.name,
+-                        maxLines: 2,
+-                        overflow: TextOverflow.ellipsis,
+-                        style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, height: 1.35),
+-                      ),
++            ),
++            Padding(
++              padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
++              child: Column(
++                crossAxisAlignment: CrossAxisAlignment.start,
++                children: [
++                  SizedBox(
++                    height: 34,
++                    child: Text(
++                      p.name,
++                      maxLines: 2,
++                      overflow: TextOverflow.ellipsis,
++                      style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500, height: 1.35, color: AppColors.text),
+                     ),
+-                    const SizedBox(height: 4),
+-                    SizedBox(
+-                      height: 40,
+-                      child: Row(
+-                        children: [
+-                          Expanded(child: _CardPrice(product: p)),
+-                          if (p.canBuy) _AddButton(product: p),
+-                        ],
+-                      ),
++                  ),
++                  const SizedBox(height: 2),
++                  Stars(avg: p.ratingAvg ?? 0, count: p.ratingCount),
++                  const SizedBox(height: 4),
++                  SizedBox(
++                    height: 36,
++                    child: Row(
++                      crossAxisAlignment: CrossAxisAlignment.center,
++                      children: [
++                        Expanded(child: _CardPrice(product: p)),
++                        if (p.canBuy) _AddButton(product: p),
++                      ],
+                     ),
+-                  ],
+-                ),
++                  ),
++                ],
+               ),
+-            ],
+-          ),
++            ),
++          ],
+         ),
+       ),
+     );
+   }
+ }
+ 
+-/// سعر البطاقة: الرقم كبير والعملة صغيرة، والسعر القديم مشطوب تحته
+-class _CardPrice extends StatelessWidget {
+-  const _CardPrice({required this.product});
++/// نجوم التقييم (برتقالي أمازون) وعدد التقييمات بلون الرابط
++class Stars extends StatelessWidget {
++  const Stars({super.key, required this.avg, required this.count, this.size = 13});
++
++  final double avg;
++  final int count;
++  final double size;
+ 
+-  final Product product;
++  @override
++  Widget build(BuildContext context) => SizedBox(
++    height: size + 3,
++    child: Row(
++      children: [
++        for (var i = 1; i <= 5; i++)
++          Icon(
++            avg >= i - 0.25
++                ? Icons.star_rounded
++                : (avg >= i - 0.75 ? Icons.star_half_rounded : Icons.star_outline_rounded),
++            size: size,
++            color: const Color(0xFFFFA41C),
++          ),
++        const SizedBox(width: 4),
++        Text(
++          count > 0 ? '$count' : tr('جديد'),
++          style: TextStyle(fontSize: size - 1.5, color: AppColors.link, height: 1.1),
++        ),
++      ],
++    ),
++  );
++}
++
++/// سعر أمازون: الجزء الصحيح كبير، والكسر والعملة صغيرة مرفوعة، والسعر القديم مشطوب تحته
++class AmazonPrice extends StatelessWidget {
++  const AmazonPrice({super.key, required this.price, this.old, this.size = 18});
++
++  final double price;
++  final double? old;
++  final double size;
+ 
+   @override
+   Widget build(BuildContext context) {
+-    final p = product;
+-    final color = p.onSale ? AppColors.sale : AppColors.text;
++    final s = price.toStringAsFixed(3).split('.');
++    final sale = old != null && old! > price;
++    final small = TextStyle(fontSize: size * 0.55, fontWeight: FontWeight.w600, color: AppColors.text, height: 1);
+     return Column(
+       crossAxisAlignment: CrossAxisAlignment.start,
+-      mainAxisAlignment: MainAxisAlignment.center,
++      mainAxisSize: MainAxisSize.min,
+       children: [
+         FittedBox(
+           fit: BoxFit.scaleDown,
+           alignment: AlignmentDirectional.centerStart,
+-          child: Text.rich(
+-            TextSpan(
+-              children: [
+-                TextSpan(
+-                  text: p.price.toStringAsFixed(3),
+-                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: color, height: 1.1),
+-                ),
+-                TextSpan(
+-                  text: L.en ? ' KWD' : ' د.ك',
+-                  style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: color),
+-                ),
+-              ],
+-            ),
++          child: Row(
++            crossAxisAlignment: CrossAxisAlignment.start,
++            textDirection: TextDirection.ltr,
++            children: [
++              Text(s[0], textDirection: TextDirection.ltr, style: TextStyle(fontSize: size, fontWeight: FontWeight.w600, color: AppColors.text, height: 1)),
++              Padding(padding: const EdgeInsets.only(top: 1), child: Text('.${s[1]}', style: small, textDirection: TextDirection.ltr)),
++              Padding(padding: const EdgeInsets.only(top: 1, left: 3), child: Text(L.en ? 'KWD' : 'د.ك', style: small)),
++            ],
+           ),
+         ),
+-        if (p.onSale)
+-          Text(
+-            kwd(p.old!),
+-            style: TextStyle(fontSize: 11, color: AppColors.muted, decoration: TextDecoration.lineThrough, height: 1.3),
++        if (sale)
++          Padding(
++            padding: const EdgeInsets.only(top: 2),
++            child: Text(
++              kwd(old!),
++              style: TextStyle(
++                fontSize: size * 0.58,
++                color: AppColors.muted,
++                decoration: TextDecoration.lineThrough,
++                height: 1.1,
++              ),
++            ),
+           ),
+       ],
+     );
+   }
+ }
+ 
++class _CardPrice extends StatelessWidget {
++  const _CardPrice({required this.product});
++
++  final Product product;
++
++  @override
++  Widget build(BuildContext context) => Align(
++    alignment: AlignmentDirectional.centerStart,
++    child: AmazonPrice(price: product.price, old: product.onSale ? product.old : null),
++  );
++}
++
+ /// زر الإضافة للسلة مع حركة: ينضغط الزر، تطير أيقونة السلة للأعلى، تنتشر حلقة حوله،
+ /// وتظهر علامة ✓ بارتداد ثم يرجع لشكله (اللون نفسه بدون أرقام — طلب المالك)
+ class _AddButton extends StatefulWidget {
+@@ -185,46 +223,9 @@
+ }
+ 
+ const _yellow = Color(0xFFFFD814);
+-const _yellowDark = Color(0xFFF7CA00);
+-
+-/// أيقونة السلة مع دائرة «+» صغيرة في زاويتها
+-class _CartGlyph extends StatelessWidget {
+-  const _CartGlyph();
+-
+-  @override
+-  Widget build(BuildContext context) => SizedBox(
+-    width: 28,
+-    height: 26,
+-    child: Stack(
+-      clipBehavior: Clip.none,
+-      children: [
+-        const Positioned(
+-          left: 0,
+-          bottom: 0,
+-          child: Icon(Icons.shopping_cart_outlined, size: 23, color: Color(0xFF0F1111)),
+-        ),
+-        Positioned(
+-          right: -1,
+-          top: -2,
+-          child: Container(
+-            width: 13,
+-            height: 13,
+-            decoration: BoxDecoration(
+-              color: const Color(0xFF0F1111),
+-              shape: BoxShape.circle,
+-              border: Border.all(color: _yellow, width: 1.5),
+-            ),
+-            alignment: Alignment.center,
+-            child: const Icon(Icons.add_rounded, size: 10, color: _yellow),
+-          ),
+-        ),
+-      ],
+-    ),
+-  );
+-}
+ 
+ class _AddButtonState extends State<_AddButton> with SingleTickerProviderStateMixin {
+-  static const double _size = 38;
++  static const double _size = 30;
+   late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1400));
+   bool _down = false;
+ 
+@@ -244,90 +245,46 @@
+     }
+   }
+ 
+-  /// قيمة من 0 إلى 1 داخل جزء من مدة الحركة
+-  double _seg(double t, double a, double b, [Curve curve = Curves.linear]) =>
+-      curve.transform(((t - a) / (b - a)).clamp(0.0, 1.0));
+-
+   @override
+   Widget build(BuildContext context) {
++    // كبسولة صفراء صغيرة «أضف» بأيقونة السلة؛ بعد الإضافة تتحول لعلامة ✓ خضراء لحظة
+     return GestureDetector(
+       onTapDown: (_) => setState(() => _down = true),
+       onTapCancel: () => setState(() => _down = false),
+       onTapUp: (_) => setState(() => _down = false),
+       onTap: _tap,
+       child: AnimatedScale(
+-        scale: _down ? 0.86 : 1,
++        scale: _down ? 0.92 : 1,
+         duration: const Duration(milliseconds: 110),
+         child: AnimatedBuilder(
+           animation: _c,
+           builder: (context, _) {
+-            final t = _c.value;
+-            final running = _c.isAnimating;
+-            // الحلقة تنتشر وتختفي
+-            final ring = _seg(t, 0, 0.45, Curves.easeOut);
+-            // أيقونة السلة تطير للأعلى وتختفي
+-            final fly = _seg(t, 0, 0.3, Curves.easeIn);
+-            // علامة ✓ تظهر بارتداد ثم تختفي، والسلة ترجع
+-            final check = running ? _seg(t, 0.2, 0.45, Curves.elasticOut) * (1 - _seg(t, 0.8, 1)) : 0.0;
+-            final back = running ? _seg(t, 0.8, 1, Curves.easeOutBack) : 1.0;
+-            // ارتداد الزر نفسه
+-            final bump = running ? 1 + 0.18 * Curves.easeOut.transform(1 - (_seg(t, 0.15, 0.5) - 0.5).abs() * 2) : 1.0;
+-            return SizedBox(
+-              width: _size,
++            final done = _c.isAnimating && _c.value < 0.85;
++            return AnimatedContainer(
++              duration: const Duration(milliseconds: 180),
+               height: _size,
+-              child: Stack(
+-                clipBehavior: Clip.none,
+-                alignment: Alignment.center,
++              padding: const EdgeInsets.symmetric(horizontal: 10),
++              decoration: BoxDecoration(
++                color: done ? const Color(0xFF067D62) : _yellow,
++                borderRadius: BorderRadius.circular(_size / 2),
++                border: Border.all(color: done ? const Color(0xFF067D62) : const Color(0xFFFCD200)),
++              ),
++              child: Row(
++                mainAxisSize: MainAxisSize.min,
+                 children: [
+-                  if (running && ring < 1)
+-                    Container(
+-                      width: _size + 24 * ring,
+-                      height: _size + 24 * ring,
+-                      decoration: BoxDecoration(
+-                        shape: BoxShape.circle,
+-                        border: Border.all(
+-                          color: _yellowDark.withValues(alpha: 1 - ring),
+-                          width: 3 * (1 - ring) + 0.5,
+-                        ),
+-                      ),
+-                    ),
+-                  Transform.scale(
+-                    scale: bump,
+-                    child: Container(
+-                      width: _size,
+-                      height: _size,
+-                      decoration: BoxDecoration(
+-                        shape: BoxShape.circle,
+-                        // أصفر أمازون مع تدرّج خفيف وإطار وظل
+-                        gradient: const LinearGradient(
+-                          begin: Alignment.topCenter,
+-                          end: Alignment.bottomCenter,
+-                          colors: [Color(0xFFFFE34F), _yellow],
+-                        ),
+-                        border: Border.all(color: _yellowDark),
+-                        boxShadow: const [BoxShadow(color: Color(0x33B38F00), blurRadius: 8, offset: Offset(0, 3))],
+-                      ),
+-                      alignment: Alignment.center,
+-                      child: Stack(
+-                        alignment: Alignment.center,
+-                        clipBehavior: Clip.none,
+-                        children: [
+-                          if (running && t < 0.3)
+-                            Transform.translate(
+-                              offset: Offset(0, -30 * fly),
+-                              child: Opacity(
+-                                opacity: 1 - fly,
+-                                child: Transform.rotate(angle: -0.5 * fly, child: const _CartGlyph()),
+-                              ),
+-                            ),
+-                          if (check > 0.01)
+-                            Transform.scale(
+-                              scale: check,
+-                              child: const Icon(Icons.check_rounded, size: 26, color: Color(0xFF0F1111)),
+-                            ),
+-                          if (!running || t >= 0.8) Transform.scale(scale: back, child: const _CartGlyph()),
+-                        ],
+-                      ),
++                  Icon(
++                    done ? Icons.check_rounded : Icons.add_shopping_cart_rounded,
++                    size: 16,
++                    color: done ? Colors.white : const Color(0xFF0F1111),
++                  ),
++                  const SizedBox(width: 4),
++                  Text(
++                    done ? tr('أُضيف') : tr('أضف'),
++                    style: TextStyle(
++                      fontSize: 12.5,
++                      fontWeight: FontWeight.w600,
++                      height: 1.1,
++                      color: done ? Colors.white : const Color(0xFF0F1111),
+                     ),
+                   ),
+                 ],
+@@ -354,12 +311,12 @@
+     return GridView.builder(
+       shrinkWrap: shrink,
+       physics: shrink ? const NeverScrollableScrollPhysics() : null,
+-      padding: const EdgeInsets.all(10),
++      padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
+       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+         crossAxisCount: cols,
+-        mainAxisSpacing: 10,
+-        crossAxisSpacing: 10,
+-        childAspectRatio: 0.66,
++        mainAxisSpacing: 8,
++        crossAxisSpacing: 8,
++        childAspectRatio: 0.78,
+       ),
+       itemCount: products.length,
+       itemBuilder: (_, i) => ProductCard(product: products[i]),
+@@ -375,13 +332,13 @@
+ 
+   @override
+   Widget build(BuildContext context) => SizedBox(
+-    height: 250,
++    height: 236,
+     child: ListView.separated(
+       scrollDirection: Axis.horizontal,
+-      padding: const EdgeInsets.fromLTRB(10, 2, 10, 6),
++      padding: const EdgeInsets.fromLTRB(8, 2, 8, 8),
+       itemCount: products.length,
+-      separatorBuilder: (_, _) => const SizedBox(width: 10),
+-      itemBuilder: (_, i) => SizedBox(width: 152, child: ProductCard(product: products[i])),
++      separatorBuilder: (_, _) => const SizedBox(width: 8),
++      itemBuilder: (_, i) => SizedBox(width: 150, child: ProductCard(product: products[i])),
+     ),
+   );
+ }
