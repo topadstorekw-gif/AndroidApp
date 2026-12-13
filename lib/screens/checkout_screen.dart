@@ -17,6 +17,7 @@ import '../core/store_settings.dart';
 import '../core/theme.dart';
 import '../widgets/common.dart';
 import '../widgets/discount_widgets.dart';
+import '../widgets/forms.dart';
 import '../widgets/order_extras.dart';
 import 'addresses_screen.dart';
 import 'auth_screen.dart';
@@ -52,6 +53,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   List<String> _allowed = ['KW'];
   List<Map<String, dynamic>> _payments = [];
   String _country = 'KW';
+  String _phoneCountry = 'KW'; // دولة رقم الجوال (قد تختلف عن دولة الشحن)
   String? _governorate;
   String? _payment;
 
@@ -99,7 +101,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   }
 
   String? get _validPhone {
-    final c = countryOf(_country);
+    final c = countryOf(_phoneCountry);
     final local = _digits(_phone.text);
     return c.validPhone(local) ? '+${c.dial}$local' : null;
   }
@@ -151,6 +153,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       _country = _allowed.contains(savedCountry) ? savedCountry : (_allowed.contains('KW') ? 'KW' : _allowed.first);
       _name.text = toS(saved['name']);
       _phone.text = toS(saved['phone_local']);
+      final pc = toS(saved['phone_country']);
+      _phoneCountry = countries.any((x) => x.code == pc) ? pc : _country;
       _email.text = toS(saved['email']);
       _city.text = toS(saved['city']);
       _area.text = toS(saved['area']);
@@ -161,8 +165,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       final gov = toS(saved['governorate']);
       _governorate = countryOf(_country).regions.contains(gov) ? gov : null;
       _pickPayment();
+      if (!mounted) return;
+      final loggedIn = context.read<Auth>().customer != null;
       setState(() => _loading = false);
-      await _prefillAccount();
+      // العميل المسجّل: بيانات حسابه وعنوانه الافتراضي أولاً (وليس بيانات آخر طلب المحفوظة في الجوال)
+      await _prefillAccount(force: loggedIn);
       _quote();
       _refreshDiscount(now: true);
     } catch (e) {
@@ -183,7 +190,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
     set(_name, c.name);
     set(_email, c.email);
-    if (c.phoneCountry == _country) set(_phone, c.phone);
+    if (c.phone.isNotEmpty && (force || _phone.text.trim().isEmpty)) {
+      _phone.text = c.phone;
+      _phoneCountry = c.phoneCountry;
+    }
     if (!force && (_area.text.trim().isNotEmpty || _street.text.trim().isNotEmpty || _house.text.trim().isNotEmpty)) {
       setState(() {});
       return;
@@ -212,6 +222,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       _governorate = toS(a['city']).isEmpty ? null : toS(a['city']);
       _name.text = toS(a['recipient']).isEmpty ? _name.text : toS(a['recipient']);
       _phone.text = toS(a['phone']);
+      _phoneCountry = code;
       _area.text = toS(a['area']);
       _block.text = toS(a['block']);
       _city.text = '';
@@ -230,7 +241,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   Future<void> _chooseAddress() async {
     final a = await Navigator.of(context)
         .push<Map<String, dynamic>>(MaterialPageRoute(builder: (_) => const AddressesScreen(pick: true)));
-    if (a != null && mounted) _applyAddress(a);
+    if (!mounted) return;
+    if (a != null) {
+      _applyAddress(a);
+    } else {
+      // رجع بدون اختيار: ربما عدّل عنوانه، فنعيد تعبئة العنوان الافتراضي الجديد
+      await _prefillAccount(force: true);
+    }
   }
 
   Future<void> _login() async {
@@ -322,7 +339,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       return;
     }
     final pickup = _isPickup;
-    final c = countryOf(_country);
     final kw = _country == 'KW';
     final local = _digits(_phone.text);
     final total = _totalOf(cart);
@@ -336,7 +352,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       'coupon': _discount.coupon != null && cart.coupon.isNotEmpty ? cart.coupon : null,
       'expected_total': total,
       'name': _name.text.trim(),
-      'phone': '+${c.dial}$local',
+      'phone': '+${countryOf(_phoneCountry).dial}$local',
       'email': _email.text.trim(),
       if (!pickup) ...{
         'governorate': _governorate,
@@ -354,6 +370,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       'country': _country,
       'name': _name.text.trim(),
       'phone_local': local,
+      'phone_country': _phoneCountry,
       'email': _email.text.trim(),
       'governorate': _governorate,
       'city': _city.text.trim(),
@@ -581,6 +598,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 if (v == null) return;
                 setState(() {
                   _country = v;
+                  if (_phone.text.trim().isEmpty) _phoneCountry = v;
                   _governorate = null;
                   _pickPayment();
                 });
@@ -590,16 +608,14 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             ),
           ),
         _field(_name, tr('الاسم الكامل'), validator: (v) => _req(v, tr('اكتب الاسم الكامل'), min: 3)),
-        _field(
-          _phone,
-          tr('رقم الجوال'),
-          hint: c.hint,
-          keyboard: TextInputType.phone,
-          dir: TextDirection.ltr,
-          prefix: Text('+${c.dial} ', textDirection: TextDirection.ltr),
-          validator: (v) => c.validPhone(_digits(v ?? ''))
-              ? null
-              : tr('رقم الجوال {0} أرقام ويبدأ بـ {1}', [c.len, c.hint.substring(0, 1)]),
+        // نفس حقل الجوال في الدخول وفتح الحساب: زر الدولة بعلمها وقائمة الدول
+        PhoneInput(
+          controller: _phone,
+          country: _phoneCountry,
+          onCountry: (v) {
+            setState(() => _phoneCountry = v);
+            _refreshDiscount(now: true);
+          },
         ),
         _field(
           _email,
