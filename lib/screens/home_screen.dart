@@ -111,9 +111,11 @@ class HomeScreen extends StatelessWidget {
       case 'brands':
         final list = brands.where((b) => b.logo.isNotEmpty).toList();
         if (list.isEmpty) return const SizedBox.shrink();
-        // على خلفية المتجر الرمادية مباشرة (بدون شريط أبيض)
-        return Padding(
-          padding: const EdgeInsets.only(top: 4, bottom: 4),
+        // العلامات على خلفية بيضاء (الشكل القديم، اختيار المالك)
+        return Container(
+          color: AppColors.card,
+          margin: const EdgeInsets.only(top: 8),
+          padding: const EdgeInsets.only(bottom: 12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
