@@ -436,45 +436,50 @@ class _ProductScreenState extends State<ProductScreen> {
     );
   }
 
+  /// شريط الشراء العائم (تصميم 1، اعتمده المالك): كبسولة بيضاء بظل فوق الصفحة،
+  /// «أضف للسلة» أصفر بتدرّج و«اشترِ الآن» داكن بلون شريط المتجر
   Widget _bottomBar(ProductDetail p) {
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.card,
-        boxShadow: [BoxShadow(color: Color(0x14000000), blurRadius: 10, offset: Offset(0, -2))],
-      ),
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
-          child: p.canBuy
-              ? Row(
-                  children: [
-                    Expanded(
-                      child: _ActionButton(
-                        icon: p.isPreorder ? Icons.event_available_outlined : Icons.add_shopping_cart_rounded,
-                        label: p.isPreorder ? tr('احجز الآن') : tr('أضف للسلة'),
-                        color: const Color(0xFFFFD814),
-                        onTap: () => _add(p, buyNow: false),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: _ActionButton(
-                        icon: Icons.bolt_rounded,
-                        label: p.isPreorder ? tr('احجز واطلب') : tr('اشترِ الآن'),
-                        color: const Color(0xFFFFA41C),
-                        onTap: () => _add(p, buyNow: true),
-                      ),
-                    ),
-                  ],
-                )
-              : _ActionButton(
-                  icon: Icons.notifications_active_outlined,
-                  label: tr('أعلمني عند التوفر'),
-                  color: AppColors.soft,
-                  onTap: () => _notify(p),
-                ),
+    return SafeArea(
+      top: false,
+      child: Container(
+        margin: const EdgeInsets.fromLTRB(12, 6, 12, 10),
+        padding: const EdgeInsets.all(6),
+        decoration: BoxDecoration(
+          color: AppColors.card,
+          borderRadius: BorderRadius.circular(30),
+          boxShadow: const [BoxShadow(color: Color(0x29000000), blurRadius: 18, offset: Offset(0, 6))],
         ),
+        child: p.canBuy
+            ? Row(
+                children: [
+                  Expanded(
+                    child: _ActionButton(
+                      icon: p.isPreorder ? Icons.event_available_outlined : Icons.add_shopping_cart_rounded,
+                      label: p.isPreorder ? tr('احجز الآن') : tr('أضف للسلة'),
+                      colors: const [Color(0xFFFFE34F), Color(0xFFFFD814)],
+                      fg: const Color(0xFF0F1111),
+                      onTap: () => _add(p, buyNow: false),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: _ActionButton(
+                      icon: Icons.bolt_rounded,
+                      label: p.isPreorder ? tr('احجز واطلب') : tr('اشترِ الآن'),
+                      colors: const [Color(0xFF2A3442), Color(0xFF131921)],
+                      fg: Colors.white,
+                      onTap: () => _add(p, buyNow: true),
+                    ),
+                  ),
+                ],
+              )
+            : _ActionButton(
+                icon: Icons.notifications_active_outlined,
+                label: tr('أعلمني عند التوفر'),
+                colors: const [Color(0xFF2A3442), Color(0xFF131921)],
+                fg: Colors.white,
+                onTap: () => _notify(p),
+              ),
       ),
     );
   }
@@ -744,37 +749,49 @@ class _BlockTitle extends StatelessWidget {
   );
 }
 
-/// زر صفحة المنتج: أيقونة + نص، بارتفاع مريح
+/// زر صفحة المنتج: كبسولة بتدرّج لوني، أيقونة + نص
 class _ActionButton extends StatelessWidget {
-  const _ActionButton({required this.icon, required this.label, required this.color, required this.onTap});
+  const _ActionButton({
+    required this.icon,
+    required this.label,
+    required this.colors,
+    required this.fg,
+    required this.onTap,
+  });
 
   final IconData icon;
   final String label;
-  final Color color;
-
-  /// لون النص حسب الخلفية (داكن على الأصفر والبرتقالي)
-  Color get _fg => color.computeLuminance() > 0.4 ? AppColors.onAccent : AppColors.text;
+  final List<Color> colors;
+  final Color fg;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) => Material(
-    color: color,
-    borderRadius: BorderRadius.circular(22),
-    child: InkWell(
-      borderRadius: BorderRadius.circular(22),
-      onTap: onTap,
-      child: SizedBox(
-        height: 44,
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, size: 19, color: _fg),
-            const SizedBox(width: 6),
-            Text(
-              label,
-              style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: _fg, height: 1.3),
-            ),
-          ],
+    shape: const StadiumBorder(),
+    clipBehavior: Clip.antiAlias,
+    child: Ink(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: colors),
+      ),
+      child: InkWell(
+        onTap: onTap,
+        child: SizedBox(
+          height: 48,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 20, color: fg),
+              const SizedBox(width: 7),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: fg, height: 1.3),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     ),

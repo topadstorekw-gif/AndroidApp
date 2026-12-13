@@ -138,7 +138,7 @@ class SectionHeader extends StatelessWidget {
   );
 }
 
-/// زر «عرض الكل» / «عرض المزيد»: كبسولة برتقالية فاتحة فيها دائرة برتقالية بسهم
+/// زر «عرض الكل» / «عرض المزيد»: كبسولة بيضاء بظل خفيف، الكلام غامق والسهم برتقالي (تصميم 2، اعتمده المالك)
 class MoreButton extends StatelessWidget {
   const MoreButton({super.key, required this.onTap, this.label = 'عرض الكل'});
 
@@ -147,27 +147,25 @@ class MoreButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-    color: AppColors.orange.withValues(alpha: 0.12),
-    shape: StadiumBorder(side: BorderSide(color: AppColors.orange.withValues(alpha: 0.35))),
+    color: AppColors.card,
+    elevation: 2,
+    shadowColor: const Color(0x33000000),
+    shape: const StadiumBorder(),
     child: InkWell(
       customBorder: const StadiumBorder(),
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsetsDirectional.fromSTEB(12, 5, 6, 5),
+        padding: const EdgeInsetsDirectional.fromSTEB(14, 7, 10, 7),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
               tr(label),
-              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppColors.orange, height: 1.3),
+              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppColors.text, height: 1.3),
             ),
             const SizedBox(width: 6),
-            Container(
-              width: 20,
-              height: 20,
-              decoration: BoxDecoration(color: AppColors.orange, shape: BoxShape.circle),
-              child: Icon(L.en ? Icons.arrow_forward_rounded : Icons.arrow_back_rounded, size: 14, color: Colors.white),
-            ),
+            // arrow_forward ينعكس تلقائياً: يشير لليسار بالعربي ولليمين بالإنجليزي
+            Icon(Icons.arrow_forward_rounded, size: 16, color: AppColors.orange),
           ],
         ),
       ),
