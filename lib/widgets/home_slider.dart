@@ -120,10 +120,7 @@ class _HomeSliderState extends State<HomeSlider> {
   Widget build(BuildContext context) {
     final w = MediaQuery.sizeOf(context).width;
     final n = _slides.length;
-    return Container(
-      decoration: const BoxDecoration(
-        boxShadow: [BoxShadow(color: Color(0x24000000), blurRadius: 10, offset: Offset(0, 3))],
-      ),
+    return SizedBox(
       child: AspectRatio(
         aspectRatio: _ratio(w),
         child: Listener(
@@ -149,9 +146,27 @@ class _HomeSliderState extends State<HomeSlider> {
                   },
                 ),
               ),
+              // تلاشي أسفل البانر إلى لون الصفحة (مثل أمازون) — البطاقات تطلع فوقه
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                height: 90,
+                child: IgnorePointer(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [AppColors.page.withValues(alpha: 0), AppColors.page],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
               if (n > 1)
                 Positioned(
-                  bottom: 8,
+                  top: 10,
                   left: 0,
                   right: 0,
                   child: Row(
@@ -172,12 +187,11 @@ class _HomeSliderState extends State<HomeSlider> {
                             padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 6),
                             child: AnimatedContainer(
                               duration: const Duration(milliseconds: 250),
-                              width: i == _index ? 20 : 8,
-                              height: 8,
+                              width: i == _index ? 16 : 6,
+                              height: 6,
                               decoration: BoxDecoration(
-                                color: i == _index ? AppColors.accent : Colors.white.withValues(alpha: 0.75),
-                                borderRadius: BorderRadius.circular(4),
-                                boxShadow: const [BoxShadow(color: Color(0x40000000), blurRadius: 3)],
+                                color: i == _index ? Colors.white : Colors.white.withValues(alpha: 0.5),
+                                borderRadius: BorderRadius.circular(3),
                               ),
                             ),
                           ),
@@ -206,9 +220,9 @@ class CategoryCardsRow extends StatelessWidget {
     final w = MediaQuery.sizeOf(context).width;
     final n = cards.length;
     final cols = math.min(n, w >= 1024 ? 4 : (w >= 600 ? 3 : 2));
-    const gap = 10.0;
+    const gap = 8.0;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(10, 10, 10, 0),
+      padding: const EdgeInsets.fromLTRB(8, 0, 8, 0),
       child: LayoutBuilder(
         builder: (context, c) {
           final cardW = (c.maxWidth - gap * (cols - 1)) / cols;
@@ -242,8 +256,12 @@ class _Card extends StatelessWidget {
     final link = toS(card['link']);
     final perRow = wide ? 4 : 2;
     return Container(
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(color: AppColors.card, borderRadius: BorderRadius.circular(8)),
+      padding: const EdgeInsets.fromLTRB(10, 10, 10, 8),
+      decoration: BoxDecoration(
+        color: AppColors.card,
+        borderRadius: BorderRadius.circular(8),
+        boxShadow: const [BoxShadow(color: Color(0x1A000000), blurRadius: 6, offset: Offset(0, 2))],
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -251,7 +269,7 @@ class _Card extends StatelessWidget {
             toS(card['title']),
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: wide ? 18 : 15, fontWeight: FontWeight.w700, height: 1.35),
+            style: TextStyle(fontSize: wide ? 18 : 15.5, fontWeight: FontWeight.w700, height: 1.3),
           ),
           const SizedBox(height: 8),
           LayoutBuilder(
@@ -267,7 +285,7 @@ class _Card extends StatelessWidget {
           ),
           if (link.isNotEmpty)
             Padding(
-              padding: const EdgeInsets.only(top: 10),
+              padding: const EdgeInsets.only(top: 6),
               child: MoreButton(onTap: () => openLink(context, link), label: 'عرض المزيد'),
             ),
         ],

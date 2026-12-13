@@ -103,7 +103,7 @@ class ErrorView extends StatelessWidget {
   );
 }
 
-/// عنوان قسم مع زر «عرض الكل»
+/// عنوان قسم بأسلوب أمازون: عنوان عريض بدون زخارف، ورابط «عرض الكل» بلون الرابط
 class SectionHeader extends StatelessWidget {
   const SectionHeader({super.key, required this.title, this.onMore});
 
@@ -112,33 +112,25 @@ class SectionHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(14, 16, 14, 4),
+    padding: const EdgeInsets.fromLTRB(12, 14, 12, 8),
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        // خط برتقالي صغير بجانب العنوان
-        Container(
-          width: 4,
-          height: 18,
-          decoration: BoxDecoration(color: AppColors.orange, borderRadius: BorderRadius.circular(2)),
-        ),
-        const SizedBox(width: 8),
         Expanded(
           child: Text(
             title,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, height: 1.3),
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, height: 1.3, color: AppColors.text),
           ),
         ),
-        // «عرض الكل»: كبسولة برتقالية مع دائرة سهم (تصميم 1، اعتمده المالك)
         if (onMore != null) MoreButton(onTap: onMore!),
       ],
     ),
   );
 }
 
-/// زر «عرض الكل» / «عرض المزيد»: كبسولة بيضاء بظل خفيف، الكلام غامق والسهم برتقالي (تصميم 2، اعتمده المالك)
+/// «عرض الكل» / «عرض المزيد»: رابط أمازون (أزرق مخضر) مع سهم صغير
 class MoreButton extends StatelessWidget {
   const MoreButton({super.key, required this.onTap, this.label = 'عرض الكل'});
 
@@ -146,28 +138,20 @@ class MoreButton extends StatelessWidget {
   final String label;
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: AppColors.card,
-    elevation: 2,
-    shadowColor: const Color(0x33000000),
-    shape: const StadiumBorder(),
-    child: InkWell(
-      customBorder: const StadiumBorder(),
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsetsDirectional.fromSTEB(14, 7, 10, 7),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              tr(label),
-              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppColors.text, height: 1.3),
-            ),
-            const SizedBox(width: 6),
-            // arrow_forward ينعكس تلقائياً: يشير لليسار بالعربي ولليمين بالإنجليزي
-            Icon(Icons.arrow_forward_rounded, size: 16, color: AppColors.orange),
-          ],
-        ),
+  Widget build(BuildContext context) => InkWell(
+    onTap: onTap,
+    borderRadius: BorderRadius.circular(6),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            tr(label),
+            style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: AppColors.link, height: 1.3),
+          ),
+          Icon(Icons.chevron_right_rounded, size: 18, color: AppColors.link),
+        ],
       ),
     ),
   );

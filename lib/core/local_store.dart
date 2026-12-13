@@ -53,4 +53,32 @@ class LocalStore {
       await prefs.setString(_addressKey, jsonEncode(data));
     } catch (_) {}
   }
+
+  /// آخر عمليات البحث (حتى 8، الأحدث أولاً)
+  static const _searchKey = 'searches_v1';
+
+  static Future<List<String>> searches() async {
+    try {
+      return (await SharedPreferences.getInstance()).getStringList(_searchKey) ?? [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  static Future<void> addSearch(String q) async {
+    final s = q.trim();
+    if (s.length < 2) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final list = (prefs.getStringList(_searchKey) ?? [])..removeWhere((e) => e == s);
+      list.insert(0, s);
+      await prefs.setStringList(_searchKey, list.take(8).toList());
+    } catch (_) {}
+  }
+
+  static Future<void> clearSearches() async {
+    try {
+      await (await SharedPreferences.getInstance()).remove(_searchKey);
+    } catch (_) {}
+  }
 }

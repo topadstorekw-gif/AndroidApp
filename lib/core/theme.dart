@@ -13,7 +13,7 @@ class AppColors {
   static Color get accent => const Color(0xFFFEBD69);
   static Color get accentDark => const Color(0xFFF3A847);
   static Color get orange => const Color(0xFFFF9900);
-  static Color get page => _p(0xFFEAEDED, 0xFF0B0E12);
+  static Color get page => _p(0xFFE3E6E6, 0xFF0B0E12);
   static Color get text => _p(0xFF0F1111, 0xFFE8EAED);
   static Color get muted => _p(0xFF565959, 0xFF9AA1A9);
   static Color get sale => _p(0xFFCC0C39, 0xFFFF5C7A);
@@ -48,6 +48,9 @@ class AppColors {
 
 bool get _apple => defaultTargetPlatform == TargetPlatform.iOS || defaultTargetPlatform == TargetPlatform.macOS;
 
+/// خط التطبيق (null = خط النظام على الآيفون)
+String? get appFont => _apple ? null : 'IBMPlexArabic';
+
 ThemeData buildTheme() {
   final dark = AppColors.dark;
   final scheme = ColorScheme.fromSeed(
@@ -62,8 +65,8 @@ ThemeData buildTheme() {
   return ThemeData(
     brightness: dark ? Brightness.dark : Brightness.light,
     // الآيفون: خط النظام San Francisco (SF Pro للإنجليزي و SF Arabic للعربي) — طلب المالك.
-    // أندرويد: Cairo المضمّن (رخصة Apple لا تسمح بتضمين خط SF داخل التطبيق ولا استخدامه على أندرويد).
-    fontFamily: _apple ? null : 'Cairo',
+    // أندرويد: IBM Plex Sans Arabic المضمّن (تصميم 4، أقرب خط لـ Amazon Ember؛ رخصة Apple لا تسمح بتضمين SF).
+    fontFamily: appFont,
     colorScheme: scheme,
     scaffoldBackgroundColor: AppColors.page,
     appBarTheme: AppBarTheme(
@@ -75,12 +78,13 @@ ThemeData buildTheme() {
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
-        backgroundColor: AppColors.accent,
+        backgroundColor: const Color(0xFFFFD814),
         foregroundColor: AppColors.onAccent,
         disabledBackgroundColor: dark ? const Color(0xFF2A3038) : const Color(0xFFE7E9EC),
-        minimumSize: const Size.fromHeight(48),
-        textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        minimumSize: const Size.fromHeight(46),
+        elevation: 0,
+        textStyle: TextStyle(fontFamily: appFont, fontSize: 15, fontWeight: FontWeight.w600),
+        shape: const StadiumBorder(side: BorderSide(color: Color(0xFFFCD200))),
       ),
     ),
     inputDecorationTheme: InputDecorationTheme(
@@ -98,14 +102,14 @@ ThemeData buildTheme() {
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(8),
-        borderSide: const BorderSide(color: Color(0xFFE77600), width: 2),
+        borderSide: const BorderSide(color: Color(0xFF007185), width: 1.5),
       ),
     ),
     cardTheme: CardThemeData(
       color: AppColors.card,
       elevation: 0,
       margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
     ),
     snackBarTheme: SnackBarThemeData(
       backgroundColor: AppColors.nav,

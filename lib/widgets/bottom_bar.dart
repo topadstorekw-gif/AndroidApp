@@ -27,7 +27,7 @@ class AppBottomBar extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: AppColors.card,
-        border: Border(top: BorderSide(color: AppColors.border)),
+        boxShadow: const [BoxShadow(color: Color(0x1F000000), blurRadius: 8, offset: Offset(0, -1))],
       ),
       child: SafeArea(
         top: false,
@@ -58,7 +58,7 @@ class _Tab extends StatelessWidget {
   Widget build(BuildContext context) {
     final active = AppColors.link;
     final color = selected ? active : AppColors.text;
-    final icon = Icon(selected ? item.selectedIcon : item.icon, size: 26, color: color);
+    final icon = Icon(selected ? item.selectedIcon : item.icon, size: 25, color: color);
     return Semantics(
       selected: selected,
       button: true,
@@ -74,8 +74,8 @@ class _Tab extends StatelessWidget {
             AnimatedContainer(
               duration: const Duration(milliseconds: 200),
               curve: Curves.easeOutCubic,
-              width: selected ? 46 : 0,
-              height: 3,
+              width: selected ? 52 : 0,
+              height: 4,
               decoration: BoxDecoration(
                 color: active,
                 borderRadius: const BorderRadius.vertical(bottom: Radius.circular(3)),
@@ -94,7 +94,7 @@ class _Tab extends StatelessWidget {
                     fontSize: 11,
                     height: 1.2,
                     color: color,
-                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
                   ),
                 ),
               ],
@@ -106,7 +106,7 @@ class _Tab extends StatelessWidget {
   }
 }
 
-/// أيقونة السلة والعدد فوق السلة باللون البرتقالي، مع نبضة عند تغيّر العدد
+/// أيقونة السلة بأسلوب أمازون: العدد برتقالي داخل السلة نفسها
 class _CartIcon extends StatelessWidget {
   const _CartIcon({required this.icon, required this.count});
 
@@ -115,7 +115,7 @@ class _CartIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-    width: 34,
+    width: 36,
     height: 28,
     child: Stack(
       clipBehavior: Clip.none,
@@ -124,16 +124,25 @@ class _CartIcon extends StatelessWidget {
         Positioned(bottom: 0, child: icon),
         if (count > 0)
           Positioned(
-            top: -7,
+            top: -3,
             child: TweenAnimationBuilder<double>(
               key: ValueKey(count),
               tween: Tween(begin: 1.6, end: 1),
               duration: const Duration(milliseconds: 380),
               curve: Curves.elasticOut,
               builder: (_, s, child) => Transform.scale(scale: s, child: child),
-              child: Text(
-                count > 99 ? '99+' : '$count',
-                style: TextStyle(color: AppColors.orange, fontSize: 13, fontWeight: FontWeight.w700, height: 1.2),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 5),
+                decoration: BoxDecoration(color: const Color(0xFFF08804), borderRadius: BorderRadius.circular(9)),
+                child: Text(
+                  count > 99 ? '99+' : '$count',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    height: 1.45,
+                  ),
+                ),
               ),
             ),
           ),

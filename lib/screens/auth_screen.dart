@@ -5,6 +5,7 @@ import '../core/api.dart';
 import '../core/auth.dart';
 import '../core/biometric.dart';
 import '../core/countries.dart';
+import '../core/config.dart';
 import '../core/i18n.dart';
 import '../core/links.dart';
 import '../core/models.dart';
@@ -39,23 +40,62 @@ class _AuthScreenState extends State<AuthScreen> {
 
   @override
   Widget build(BuildContext context) {
+    Widget form(bool register) => AnimatedSwitcher(
+      duration: const Duration(milliseconds: 200),
+      child: register
+          ? _RegisterForm(
+              key: const ValueKey('reg'),
+              onVerify: (email) => setState(() {
+                _verifyEmail = email;
+                _justRegistered = true;
+              }),
+            )
+          : _LoginForm(
+              key: const ValueKey('login'),
+              onUnverified: (email) => setState(() {
+                _verifyEmail = email;
+                _justRegistered = false;
+              }),
+            ),
+    );
+    // صفحة دخول بأسلوب أمازون: شعار بالأعلى، عنوان كبير، وخياران (دخول / حساب جديد) بأزرار راديو،
+    // ونموذج الخيار المختار داخل صندوقه
     return Scaffold(
       backgroundColor: AppColors.card,
       appBar: AppBar(
+        backgroundColor: AppColors.card,
+        foregroundColor: AppColors.text,
+        surfaceTintColor: Colors.transparent,
+        centerTitle: true,
         leading: IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(context, false)),
-        title: Text(_verifyEmail != null ? tr('تفعيل الحساب') : (_register ? tr('إنشاء حساب') : tr('تسجيل الدخول'))),
+        title: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: Image.asset('assets/logo.png', width: 32, height: 32),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              AppConfig.appName,
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: AppColors.text),
+            ),
+          ],
+        ),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(3),
+          child: Container(
+            height: 3,
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(colors: [Color(0xFFFEBD69), Color(0xFFF3A847), Color(0xFFE77600)]),
+            ),
+          ),
+        ),
       ),
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
+          padding: const EdgeInsets.fromLTRB(16, 20, 16, 28),
           children: [
-            Center(
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(16),
-                child: Image.asset('assets/logo.png', width: 72, height: 72),
-              ),
-            ),
-            const SizedBox(height: 20),
             if (_verifyEmail != null)
               _VerifyPanel(
                 email: _verifyEmail!,
@@ -66,25 +106,82 @@ class _AuthScreenState extends State<AuthScreen> {
                 }),
               )
             else ...[
-              _Toggle(register: _register, onChanged: (v) => setState(() => _register = v)),
-              const SizedBox(height: 20),
-              AnimatedSwitcher(
-                duration: const Duration(milliseconds: 200),
-                child: _register
-                    ? _RegisterForm(
-                        key: const ValueKey('reg'),
-                        onVerify: (email) => setState(() {
-                          _verifyEmail = email;
-                          _justRegistered = true;
-                        }),
-                      )
-                    : _LoginForm(
-                        key: const ValueKey('login'),
-                        onUnverified: (email) => setState(() {
-                          _verifyEmail = email;
-                          _justRegistered = false;
-                        }),
+              Text(
+                _register ? tr('إنشاء حساب') : tr('أهلاً بك'),
+                style: TextStyle(fontSize: 26, fontWeight: FontWeight.w600, height: 1.3, color: AppColors.text),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                _register
+                    ? tr('أنشئ حسابك خلال دقيقة وتابع طلباتك وعروضك الخاصة.')
+                    : tr('سجّل دخولك لمتابعة طلباتك، المفضلة والعروض الخاصة بك.'),
+                style: TextStyle(fontSize: 14, color: AppColors.muted, height: 1.5),
+              ),
+              const SizedBox(height: 18),
+              Container(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: AppColors.border),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _Option(
+                      selected: !_register,
+                      title: tr('تسجيل الدخول'),
+                      subtitle: tr('لديك حساب بالفعل؟'),
+                      onTap: () => setState(() => _register = false),
+                      child: _register ? null : form(false),
+                    ),
+                    Divider(height: 1, thickness: 1, color: AppColors.border),
+                    _Option(
+                      selected: _register,
+                      title: tr('إنشاء حساب'),
+                      subtitle: tr('جديد على المتجر؟'),
+                      onTap: () => setState(() => _register = true),
+                      child: _register ? form(true) : null,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 22),
+              Row(
+                children: [
+                  Icon(Icons.lock_outline_rounded, size: 16, color: AppColors.muted),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      tr('اتصالك بالمتجر آمن ومشفّر.'),
+                      style: TextStyle(fontSize: 12.5, color: AppColors.muted),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 18),
+              const Divider(height: 1),
+              const SizedBox(height: 14),
+              Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 18,
+                children: [
+                  for (final (label, path) in [
+                    (tr('الشروط والأحكام'), '/page/terms'),
+                    (tr('سياسة الخصوصية'), '/page/privacy'),
+                    (tr('تواصل معنا'), '/page/contact'),
+                  ])
+                    InkWell(
+                      onTap: () => openExternal(Api.page(path)),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        child: Text(label, style: TextStyle(fontSize: 13, color: AppColors.link)),
                       ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Center(
+                child: Text('© ${AppConfig.appName}', style: TextStyle(fontSize: 11.5, color: AppColors.muted)),
               ),
             ],
           ],
@@ -94,48 +191,64 @@ class _AuthScreenState extends State<AuthScreen> {
   }
 }
 
-class _Toggle extends StatelessWidget {
-  const _Toggle({required this.register, required this.onChanged});
+/// خيار بزر راديو برتقالي (أمازون)، والمختار تكون خلفيته رمادية فاتحة ونموذجه بداخله
+class _Option extends StatelessWidget {
+  const _Option({required this.selected, required this.title, required this.subtitle, required this.onTap, this.child});
 
-  final bool register;
-  final ValueChanged<bool> onChanged;
+  final bool selected;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+  final Widget? child;
 
   @override
-  Widget build(BuildContext context) {
-    Widget tab(String label, bool value) {
-      final selected = register == value;
-      return Expanded(
-        child: GestureDetector(
-          onTap: () => onChanged(value),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 180),
-            padding: const EdgeInsets.symmetric(vertical: 11),
-            decoration: BoxDecoration(
-              color: selected ? AppColors.card : Colors.transparent,
-              borderRadius: BorderRadius.circular(9),
-              boxShadow: selected
-                  ? const [BoxShadow(color: Color(0x22000000), blurRadius: 4, offset: Offset(0, 1))]
-                  : null,
-            ),
-            child: Text(
-              label,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                color: selected ? AppColors.text : AppColors.muted,
-              ),
+  Widget build(BuildContext context) => AnimatedContainer(
+    duration: const Duration(milliseconds: 200),
+    color: selected ? AppColors.card : AppColors.soft,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+            child: Row(
+              children: [
+                Container(
+                  width: 20,
+                  height: 20,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: AppColors.card,
+                    border: Border.all(
+                      color: selected ? const Color(0xFFE77600) : const Color(0xFF888C8C),
+                      width: selected ? 6 : 1.4,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Text.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(
+                        text: title,
+                        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
+                      ),
+                      TextSpan(
+                        text: '  $subtitle',
+                        style: TextStyle(fontSize: 13.5, color: AppColors.muted),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
           ),
         ),
-      );
-    }
-
-    return Container(
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(color: AppColors.soft, borderRadius: BorderRadius.circular(12)),
-      child: Row(children: [tab(tr('تسجيل الدخول'), false), tab(tr('حساب جديد'), true)]),
-    );
-  }
+        if (child != null) Padding(padding: const EdgeInsets.fromLTRB(14, 0, 14, 16), child: child),
+      ],
+    ),
+  );
 }
 
 class _LoginForm extends StatefulWidget {
@@ -378,7 +491,7 @@ class _LoginFormState extends State<_LoginForm> {
             const SizedBox(height: 8),
             FormMessage(_notice, success: true),
             FormMessage(_error),
-            BusyButton(label: tr('تسجيل الدخول'), busy: _busy, onPressed: _submit),
+            BusyButton(label: tr('متابعة'), busy: _busy, onPressed: _submit),
           ],
         ),
       ),
@@ -496,7 +609,13 @@ class _RegisterFormState extends State<_RegisterForm> {
               isNew: true,
               validator: (v) => v == _password.text ? null : tr('كلمتا المرور غير متطابقتين'),
             ),
-            Text(tr('8 أحرف على الأقل، وفيها حرف ورقم.'), style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
+            Row(
+              children: [
+                const Icon(Icons.info_outline_rounded, size: 17, color: Color(0xFF007185)),
+                const SizedBox(width: 6),
+                Text(tr('8 أحرف على الأقل، وفيها حرف ورقم.'), style: TextStyle(color: AppColors.text, fontSize: 12.5)),
+              ],
+            ),
             const SizedBox(height: 10),
             InkWell(
               onTap: () => setState(() => _terms = !_terms),

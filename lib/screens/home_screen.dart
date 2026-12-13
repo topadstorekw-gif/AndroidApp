@@ -12,7 +12,9 @@ import '../widgets/tiles.dart';
 import '../widgets/voice_search.dart';
 import 'brands_screen.dart';
 import 'listing_screen.dart';
+import 'categories_screen.dart';
 import 'search_screen.dart';
+import 'track_screen.dart';
 
 class HomeData {
   HomeData(this.home, this.brands);
@@ -32,19 +34,30 @@ class HomeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      // الشريط العلوي بأسلوب أمازون: كحلي، شعار + بحث بارز بزر برتقالي، ثم شريط التنقل السريع وشريط التوصيل
       appBar: AppBar(
-        toolbarHeight: 64,
-        titleSpacing: 12,
+        toolbarHeight: 60,
+        titleSpacing: 10,
+        flexibleSpace: const DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: [Color(0xFF131921), Color(0xFF232F3E)],
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+            ),
+          ),
+        ),
         title: Row(
           children: [
             ClipRRect(
               borderRadius: BorderRadius.circular(6),
-              child: Image.asset('assets/logo.png', width: 36, height: 36),
+              child: Image.asset('assets/logo.png', width: 34, height: 34),
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: 8),
             Expanded(child: _SearchBox(onTap: () => openSearch(context))),
           ],
         ),
+        bottom: const PreferredSize(preferredSize: Size.fromHeight(72), child: _NavStrips()),
       ),
       body: AsyncLoader<HomeData>(
         load: _load,
@@ -67,7 +80,26 @@ class HomeScreen extends StatelessWidget {
             onRefresh: reload,
             child: ListView(
               padding: const EdgeInsets.only(bottom: 24),
-              children: [?slider, for (final s in blocks) _section(context, s, hero, data.brands)],
+              children: [
+                // البانر وفوقه أول صف من بطاقات الأقسام (مثل واجهة أمازون)
+                if (slider != null && blocks.isNotEmpty && blocks.first['type'] == 'categories')
+                  Stack(
+                    children: [
+                      slider,
+                      Padding(
+                        padding: EdgeInsets.only(top: MediaQuery.sizeOf(context).width / 2 - 34),
+                        child: _section(context, blocks.first, hero, data.brands),
+                      ),
+                    ],
+                  )
+                else
+                  ?slider,
+                for (final s
+                    in (slider != null && blocks.isNotEmpty && blocks.first['type'] == 'categories'
+                        ? blocks.skip(1)
+                        : blocks))
+                  _section(context, s, hero, data.brands),
+              ],
             ),
           );
         },
@@ -91,9 +123,10 @@ class HomeScreen extends StatelessWidget {
         final products = toList(s['products']).map(Product.fromJson).toList();
         if (products.isEmpty) return const SizedBox.shrink();
         final link = s['link'] as String?;
-        // على خلفية المتجر الرمادية مباشرة (بدون شريط أبيض)
-        return Padding(
-          padding: const EdgeInsets.only(top: 4, bottom: 4),
+        // كل قسم منتجات في شريط أبيض بعرض الشاشة (مثل أمازون)
+        return Container(
+          color: AppColors.card,
+          margin: const EdgeInsets.only(top: 10),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -114,7 +147,7 @@ class HomeScreen extends StatelessWidget {
         // العلامات على خلفية بيضاء (الشكل القديم، اختيار المالك)
         return Container(
           color: AppColors.card,
-          margin: const EdgeInsets.only(top: 8),
+          margin: const EdgeInsets.only(top: 10),
           padding: const EdgeInsets.only(bottom: 12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -144,31 +177,145 @@ class _SearchBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-    color: AppColors.card,
+    color: Colors.white,
     borderRadius: BorderRadius.circular(8),
+    clipBehavior: Clip.antiAlias,
     child: InkWell(
-      borderRadius: BorderRadius.circular(8),
       onTap: onTap,
       child: SizedBox(
-        height: 42,
+        height: 44,
         child: Row(
           children: [
             const SizedBox(width: 12),
-            Icon(Icons.search, color: AppColors.muted),
-            const SizedBox(width: 8),
             Expanded(
-              child: Text(tr('ابحث عن منتج…'), style: TextStyle(color: AppColors.muted, fontSize: 15)),
+              child: Text(
+                tr('ابحث في توباد'),
+                style: const TextStyle(color: Color(0xFF6F7373), fontSize: 15, fontWeight: FontWeight.w400),
+              ),
             ),
-            // البحث الصوتي 🎤
             VoiceSearchButton(
-              color: AppColors.icon,
+              color: const Color(0xFF565959),
               onText: (t) => openSearch(context, query: t),
+            ),
+            // زر البحث البرتقالي (أمازون)
+            Container(
+              width: 50,
+              height: 44,
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [Color(0xFFFEBD69), Color(0xFFF3A847)],
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                ),
+              ),
+              child: const Icon(Icons.search_rounded, color: Color(0xFF0F1111), size: 26),
             ),
           ],
         ),
       ),
     ),
   );
+}
+
+/// شريط التنقل السريع (☰ الكل، عروض اليوم، أقسام المتجر، العلامات) ثم شريط «التوصيل إلى الكويت» و«تتبع طلبك»
+class _NavStrips extends StatefulWidget {
+  const _NavStrips();
+
+  @override
+  State<_NavStrips> createState() => _NavStripsState();
+}
+
+class _NavStripsState extends State<_NavStrips> {
+  List<Category> _cats = [];
+
+  @override
+  void initState() {
+    super.initState();
+    Api.instance
+        .get('categories')
+        .then((r) {
+          if (mounted) setState(() => _cats = toList(r['categories']).map(Category.fromJson).toList());
+        })
+        .catchError((Object _) {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    void push(Widget page) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
+    Widget link(String label, VoidCallback onTap, {IconData? icon, bool bold = false}) => InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (icon != null) ...[Icon(icon, size: 19, color: Colors.white), const SizedBox(width: 4)],
+            Text(
+              label,
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 13.5,
+                fontWeight: bold ? FontWeight.w700 : FontWeight.w500,
+                height: 1.2,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    return Column(
+      children: [
+        Container(
+          height: 38,
+          color: const Color(0xFF232F3E),
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            children: [
+              link(tr('الكل'), () => push(const CategoriesScreen()), icon: Icons.menu_rounded, bold: true),
+              link(tr('عروض اليوم'), () => openListing(context, ListingKind.deals, '')),
+              for (final c in _cats.take(8))
+                link(c.name, () => openListing(context, ListingKind.category, c.slug, title: c.name)),
+              link(tr('العلامات التجارية'), () => push(const BrandsScreen())),
+            ],
+          ),
+        ),
+        Container(
+          height: 34,
+          color: const Color(0xFF37475A),
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Row(
+            children: [
+              const Icon(Icons.location_on_outlined, color: Colors.white, size: 19),
+              const SizedBox(width: 6),
+              Text(tr('التوصيل إلى '), style: const TextStyle(color: Colors.white, fontSize: 13)),
+              Text(
+                tr('الكويت'),
+                style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w700),
+              ),
+              const Spacer(),
+              InkWell(
+                onTap: () => push(const TrackOrderScreen()),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.local_shipping_outlined, color: Color(0xFFFEBD69), size: 17),
+                      const SizedBox(width: 5),
+                      Text(
+                        tr('تتبع طلبك'),
+                        style: const TextStyle(color: Color(0xFFFEBD69), fontSize: 12.5, fontWeight: FontWeight.w600),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 class _Hero extends StatelessWidget {
@@ -237,12 +384,8 @@ class _CardTile extends StatelessWidget {
         AspectRatio(
           aspectRatio: 1,
           child: Container(
-            decoration: BoxDecoration(
-              color: Colors.white,
-              border: Border.all(color: AppColors.border),
-              borderRadius: BorderRadius.circular(4),
-            ),
-            padding: const EdgeInsets.all(6),
+            decoration: BoxDecoration(color: const Color(0xFFF3F4F4), borderRadius: BorderRadius.circular(6)),
+            padding: const EdgeInsets.all(8),
             child: NetImage(toS(item['image'])),
           ),
         ),
@@ -251,7 +394,7 @@ class _CardTile extends StatelessWidget {
           toS(item['name']),
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontSize: 11.5, height: 1.35),
+          style: const TextStyle(fontSize: 12, height: 1.35, fontWeight: FontWeight.w500),
         ),
       ],
     ),
