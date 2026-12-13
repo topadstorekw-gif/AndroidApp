@@ -8,6 +8,9 @@ import '../core/theme.dart';
 import '../widgets/common.dart';
 import '../widgets/forms.dart';
 
+/// يزيد مع كل تعديل على العناوين (حفظ/حذف/افتراضي) حتى تتحدث صفحة الدفع المفتوحة فوراً
+final addressesChanged = ValueNotifier<int>(0);
+
 /// سطر العنوان المختصر
 String addressLine(Map<String, dynamic> a) => [
   countryOf(toS(a['country_code'])).label,
@@ -61,12 +64,14 @@ class _AddressesScreenState extends State<AddressesScreen> {
         builder: (_) => AddressFormScreen(address: a, first: (_list ?? []).isEmpty),
       ),
     );
+    if (r != null) addressesChanged.value++;
     if (r != null && mounted) setState(() => _list = r);
   }
 
   Future<void> _action(Future<Map<String, dynamic>> Function() call) async {
     try {
       final r = await call();
+      addressesChanged.value++;
       if (!mounted) return;
       setState(() => _list = toList(r['addresses']));
       toast(context, toS(r['message']));

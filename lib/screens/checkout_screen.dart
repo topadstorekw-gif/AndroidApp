@@ -54,6 +54,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   List<Map<String, dynamic>> _payments = [];
   String _country = 'KW';
   String _phoneCountry = 'KW'; // دولة رقم الجوال (قد تختلف عن دولة الشحن)
+  int? _addressId; // العنوان المحفوظ المعبّأ حالياً (يتحدث مباشرة عند تعديله في «عناويني»)
   String? _governorate;
   String? _payment;
 
@@ -92,6 +93,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     super.initState();
     _discount.addListener(_discountChanged);
     _phone.addListener(_refreshDiscount);
+    addressesChanged.addListener(_addressesChanged);
     _email.addListener(_refreshDiscount);
     _init();
   }
@@ -123,6 +125,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       c.dispose();
     }
     _discount.dispose();
+    addressesChanged.removeListener(_addressesChanged);
     super.dispose();
   }
 
@@ -205,6 +208,20 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     } catch (_) {}
   }
 
+  /// عُدّلت العناوين (ولو والصفحة مفتوحة): نعيد تعبئة العنوان نفسه بآخر بياناته، أو الافتراضي
+  Future<void> _addressesChanged() async {
+    if (context.read<Auth>().customer == null) return;
+    try {
+      final list = toList((await Api.instance.get('account/addresses'))['addresses']);
+      if (list.isEmpty || !mounted) return;
+      final a = list.firstWhere(
+        (x) => _addressId != null && toI(x['id']) == _addressId,
+        orElse: () => list.firstWhere((x) => x['is_default'] == true, orElse: () => list.first),
+      );
+      _applyAddress(a);
+    } catch (_) {}
+  }
+
   void _applyAddress(Map<String, dynamic> a) {
     final code = toS(a['country_code']);
     if (!_allowed.contains(code)) {
@@ -223,6 +240,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       _name.text = toS(a['recipient']).isEmpty ? _name.text : toS(a['recipient']);
       _phone.text = toS(a['phone']);
       _phoneCountry = code;
+      _addressId = toI(a['id']);
       _area.text = toS(a['area']);
       _block.text = toS(a['block']);
       _city.text = '';
@@ -241,13 +259,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   Future<void> _chooseAddress() async {
     final a = await Navigator.of(context)
         .push<Map<String, dynamic>>(MaterialPageRoute(builder: (_) => const AddressesScreen(pick: true)));
-    if (!mounted) return;
-    if (a != null) {
-      _applyAddress(a);
-    } else {
-      // رجع بدون اختيار: ربما عدّل عنوانه، فنعيد تعبئة العنوان الافتراضي الجديد
-      await _prefillAccount(force: true);
-    }
+    // بدون اختيار: أي تعديل على العناوين وصل مباشرة عبر addressesChanged
+    if (a != null && mounted) _applyAddress(a);
   }
 
   Future<void> _login() async {
