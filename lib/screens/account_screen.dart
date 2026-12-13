@@ -48,18 +48,21 @@ class AccountScreen extends StatelessWidget {
                 if (c == null)
                   _Item(
                     icon: Icons.receipt_long_outlined,
+                    color: const Color(0xFF2F6FED),
                     title: tr('طلباتي على هذا الجهاز'),
                     subtitle: tr('الطلبات التي أرسلتها بدون حساب'),
                     onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MyOrdersScreen())),
                   ),
                 _Item(
                   icon: Icons.favorite_border_rounded,
+                  color: const Color(0xFFE5397B),
                   title: tr('المفضلة'),
                   subtitle: tr('المنتجات التي حفظتها بالقلب ♡'),
                   onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const FavoritesScreen())),
                 ),
                 _Item(
                   icon: Icons.local_shipping_outlined,
+                  color: const Color(0xFF0F9D8A),
                   title: tr('تتبع طلبك'),
                   subtitle: tr('برقم الطلب أو بجوالك/بريدك'),
                   onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TrackOrderScreen())),
@@ -116,8 +119,11 @@ class _GuestHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
+    margin: const EdgeInsets.fromLTRB(14, 12, 14, 4),
     padding: const EdgeInsets.fromLTRB(20, 24, 20, 22),
     decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(20),
+      boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 14, offset: Offset(0, 6))],
       gradient: LinearGradient(
         colors: [AppColors.header, AppColors.nav],
         begin: Alignment.topCenter,
@@ -160,8 +166,11 @@ class _CustomerHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
+    margin: const EdgeInsets.fromLTRB(14, 12, 14, 4),
     padding: const EdgeInsets.fromLTRB(20, 22, 20, 22),
     decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(20),
+      boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 14, offset: Offset(0, 6))],
       gradient: LinearGradient(
         colors: [AppColors.header, AppColors.nav],
         begin: Alignment.topCenter,
@@ -170,12 +179,19 @@ class _CustomerHeader extends StatelessWidget {
     ),
     child: Row(
       children: [
-        CircleAvatar(
-          radius: 28,
-          backgroundColor: AppColors.accent,
-          child: Text(
-            customer.firstName.isEmpty ? tr('؟') : customer.firstName.characters.first,
-            style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: AppColors.text),
+        Container(
+          padding: const EdgeInsets.all(3),
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(color: AppColors.accent, width: 2),
+          ),
+          child: CircleAvatar(
+            radius: 28,
+            backgroundColor: AppColors.accent,
+            child: Text(
+              customer.firstName.isEmpty ? tr('؟') : customer.firstName.characters.first,
+              style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: AppColors.text),
+            ),
           ),
         ),
         const SizedBox(width: 14),
@@ -214,35 +230,47 @@ class _Grid extends StatelessWidget {
       (Icons.person_outline, tr('معلوماتي'), tr('الاسم والجوال'), () => go(const ProfileScreen())),
       (Icons.lock_outline, tr('الأمان'), tr('كلمة المرور والحساب'), () => go(const SecurityScreen())),
     ];
+    const tc = [Color(0xFFE77600), Color(0xFF2F6FED), Color(0xFF6E56CF), Color(0xFF1E9E4A)];
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12),
+      padding: const EdgeInsets.fromLTRB(14, 0, 14, 16),
       child: GridView.count(
         crossAxisCount: 2,
         shrinkWrap: true,
         physics: const NeverScrollableScrollPhysics(),
-        mainAxisSpacing: 10,
-        crossAxisSpacing: 10,
-        childAspectRatio: 1.9,
+        padding: EdgeInsets.zero,
+        mainAxisSpacing: 12,
+        crossAxisSpacing: 12,
+        childAspectRatio: 1.55,
         children: [
-          for (final t in tiles)
-            Card(
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-                side: BorderSide(color: AppColors.border),
-              ),
+          for (var i = 0; i < tiles.length; i++)
+            Material(
+              color: AppColors.card,
+              elevation: 1.5,
+              shadowColor: const Color(0x22000000),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
               clipBehavior: Clip.antiAlias,
               child: InkWell(
-                onTap: t.$4,
+                onTap: tiles[i].$4,
                 child: Padding(
                   padding: const EdgeInsets.all(14),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(t.$1, color: AppColors.icon, size: 24),
-                      const SizedBox(height: 6),
-                      Text(t.$2, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
-                      Text(t.$3, style: TextStyle(color: AppColors.muted, fontSize: 12)),
+                      Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: tc[i].withValues(alpha: AppColors.dark ? .22 : .12),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Icon(tiles[i].$1, color: tc[i], size: 22),
+                      ),
+                      const Spacer(),
+                      Text(
+                        tiles[i].$2,
+                        style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: AppColors.text),
+                      ),
+                      Text(tiles[i].$3, style: TextStyle(color: AppColors.muted, fontSize: 12)),
                     ],
                   ),
                 ),
@@ -260,33 +288,49 @@ class _Group extends StatelessWidget {
   final String? title;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (title != null)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(4, 4, 4, 8),
-            child: Text(
-              title!,
-              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.muted),
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 0, 14, 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (title != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 2, 4, 10),
+              child: Row(
+                children: [
+                  Container(
+                    width: 4,
+                    height: 18,
+                    decoration: BoxDecoration(color: AppColors.orange, borderRadius: BorderRadius.circular(2)),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    title!,
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.text),
+                  ),
+                ],
+              ),
+            ),
+          Material(
+            color: AppColors.card,
+            elevation: 1.5,
+            shadowColor: const Color(0x22000000),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              children: [
+                for (var i = 0; i < children.length; i++) ...[
+                  if (i > 0) Divider(height: 1, thickness: .6, indent: 68, endIndent: 14, color: AppColors.border),
+                  children[i],
+                ],
+              ],
             ),
           ),
-        Card(
-          clipBehavior: Clip.antiAlias,
-          child: Column(
-            children: [
-              for (var i = 0; i < children.length; i++) ...[
-                if (i > 0) const Divider(height: 1, indent: 52),
-                children[i],
-              ],
-            ],
-          ),
-        ),
-      ],
-    ),
-  );
+        ],
+      ),
+    );
+  }
 }
 
 class _Item extends StatelessWidget {
@@ -297,7 +341,9 @@ class _Item extends StatelessWidget {
     required this.onTap,
     this.danger = false,
     this.external = false,
+    this.color,
   });
+  final Color? color;
 
   final IconData icon;
   final String title;
@@ -307,22 +353,60 @@ class _Item extends StatelessWidget {
   final bool external;
 
   @override
-  Widget build(BuildContext context) => ListTile(
-    leading: Icon(icon, color: danger ? AppColors.sale : AppColors.icon, size: 22),
-    title: Text(
-      title,
-      style: TextStyle(fontWeight: FontWeight.w600, color: danger ? AppColors.sale : null),
-    ),
-    subtitle: subtitle == null ? null : Text(subtitle!, style: const TextStyle(fontSize: 12.5)),
-    trailing: danger
-        ? null
-        : Icon(
-            external ? Icons.open_in_new : (L.en ? Icons.chevron_right : Icons.chevron_left),
-            size: external ? 18 : 22,
-            color: AppColors.muted,
-          ),
-    onTap: onTap,
-  );
+  Widget build(BuildContext context) {
+    final c = danger ? AppColors.sale : (color ?? AppColors.orange);
+    final chev = Icon(
+      external ? (L.en ? Icons.north_east_rounded : Icons.north_west_rounded) : Icons.chevron_right_rounded,
+      size: external ? 15 : 20,
+      color: AppColors.muted,
+    );
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+        child: Row(
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: c.withValues(alpha: AppColors.dark ? 0.22 : 0.12),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(icon, color: c, size: 21),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: danger ? AppColors.sale : AppColors.text,
+                    ),
+                  ),
+                  if (subtitle != null) ...[
+                    const SizedBox(height: 2),
+                    Text(subtitle!, style: TextStyle(fontSize: 12.5, color: AppColors.muted)),
+                  ],
+                ],
+              ),
+            ),
+            if (!danger)
+              Container(
+                width: 28,
+                height: 28,
+                decoration: BoxDecoration(color: AppColors.soft, shape: BoxShape.circle),
+                child: chev,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 /// المظهر (فاتح / داكن / حسب الجهاز) واللغة (العربية / English)
@@ -342,6 +426,7 @@ class _Prefs extends StatelessWidget {
       children: [
         _Item(
           icon: AppColors.dark ? Icons.dark_mode_outlined : Icons.light_mode_outlined,
+          color: const Color(0xFF6E56CF),
           title: tr('الوضع الليلي'),
           subtitle: themeName,
           onTap: () => _pick<ThemeMode>(context, tr('الوضع الليلي'), p.themeMode, {
@@ -352,6 +437,7 @@ class _Prefs extends StatelessWidget {
         ),
         _Item(
           icon: Icons.translate_rounded,
+          color: const Color(0xFF0B8FC9),
           title: tr('اللغة'),
           subtitle: p.isEnglish ? 'English' : tr('العربية'),
           onTap: () => _pick<String>(context, tr('اللغة'), p.lang, {'ar': 'العربية', 'en': 'English'}, p.setLang),
@@ -411,6 +497,14 @@ class _Support extends StatelessWidget {
     'youtube': Icons.play_circle_outline,
   };
 
+  static const _socialColors = {
+    'whatsapp': Color(0xFF25D366),
+    'instagram': Color(0xFFD62976),
+    'snapchat': Color(0xFFE6C200),
+    'facebook': Color(0xFF1877F2),
+    'youtube': Color(0xFFFF0000),
+  };
+
   @override
   Widget build(BuildContext context) => FutureBuilder<Map<String, dynamic>>(
     future: _site ??= Api.instance.get('site'),
@@ -434,6 +528,7 @@ class _Support extends StatelessWidget {
               if (phone.isNotEmpty)
                 _Item(
                   icon: Icons.call_outlined,
+                  color: const Color(0xFF1E9E4A),
                   title: tr('اتصل بنا'),
                   subtitle: '\u200E$phone', // اتجاه الرقم من اليسار
                   onTap: () => openExternal('tel:$phone'),
@@ -441,6 +536,7 @@ class _Support extends StatelessWidget {
               if (email.isNotEmpty)
                 _Item(
                   icon: Icons.mail_outline,
+                  color: const Color(0xFFE77600),
                   title: tr('البريد الإلكتروني'),
                   subtitle: email,
                   onTap: () => openExternal('mailto:$email'),
@@ -448,6 +544,7 @@ class _Support extends StatelessWidget {
               for (final s in toList(footer['social']))
                 _Item(
                   icon: _socialIcons[toS(s['type'])] ?? Icons.link,
+                  color: _socialColors[toS(s['type'])] ?? AppColors.text,
                   title: toS(s['label']),
                   external: true,
                   onTap: () => openExternal(toS(s['url'])),
@@ -461,6 +558,7 @@ class _Support extends StatelessWidget {
                 for (final p in pages)
                   _Item(
                     icon: Icons.description_outlined,
+                    color: const Color(0xFF64748B),
                     title: toS(p['label']),
                     external: true,
                     onTap: () => openExternal(Api.page(toS(p['url']))),
