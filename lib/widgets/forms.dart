@@ -124,7 +124,7 @@ class FieldLabel extends StatelessWidget {
   );
 }
 
-final _fieldText = TextStyle(fontSize: 16, color: AppColors.text);
+TextStyle get _fieldText => TextStyle(fontSize: 16, color: AppColors.text);
 
 /// حقل نص موحّد الشكل
 class AppField extends StatelessWidget {
