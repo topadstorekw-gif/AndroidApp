@@ -1,0 +1,43 @@
+# ينقل ملف IPA من تشغيل build-ipa سابق إلى «إصدار مسودة» (Draft Release) في المستودع.
+# المسودة لا تظهر للعامة (فقط لأصحاب المستودع)، وتُنزّل من روابط GitHub المسموحة في جلسات Claude.
+# الاستخدام: Run workflow مع رقم تشغيل build-ipa (run_id) واسم الإصدار (tag) مثل ipa-0.11.6
+name: Publish IPA to draft release
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "رقم تشغيل build-ipa"
+        required: true
+      tag:
+        description: "اسم الإصدار، مثل ipa-0.11.6"
+        required: true
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: topad-ipa
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: out
+      - name: Create or update draft release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          ls -la out
+          f=$(ls out/*.ipa | head -1)
+          cp "$f" "out/topad-${TAG#ipa-}.ipa"
+          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" "out/topad-${TAG#ipa-}.ipa" --clobber -R "$GITHUB_REPOSITORY"
+          else
+            gh release create "$TAG" "out/topad-${TAG#ipa-}.ipa" --draft --title "$TAG" \
+              --notes "نسخة آيفون غير موقّعة (تثبيت بـ Sideloadly)" --target main -R "$GITHUB_REPOSITORY"
+          fi
