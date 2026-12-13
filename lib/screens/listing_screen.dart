@@ -8,7 +8,8 @@ import '../widgets/common.dart';
 import '../widgets/filter_sheet.dart';
 import '../widgets/product_card.dart';
 
-enum ListingKind { category, brand, deals }
+/// collection = «عرض المزيد» في بطاقة الأقسام بالرئيسية (/h/{section}/{card})، والـ slug = "section/card"
+enum ListingKind { category, brand, deals, collection }
 
 void openListing(BuildContext context, ListingKind kind, String slug, {String? title}) {
   Navigator.of(context).push(
@@ -47,6 +48,7 @@ class _ListingScreenState extends State<ListingScreen> {
       ListingKind.category => 'categories/${Uri.encodeComponent(widget.slug)}',
       ListingKind.brand => 'brands/${Uri.encodeComponent(widget.slug)}',
       ListingKind.deals => 'deals',
+      ListingKind.collection => 'collections/${widget.slug}',
     };
     try {
       final d = await Api.instance.get(path);

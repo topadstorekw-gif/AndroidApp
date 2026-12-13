@@ -40,6 +40,12 @@ void openLink(BuildContext context, String? link) {
     case 'deals':
       openListing(context, ListingKind.deals, '');
       return;
+    case 'h':
+      // «عرض المزيد» في بطاقة الأقسام: /h/{section}/{card}
+      if (seg.length > 2 && int.tryParse(seg[1]) != null && int.tryParse(seg[2]) != null) {
+        openListing(context, ListingKind.collection, '${seg[1]}/${seg[2]}');
+        return;
+      }
     case 'cart':
       // تذكير السلة المتروكة
       Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CartScreen()));
