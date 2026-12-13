@@ -43,6 +43,11 @@
   بحساب Apple ID مجاني (يعمل 7 أيام). لا يوجد حساب Apple Developer بعد.
 - المستودع صار **عاماً** (ديسمبر 2026): دقائق Actions مجانية. البناء يبقى يدوياً.
 - Firebase (firebase-ios-sdk 13) يحتاج **Xcode 26**: الـ workflow يختار أحدث Xcode مثبّت (خطوة Select newest Xcode). أجهزة macos-15 (arm64) كثيراً «not acquired» — macos-15-intel يعمل.
+- **إرسال ملف IPA للمالك داخل المحادثة:** تنزيل الـ Artifact نفسه محجوب في الجلسة (خادم blob.core.windows.net). الحل: `publish-ipa.yml`
+  ينقله إلى **إصدار مسودة** (Draft Release، لا يظهر للعامة): `gh api -X POST repos/topadstorekw-gif/AndroidApp/actions/workflows/publish-ipa.yml/dispatches
+  -f ref=main -f 'inputs[run_id]=<رقم تشغيل build-ipa>' -f 'inputs[tag]=ipa-<الإصدار>'`، ثم
+  `gh api -H "Accept: application/octet-stream" repos/topadstorekw-gif/AndroidApp/releases/assets/<asset_id> > ipa/topad-<الإصدار>.ipa`
+  (مجلد `ipa/` مستثنى من git عبر .git/info/exclude — لا ترفع ملفات IPA) ثم أرسله للمالك كملف. أول مرة: 0.11.6 (13 ديسمبر).
 - **أول IPA ناجح: الإصدار 0.10 (11 ديسمبر 2026، run 48883078167)**. APK 0.10 لم يُبنَ بعد.
 
 ## المعرّفات
