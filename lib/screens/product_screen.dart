@@ -174,55 +174,23 @@ class _ProductScreenState extends State<ProductScreen> {
                 RatingLine(average: _rateAvg ?? p.ratingAvg!, count: _rateCount ?? p.ratingCount, onTap: _toReviews),
               ],
               const SizedBox(height: 12),
-              // السعر بأسلوب أمازون: نسبة الخصم بالأحمر، السعر الكبير مع الكسر المرفوع، وتحته «السعر السابق»
-              const Divider(height: 1),
-              const SizedBox(height: 12),
-              if (p.onSale)
-                Container(
-                  margin: const EdgeInsets.only(bottom: 6),
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                  decoration: BoxDecoration(color: const Color(0xFFCC0C39), borderRadius: BorderRadius.circular(4)),
-                  child: Text(
-                    tr('وفّر {0}', [kwd(p.old! - p.price)]),
-                    style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600, height: 1.4),
-                  ),
-                ),
               Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   if (p.onSale)
-                    Padding(
-                      padding: const EdgeInsetsDirectional.only(end: 10),
+                    Container(
+                      margin: const EdgeInsetsDirectional.only(end: 8),
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(color: AppColors.sale, borderRadius: BorderRadius.circular(4)),
                       child: Text(
                         '-${p.discountPercent}%',
-                        textDirection: TextDirection.ltr,
-                        style: const TextStyle(
-                          color: Color(0xFFCC0C39),
-                          fontSize: 26,
-                          fontWeight: FontWeight.w300,
-                          height: 1.1,
-                        ),
+                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
                       ),
                     ),
-                  AmazonPrice(price: p.price, size: 30),
+                  Expanded(
+                    child: PriceView(price: p.price, old: p.old, size: 24),
+                  ),
                 ],
               ),
-              if (p.onSale) ...[
-                const SizedBox(height: 4),
-                Text.rich(
-                  TextSpan(
-                    style: TextStyle(fontSize: 13, color: AppColors.muted),
-                    children: [
-                      TextSpan(text: tr('السعر السابق: ')),
-                      TextSpan(
-                        text: kwd(p.old!),
-                        style: const TextStyle(decoration: TextDecoration.lineThrough),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-
               const SizedBox(height: 8),
               _stockLine(p),
               if (_whatsapp != null) ...[const SizedBox(height: 12), _WhatsAppButton(number: _whatsapp!, product: p)],
@@ -474,10 +442,12 @@ class _ProductScreenState extends State<ProductScreen> {
     return SafeArea(
       top: false,
       child: Container(
-        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+        margin: const EdgeInsets.fromLTRB(12, 6, 12, 10),
+        padding: const EdgeInsets.all(6),
         decoration: BoxDecoration(
           color: AppColors.card,
-          boxShadow: const [BoxShadow(color: Color(0x1F000000), blurRadius: 8, offset: Offset(0, -2))],
+          borderRadius: BorderRadius.circular(30),
+          boxShadow: const [BoxShadow(color: Color(0x29000000), blurRadius: 18, offset: Offset(0, 6))],
         ),
         child: p.canBuy
             ? Row(
@@ -485,8 +455,8 @@ class _ProductScreenState extends State<ProductScreen> {
                   Expanded(
                     child: _ActionButton(
                       icon: p.isPreorder ? Icons.event_available_outlined : Icons.add_shopping_cart_rounded,
-                      label: p.isPreorder ? tr('احجز الآن') : tr('أضف إلى السلة'),
-                      colors: const [Color(0xFFFFD814), Color(0xFFFFD814)],
+                      label: p.isPreorder ? tr('احجز الآن') : tr('أضف للسلة'),
+                      colors: const [Color(0xFFFFE34F), Color(0xFFFFD814)],
                       fg: const Color(0xFF0F1111),
                       onTap: () => _add(p, buyNow: false),
                     ),
@@ -496,8 +466,8 @@ class _ProductScreenState extends State<ProductScreen> {
                     child: _ActionButton(
                       icon: Icons.bolt_rounded,
                       label: p.isPreorder ? tr('احجز واطلب') : tr('اشترِ الآن'),
-                      colors: const [Color(0xFFFFB648), Color(0xFFFFA41C)],
-                      fg: const Color(0xFF0F1111),
+                      colors: const [Color(0xFF2A3442), Color(0xFF131921)],
+                      fg: Colors.white,
                       onTap: () => _add(p, buyNow: true),
                     ),
                   ),

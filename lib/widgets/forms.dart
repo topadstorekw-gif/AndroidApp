@@ -26,10 +26,10 @@ String? passwordRule(String? v) {
 
 /// ===== تصميم الحقول مثل المتجر أونلاين =====
 /// ارتفاع 48، حدود #C4C8C8 بزوايا 10، ظل خفيف، وعند الكتابة حدود برتقالية مع هالة ناعمة
-const _fieldBorder = Color(0xFF888C8C);
-const _fieldFocus = Color(0xFF007185);
+const _fieldBorder = Color(0xFFC4C8C8);
+const _fieldFocus = Color(0xFFE77600);
 const _fieldError = Color(0xFFCC0C39);
-const _fieldRadius = 8.0;
+const _fieldRadius = 10.0;
 
 /// حدود الحقل مع ظل خفيف، وهالة ملوّنة حوله عند التركيز أو الخطأ
 class SiteBorder extends OutlineInputBorder {
@@ -59,18 +59,12 @@ class SiteBorder extends OutlineInputBorder {
   }) {
     final r = borderRadius.toRRect(rect);
     // ظل خفيف تحت الحقل
-    // ظل داخلي خفيف أعلى الحقل (مثل حقول أمازون)
-    canvas.save();
-    canvas.clipRRect(r);
     canvas.drawRRect(
-      r.shift(const Offset(0, -1)).inflate(1),
+      r.shift(const Offset(0, 1)),
       Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 3
-        ..color = const Color(0x12000000)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.5),
+        ..color = const Color(0x14000000)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.outer, 2.5),
     );
-    canvas.restore();
     // الهالة (مثل box-shadow: 0 0 0 3px في الموقع)
     if (glow != null) {
       canvas.drawRRect(
@@ -102,14 +96,14 @@ InputDecoration siteDecoration({String? hint, String? error, Widget? suffix, Box
       filled: true,
       fillColor: AppColors.card,
       isDense: true,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
       suffixIcon: suffix,
       suffixIconConstraints: suffixConstraints,
       border: const SiteBorder(borderSide: BorderSide(color: _fieldBorder)),
       enabledBorder: const SiteBorder(borderSide: BorderSide(color: _fieldBorder)),
       focusedBorder: const SiteBorder(
         borderSide: BorderSide(color: _fieldFocus, width: 1.4),
-        glow: Color(0xFFC8F3FA),
+        glow: Color(0x38E47911),
       ),
       errorBorder: const SiteBorder(borderSide: BorderSide(color: _fieldError)),
       focusedErrorBorder: const SiteBorder(
@@ -126,7 +120,7 @@ class FieldLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(bottom: 6),
-    child: Text(text, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, height: 1.3)),
+    child: Text(text, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, height: 1.3)),
   );
 }
 

@@ -26,8 +26,6 @@ class Product {
     this.created = '',
     this.preorder = false,
     this.nameEn = '',
-    this.ratingAvg,
-    this.ratingCount = 0,
   }) : nameAr = name;
 
   final int id;
@@ -47,8 +45,6 @@ class Product {
   /// الحجز المسبق: المنتج نافد لكن يمكن طلبه ويُشحن عند توفره
   final bool preorder;
   final String nameEn;
-  final double? ratingAvg;
-  final int ratingCount;
 
   bool get inStock => stock > 0;
   bool get canBuy => stock > 0 || preorder;
@@ -82,8 +78,6 @@ class Product {
     created: toS(j['created']),
     preorder: j['preorder'] == true,
     nameEn: toS(j['name_en']),
-    ratingAvg: j['rating'] is Map ? toD((j['rating'] as Map)['average']) : null,
-    ratingCount: j['rating'] is Map ? toI((j['rating'] as Map)['count']) : 0,
   );
 }
 
