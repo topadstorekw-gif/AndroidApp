@@ -30,10 +30,9 @@ class NetImage extends StatelessWidget {
       fit: fit,
       width: width,
       height: height,
-      // ظهور ناعم، ومكان الصورة شعار توباد باهت لين تتحمّل
-      fadeInDuration: const Duration(milliseconds: 350),
-      fadeInCurve: Curves.easeOut,
-      placeholder: (_, _) => const _LogoPlaceholder(),
+      fadeInDuration: const Duration(milliseconds: 150),
+      // دائرة تحميل صغيرة خفيفة لين تتحمّل الصورة (طلب المالك بدل الشعار الباهت)
+      placeholder: (_, _) => const _ImageLoading(),
       errorWidget: (_, _, _) => const Icon(Icons.broken_image_outlined, color: Colors.black26),
     );
   }
@@ -68,20 +67,16 @@ class PriceView extends StatelessWidget {
   }
 }
 
-class _LogoPlaceholder extends StatelessWidget {
-  const _LogoPlaceholder();
+class _ImageLoading extends StatelessWidget {
+  const _ImageLoading();
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, c) {
-      final side = (c.biggest.shortestSide.isFinite ? c.biggest.shortestSide : 80) * 0.38;
-      return Center(
-        child: Opacity(
-          opacity: 0.12,
-          child: Image.asset('assets/logo.png', width: side, height: side),
-        ),
-      );
-    },
+  Widget build(BuildContext context) => Center(
+    child: SizedBox(
+      width: 18,
+      height: 18,
+      child: CircularProgressIndicator(strokeWidth: 1.8, color: AppColors.muted.withValues(alpha: 0.45)),
+    ),
   );
 }
 
