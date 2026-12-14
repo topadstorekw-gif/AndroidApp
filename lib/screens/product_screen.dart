@@ -199,7 +199,7 @@ class _ProductScreenState extends State<ProductScreen> {
           : NotificationListener<ScrollNotification>(
               onNotification: (n) {
                 if (n.depth == 0) {
-                  final c = n.metrics.pixels > MediaQuery.sizeOf(context).width / _ratio - 40;
+                  final c = n.metrics.pixels > MediaQuery.sizeOf(context).width / _ratio * 0.85;
                   if (c != _compact) setState(() => _compact = c);
                 }
                 return false;

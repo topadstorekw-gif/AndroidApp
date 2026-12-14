@@ -216,8 +216,9 @@ class _OrderScreenState extends State<OrderScreen> {
               number: toS(o['number']),
               onTrack: () {
                 final c = _statusKey.currentContext;
-                if (c != null)
+                if (c != null) {
                   Scrollable.ensureVisible(c, duration: const Duration(milliseconds: 400), alignment: 0.05);
+                }
               },
             ),
           if (justPlaced) const SizedBox(height: 12),

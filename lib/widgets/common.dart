@@ -149,44 +149,47 @@ class SkeletonGrid extends StatelessWidget {
   Widget build(BuildContext context) {
     final w = MediaQuery.sizeOf(context).width;
     final cols = w >= 900 ? 4 : (w >= 600 ? 3 : 2);
+    // الكرت أبيض، واللمعة على المربعات الرمادية داخله فقط
     Widget card() => Container(
       padding: const EdgeInsets.all(8),
       decoration: BoxDecoration(color: AppColors.card, borderRadius: BorderRadius.circular(16)),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: const [
-          Expanded(child: SkeletonBox(radius: 12)),
-          SizedBox(height: 10),
-          SkeletonBox(height: 12),
-          SizedBox(height: 6),
-          SkeletonBox(height: 12, width: 90),
-          SizedBox(height: 12),
-          Row(children: [SkeletonBox(height: 18, width: 70), Spacer(), SkeletonBox(height: 36, width: 36, radius: 18)]),
-        ],
+      child: const Shimmer(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(child: SkeletonBox(radius: 12)),
+            SizedBox(height: 10),
+            SkeletonBox(height: 12),
+            SizedBox(height: 6),
+            SkeletonBox(height: 12, width: 90),
+            SizedBox(height: 12),
+            Row(
+              children: [SkeletonBox(height: 18, width: 70), Spacer(), SkeletonBox(height: 36, width: 36, radius: 18)],
+            ),
+          ],
+        ),
       ),
     );
-    return Shimmer(
-      child: ListView(
-        physics: const NeverScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(10),
-        children: [
-          if (header) ...[
-            const SkeletonBox(height: 150, radius: 14),
-            const SizedBox(height: 14),
-            const SkeletonBox(height: 16, width: 140),
-            const SizedBox(height: 12),
-          ],
-          GridView.count(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            crossAxisCount: cols,
-            mainAxisSpacing: 10,
-            crossAxisSpacing: 10,
-            childAspectRatio: 0.66,
-            children: [for (var i = 0; i < count; i++) card()],
-          ),
+    return ListView(
+      physics: const NeverScrollableScrollPhysics(),
+      padding: const EdgeInsets.all(10),
+      children: [
+        if (header) ...[
+          const Shimmer(child: SkeletonBox(height: 150, radius: 14)),
+          const SizedBox(height: 14),
+          const Shimmer(child: SkeletonBox(height: 16, width: 140)),
+          const SizedBox(height: 12),
         ],
-      ),
+        GridView.count(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          crossAxisCount: cols,
+          mainAxisSpacing: 10,
+          crossAxisSpacing: 10,
+          childAspectRatio: 0.66,
+          children: [for (var i = 0; i < count; i++) card()],
+        ),
+      ],
     );
   }
 }
