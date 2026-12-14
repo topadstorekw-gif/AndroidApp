@@ -216,11 +216,18 @@ class CategoryCardsRow extends StatelessWidget {
             spacing: gap,
             runSpacing: gap,
             children: [
-              for (final card in cards)
-                SizedBox(
-                  width: cardW,
-                  child: _Card(card: card, tileBuilder: tileBuilder, wide: cols == 1),
-                ),
+              for (var i = 0; i < n; i++)
+                // البطاقة الأخيرة لوحدها في سطرها تأخذ العرض كامل (صورها الأربع في سطر واحد) بدل فراغ بجانبها
+                if (cols > 1 && i == n - 1 && n % cols == 1)
+                  SizedBox(
+                    width: c.maxWidth,
+                    child: _Card(card: cards[i], tileBuilder: tileBuilder, wide: true),
+                  )
+                else
+                  SizedBox(
+                    width: cardW,
+                    child: _Card(card: cards[i], tileBuilder: tileBuilder, wide: cols == 1),
+                  ),
             ],
           );
         },

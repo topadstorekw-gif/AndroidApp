@@ -1,5 +1,6 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter_widget_from_html_core/flutter_widget_from_html_core.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
@@ -60,6 +61,7 @@ class _ProductScreenState extends State<ProductScreen> {
   double? _rateAvg;
   int? _rateCount;
   bool _scrolled = false;
+  bool _compact = false; // بعد النزول تحت الصورة: اسم المنتج وسعره في الشريط العلوي
 
   /// رقم واتساب المتجر (settings/public.whatsapp) لزر «اسأل عن المنتج»
   String? _whatsapp = toS(StoreSettings.cached?['whatsapp']).isEmpty ? null : toS(StoreSettings.cached?['whatsapp']);
@@ -120,6 +122,58 @@ class _ProductScreenState extends State<ProductScreen> {
     return Scaffold(
       backgroundColor: AppColors.card,
       appBar: AppBar(
+        titleSpacing: 0,
+        title: p == null
+            ? null
+            : AnimatedSwitcher(
+                duration: const Duration(milliseconds: 220),
+                transitionBuilder: (c, a) => FadeTransition(
+                  opacity: a,
+                  child: SlideTransition(
+                    position: Tween(begin: const Offset(0, 0.4), end: Offset.zero).animate(a),
+                    child: c,
+                  ),
+                ),
+                child: !_compact
+                    ? const SizedBox.shrink()
+                    : Row(
+                        key: const ValueKey('bar'),
+                        children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(8),
+                            child: Container(
+                              color: Colors.white,
+                              width: 36,
+                              height: 36,
+                              child: p.images.isEmpty ? null : NetImage(p.images.first, width: 36, height: 36),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  p.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+                                ),
+                                Text(
+                                  kwd(p.price),
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                    color: Color(0xFFFEBD69),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+              ),
         actions: [
           if (p != null)
             Builder(
@@ -142,7 +196,16 @@ class _ProductScreenState extends State<ProductScreen> {
                       _load();
                     },
                   ))
-          : RefreshIndicator(color: AppColors.orange, onRefresh: _load, child: _content(p)),
+          : NotificationListener<ScrollNotification>(
+              onNotification: (n) {
+                if (n.depth == 0) {
+                  final c = n.metrics.pixels > MediaQuery.sizeOf(context).width / _ratio - 40;
+                  if (c != _compact) setState(() => _compact = c);
+                }
+                return false;
+              },
+              child: RefreshIndicator(color: AppColors.orange, onRefresh: _load, child: _content(p)),
+            ),
       bottomNavigationBar: p == null ? null : _bottomBar(p),
     );
   }
@@ -487,6 +550,7 @@ class _ProductScreenState extends State<ProductScreen> {
   void _add(ProductDetail p, {required bool buyNow}) {
     final cart = context.read<Cart>();
     final added = cart.add(p.toProduct(), _qty);
+    if (added > 0) HapticFeedback.lightImpact(); // اهتزاز خفيف عند الإضافة
     if (buyNow) {
       Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CartScreen()));
       return;

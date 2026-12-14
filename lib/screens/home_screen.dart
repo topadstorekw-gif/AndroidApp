@@ -47,6 +47,7 @@ class HomeScreen extends StatelessWidget {
         ),
       ),
       body: AsyncLoader<HomeData>(
+        skeleton: true,
         load: _load,
         builder: (context, data, reload) {
           final sections = toList(data.home['sections']);

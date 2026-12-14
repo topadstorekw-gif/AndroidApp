@@ -30,8 +30,10 @@ class NetImage extends StatelessWidget {
       fit: fit,
       width: width,
       height: height,
-      fadeInDuration: const Duration(milliseconds: 150),
-      placeholder: (_, _) => ColoredBox(color: AppColors.soft),
+      // ظهور ناعم، ومكان الصورة شعار توباد باهت لين تتحمّل
+      fadeInDuration: const Duration(milliseconds: 350),
+      fadeInCurve: Curves.easeOut,
+      placeholder: (_, _) => const _LogoPlaceholder(),
       errorWidget: (_, _, _) => const Icon(Icons.broken_image_outlined, color: Colors.black26),
     );
   }
@@ -65,6 +67,216 @@ class PriceView extends StatelessWidget {
     );
   }
 }
+
+class _LogoPlaceholder extends StatelessWidget {
+  const _LogoPlaceholder();
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, c) {
+      final side = (c.biggest.shortestSide.isFinite ? c.biggest.shortestSide : 80) * 0.38;
+      return Center(
+        child: Opacity(
+          opacity: 0.12,
+          child: Image.asset('assets/logo.png', width: side, height: side),
+        ),
+      );
+    },
+  );
+}
+
+/// لمعة تحميل: مربعات رمادية تلمع بشكل المحتوى بدل الدائرة
+class Shimmer extends StatefulWidget {
+  const Shimmer({super.key, required this.child});
+  final Widget child;
+
+  @override
+  State<Shimmer> createState() => _ShimmerState();
+}
+
+class _ShimmerState extends State<Shimmer> with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1300))..repeat();
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final base = AppColors.dark ? const Color(0xFF2A3038) : const Color(0xFFE6E9EA);
+    final light = AppColors.dark ? const Color(0xFF363D47) : const Color(0xFFF6F7F8);
+    return AnimatedBuilder(
+      animation: _c,
+      child: widget.child,
+      builder: (context, child) => ShaderMask(
+        blendMode: BlendMode.srcATop,
+        shaderCallback: (r) => LinearGradient(
+          colors: [base, light, base],
+          stops: const [0.35, 0.5, 0.65],
+          begin: Alignment(-2.2 + _c.value * 4.4, -0.3),
+          end: Alignment(-1.2 + _c.value * 4.4, 0.3),
+        ).createShader(r),
+        child: child,
+      ),
+    );
+  }
+}
+
+/// مربع رمادي داخل Shimmer
+class SkeletonBox extends StatelessWidget {
+  const SkeletonBox({super.key, this.width, this.height, this.radius = 8});
+  final double? width;
+  final double? height;
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: width,
+    height: height,
+    decoration: BoxDecoration(color: const Color(0xFFE6E9EA), borderRadius: BorderRadius.circular(radius)),
+  );
+}
+
+/// شبكة منتجات وهمية أثناء التحميل (نفس شكل بطاقات المنتجات)
+class SkeletonGrid extends StatelessWidget {
+  const SkeletonGrid({super.key, this.count = 6, this.header = false});
+  final int count;
+  final bool header;
+
+  @override
+  Widget build(BuildContext context) {
+    final w = MediaQuery.sizeOf(context).width;
+    final cols = w >= 900 ? 4 : (w >= 600 ? 3 : 2);
+    Widget card() => Container(
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(color: AppColors.card, borderRadius: BorderRadius.circular(16)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: const [
+          Expanded(child: SkeletonBox(radius: 12)),
+          SizedBox(height: 10),
+          SkeletonBox(height: 12),
+          SizedBox(height: 6),
+          SkeletonBox(height: 12, width: 90),
+          SizedBox(height: 12),
+          Row(children: [SkeletonBox(height: 18, width: 70), Spacer(), SkeletonBox(height: 36, width: 36, radius: 18)]),
+        ],
+      ),
+    );
+    return Shimmer(
+      child: ListView(
+        physics: const NeverScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(10),
+        children: [
+          if (header) ...[
+            const SkeletonBox(height: 150, radius: 14),
+            const SizedBox(height: 14),
+            const SkeletonBox(height: 16, width: 140),
+            const SizedBox(height: 12),
+          ],
+          GridView.count(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            crossAxisCount: cols,
+            mainAxisSpacing: 10,
+            crossAxisSpacing: 10,
+            childAspectRatio: 0.66,
+            children: [for (var i = 0; i < count; i++) card()],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// صفحة فاضية: دائرة بلون المتجر فيها أيقونة، عنوان، شرح، وزر
+class EmptyState extends StatelessWidget {
+  const EmptyState({
+    super.key,
+    required this.icon,
+    required this.title,
+    this.message,
+    this.action,
+    this.onAction,
+    this.color,
+  });
+
+  final IconData icon;
+  final String title;
+  final String? message;
+  final String? action;
+  final VoidCallback? onAction;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = color ?? AppColors.orange;
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(28),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 132,
+              height: 132,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [c.withValues(alpha: 0.18), c.withValues(alpha: 0.06)],
+                ),
+              ),
+              child: Center(
+                child: Container(
+                  width: 84,
+                  height: 84,
+                  decoration: BoxDecoration(
+                    color: AppColors.card,
+                    shape: BoxShape.circle,
+                    boxShadow: [
+                      BoxShadow(color: c.withValues(alpha: 0.18), blurRadius: 18, offset: const Offset(0, 6)),
+                    ],
+                  ),
+                  child: Icon(icon, size: 40, color: c),
+                ),
+              ),
+            ),
+            const SizedBox(height: 18),
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
+            ),
+            if (message != null) ...[
+              const SizedBox(height: 6),
+              Text(
+                message!,
+                textAlign: TextAlign.center,
+                style: TextStyle(color: AppColors.muted, height: 1.5),
+              ),
+            ],
+            if (action != null && onAction != null) ...[
+              const SizedBox(height: 20),
+              FilledButton(
+                style: FilledButton.styleFrom(minimumSize: const Size(190, 48), shape: const StadiumBorder()),
+                onPressed: onAction,
+                child: Text(action!, style: const TextStyle(fontWeight: FontWeight.w700)),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// طلب الرجوع لتبويب الرئيسية (مثل «تسوق الآن» في السلة الفاضية)
+final homeTabRequests = ValueNotifier<int>(0);
+void openHomeTab(BuildContext context) => homeTabRequests.value++;
 
 class LoadingView extends StatelessWidget {
   const LoadingView({super.key});
@@ -181,9 +393,10 @@ void toast(BuildContext context, String message) {
 
 /// تحميل بيانات من الخادم مع شاشة انتظار وخطأ وإعادة محاولة
 class AsyncLoader<T> extends StatefulWidget {
-  const AsyncLoader({super.key, required this.load, required this.builder});
+  const AsyncLoader({super.key, required this.load, required this.builder, this.skeleton = false});
 
   final Future<T> Function() load;
+  final bool skeleton; // تحميل بلمعة شكل المنتجات بدل الدائرة
   final Widget Function(BuildContext context, T data, Future<void> Function() reload) builder;
 
   @override
@@ -226,6 +439,6 @@ class _AsyncLoaderState<T> extends State<AsyncLoader<T>> {
         },
       );
     }
-    return const LoadingView();
+    return widget.skeleton ? const SkeletonGrid(header: true) : const LoadingView();
   }
 }

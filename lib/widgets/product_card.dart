@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -236,6 +237,7 @@ class _AddButtonState extends State<_AddButton> with SingleTickerProviderStateMi
 
   void _tap() {
     final added = context.read<Cart>().add(widget.product, 1);
+    if (added > 0) HapticFeedback.lightImpact(); // اهتزاز خفيف عند الإضافة
     if (added > 0) {
       _c.forward(from: 0);
       CartPopup.show(context, product: widget.product);

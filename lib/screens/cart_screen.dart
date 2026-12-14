@@ -102,28 +102,12 @@ class _CartScreenState extends State<CartScreen> {
         title: Text(cart.isEmpty ? tr('سلة المشتريات') : tr('سلة المشتريات ({0})', [cart.count])),
       ),
       body: cart.isEmpty
-          ? Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(Icons.shopping_cart_outlined, size: 72, color: Color(0xFFB0B5B5)),
-                    const SizedBox(height: 12),
-                    Text(tr('سلتك فارغة'), style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
-                    const SizedBox(height: 6),
-                    Text(tr('تصفّح المنتجات وأضف ما يعجبك.'), style: TextStyle(color: AppColors.muted)),
-                    if (!inTab) ...[
-                      const SizedBox(height: 16),
-                      FilledButton(
-                        style: FilledButton.styleFrom(minimumSize: const Size(180, 46)),
-                        onPressed: () => Navigator.of(context).popUntil((r) => r.isFirst),
-                        child: Text(tr('متابعة التسوق')),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
+          ? EmptyState(
+              icon: Icons.shopping_cart_outlined,
+              title: tr('سلتك فارغة'),
+              message: tr('تصفّح المنتجات وأضف ما يعجبك.'),
+              action: tr('تسوق الآن'),
+              onAction: () => inTab ? openHomeTab(context) : Navigator.of(context).popUntil((r) => r.isFirst),
             )
           : ListView(
               padding: const EdgeInsets.all(10),

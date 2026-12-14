@@ -13,6 +13,7 @@ import 'core/library.dart';
 import 'core/prefs.dart';
 import 'core/push.dart';
 import 'core/theme.dart';
+import 'widgets/common.dart';
 import 'screens/account_screen.dart';
 import 'screens/cart_screen.dart';
 import 'screens/categories_screen.dart';
@@ -133,11 +134,17 @@ class _ShellState extends State<Shell> {
     super.initState();
     _initShortcuts();
     AppPrefs.instance.addListener(_initShortcuts); // تتغير أسماؤها مع اللغة
+    homeTabRequests.addListener(_goHome);
+  }
+
+  void _goHome() {
+    if (mounted) setState(() => _tab = 0);
   }
 
   @override
   void dispose() {
     AppPrefs.instance.removeListener(_initShortcuts);
+    homeTabRequests.removeListener(_goHome);
     super.dispose();
   }
 

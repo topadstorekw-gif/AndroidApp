@@ -79,7 +79,7 @@ class _ListingScreenState extends State<ListingScreen> {
       appBar: AppBar(title: Text(title)),
       body: _data == null
           ? (_error == null
-                ? const LoadingView()
+                ? const SkeletonGrid()
                 : ErrorView(
                     message: _error!,
                     onRetry: () {
@@ -149,8 +149,10 @@ class _ListingScreenState extends State<ListingScreen> {
         if (products.isEmpty)
           SliverFillRemaining(
             hasScrollBody: false,
-            child: Center(
-              child: Text(tr('لا توجد منتجات هنا حالياً.'), style: TextStyle(color: AppColors.muted)),
+            child: EmptyState(
+              icon: Icons.inventory_2_outlined,
+              title: tr('لا توجد منتجات هنا حالياً.'),
+              message: tr('نضيف منتجات جديدة باستمرار، ارجع لنا قريباً.'),
             ),
           )
         else

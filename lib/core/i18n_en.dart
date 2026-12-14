@@ -478,4 +478,10 @@ const Map<String, String> enStrings = {
   'أقسام المتجر': 'Store categories',
   'تسوق حسب العلامة التجارية': 'Shop by brand',
   'التخفيضات': 'Deals',
+  'نضيف منتجات جديدة باستمرار، ارجع لنا قريباً.': 'We add new products all the time — check back soon.',
+  'جرّب كلمة ثانية أو اسم العلامة التجارية.': 'Try another word or the brand name.',
+  'تسوق الآن': 'Shop now',
+  'شكراً لتسوقك من توباد': 'Thanks for shopping with Topad',
+  'تم نسخ رقم الطلب': 'Order number copied',
+  'تتبع طلبي': 'Track my order',
 };

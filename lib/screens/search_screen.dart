@@ -134,7 +134,7 @@ class _SearchScreenState extends State<SearchScreen> {
   }
 
   Widget _body() {
-    if (_loading && _products.isEmpty) return const LoadingView();
+    if (_loading && _products.isEmpty) return const SkeletonGrid();
     if (_error != null) return ErrorView(message: _error!, onRetry: () => _search(_controller.text));
     if (_query.isEmpty) {
       return Center(
@@ -142,8 +142,11 @@ class _SearchScreenState extends State<SearchScreen> {
       );
     }
     if (_products.isEmpty && _categories.isEmpty) {
-      return Center(
-        child: Text(tr('لا توجد نتائج لـ «{0}»', [_query]), style: TextStyle(color: AppColors.muted, fontSize: 15)),
+      return EmptyState(
+        icon: Icons.search_off_rounded,
+        title: tr('لا توجد نتائج لـ «{0}»', [_query]),
+        message: tr('جرّب كلمة ثانية أو اسم العلامة التجارية.'),
+        color: AppColors.link,
       );
     }
     return ListView(

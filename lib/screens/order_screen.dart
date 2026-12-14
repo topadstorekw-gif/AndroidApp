@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/i18n.dart';
@@ -211,28 +212,17 @@ class _OrderScreenState extends State<OrderScreen> {
         padding: const EdgeInsets.all(12),
         children: [
           if (justPlaced)
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(18),
-                child: Column(
-                  children: [
-                    Icon(Icons.check_circle, color: AppColors.green, size: 64),
-                    const SizedBox(height: 10),
-                    Text(tr('تم استلام طلبك بنجاح!'), style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
-                    const SizedBox(height: 6),
-                    Text(tr('رقم الطلب: {0}', [toS(o['number'])]), style: const TextStyle(fontSize: 16)),
-                    const SizedBox(height: 6),
-                    Text(
-                      tr('أرسلنا تأكيد الطلب والفاتورة إلى بريدك الإلكتروني.'),
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: AppColors.muted),
-                    ),
-                  ],
-                ),
-              ),
+            _PlacedHeader(
+              number: toS(o['number']),
+              onTrack: () {
+                final c = _statusKey.currentContext;
+                if (c != null)
+                  Scrollable.ensureVisible(c, duration: const Duration(milliseconds: 400), alignment: 0.05);
+              },
             ),
           if (justPlaced) const SizedBox(height: 12),
           Card(
+            key: _statusKey,
             child: Padding(
               padding: const EdgeInsets.all(14),
               child: Column(
@@ -478,6 +468,169 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
                 );
               },
             ),
+    );
+  }
+}
+
+final _statusKey = GlobalKey();
+
+/// رأس صفحة «تم الطلب»: علامة ✓ بحركة، رقم الطلب كبير مع نسخ، وزرّان
+class _PlacedHeader extends StatefulWidget {
+  const _PlacedHeader({required this.number, required this.onTrack});
+  final String number;
+  final VoidCallback onTrack;
+
+  @override
+  State<_PlacedHeader> createState() => _PlacedHeaderState();
+}
+
+class _PlacedHeaderState extends State<_PlacedHeader> with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 900))..forward();
+
+  @override
+  void initState() {
+    super.initState();
+    HapticFeedback.mediumImpact();
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pop = CurvedAnimation(
+      parent: _c,
+      curve: const Interval(0, 0.7, curve: Curves.elasticOut),
+    );
+    final ring = CurvedAnimation(
+      parent: _c,
+      curve: const Interval(0.1, 1, curve: Curves.easeOut),
+    );
+    final green = AppColors.green;
+    return Material(
+      color: AppColors.card,
+      borderRadius: BorderRadius.circular(20),
+      elevation: 0,
+      shadowColor: Colors.black12,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(18, 26, 18, 18),
+        child: Column(
+          children: [
+            SizedBox(
+              width: 120,
+              height: 120,
+              child: AnimatedBuilder(
+                animation: _c,
+                builder: (context, _) => Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    // حلقة تتوسع وتتلاشى
+                    Transform.scale(
+                      scale: 0.6 + ring.value * 0.4,
+                      child: Container(
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: green.withValues(alpha: 0.16 * (1 - ring.value * 0.5)),
+                        ),
+                      ),
+                    ),
+                    Transform.scale(
+                      scale: pop.value,
+                      child: Container(
+                        width: 78,
+                        height: 78,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          gradient: LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [green.withValues(alpha: 0.85), green],
+                          ),
+                          boxShadow: [
+                            BoxShadow(color: green.withValues(alpha: 0.35), blurRadius: 18, offset: const Offset(0, 8)),
+                          ],
+                        ),
+                        child: const Icon(Icons.check_rounded, color: Colors.white, size: 48),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            Text(tr('تم استلام طلبك بنجاح!'), style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 4),
+            Text(tr('شكراً لتسوقك من توباد'), style: TextStyle(color: AppColors.muted)),
+            const SizedBox(height: 16),
+            // رقم الطلب كبير مع زر نسخ
+            InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: () {
+                Clipboard.setData(ClipboardData(text: widget.number));
+                toast(context, tr('تم نسخ رقم الطلب'));
+              },
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+                decoration: BoxDecoration(
+                  color: AppColors.soft,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: AppColors.border),
+                ),
+                child: Column(
+                  children: [
+                    Text(tr('رقم الطلب'), style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          widget.number,
+                          textDirection: TextDirection.ltr,
+                          style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, letterSpacing: 2),
+                        ),
+                        const SizedBox(width: 8),
+                        Icon(Icons.copy_rounded, size: 18, color: AppColors.muted),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              tr('أرسلنا تأكيد الطلب والفاتورة إلى بريدك الإلكتروني.'),
+              textAlign: TextAlign.center,
+              style: TextStyle(color: AppColors.muted, fontSize: 13),
+            ),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48), shape: const StadiumBorder()),
+                    onPressed: widget.onTrack,
+                    icon: const Icon(Icons.local_shipping_outlined, size: 20),
+                    label: Text(tr('تتبع طلبي')),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: FilledButton(
+                    style: FilledButton.styleFrom(minimumSize: const Size(0, 48), shape: const StadiumBorder()),
+                    onPressed: () {
+                      Navigator.of(context).popUntil((r) => r.isFirst);
+                      openHomeTab(context);
+                    },
+                    child: Text(tr('متابعة التسوق'), style: const TextStyle(fontWeight: FontWeight.w700)),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

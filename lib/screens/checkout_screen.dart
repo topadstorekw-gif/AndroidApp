@@ -579,17 +579,23 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     TextInputType? keyboard,
     TextDirection? dir,
     int maxLines = 1,
-    Widget? prefix,
   }) {
+    // نفس شكل حقول الدخول وفتح الحساب: الاسم فوق الحقل
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: TextFormField(
-        controller: c,
-        validator: validator,
-        keyboardType: keyboard,
-        textDirection: dir,
-        maxLines: maxLines,
-        decoration: InputDecoration(labelText: label, hintText: hint, prefix: prefix),
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          FieldLabel(label),
+          TextFormField(
+            controller: c,
+            validator: validator,
+            keyboardType: keyboard,
+            textDirection: dir,
+            maxLines: maxLines,
+            decoration: siteDecoration(hint: hint),
+          ),
+        ],
       ),
     );
   }
@@ -600,12 +606,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (_allowed.length > 1) FieldLabel(tr('الدولة')),
         if (_allowed.length > 1)
           Padding(
-            padding: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.only(bottom: 14),
             child: DropdownButtonFormField<String>(
               initialValue: _country,
-              decoration: InputDecoration(labelText: tr('الدولة')),
+              decoration: siteDecoration(),
               items: [for (final code in _allowed) DropdownMenuItem(value: code, child: Text(countryOf(code).label))],
               onChanged: (v) {
                 if (v == null) return;
@@ -646,12 +653,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   }
 
   List<Widget> _govField(Country c) => [
+    FieldLabel(tr('المحافظة')),
     Padding(
-      padding: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.only(bottom: 14),
       child: DropdownButtonFormField<String>(
         key: ValueKey('gov-$_country'),
         initialValue: _governorate,
-        decoration: InputDecoration(labelText: tr('المحافظة')),
+        decoration: siteDecoration(hint: tr('اختر المحافظة')),
         items: [for (final g in c.regions) DropdownMenuItem(value: g, child: Text(g))],
         validator: (v) => v == null ? tr('اختر المحافظة') : null,
         onChanged: (v) => setState(() => _governorate = v),
