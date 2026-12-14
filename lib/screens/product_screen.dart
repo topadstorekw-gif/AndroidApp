@@ -23,6 +23,7 @@ import '../widgets/forms.dart';
 import '../widgets/product_card.dart';
 import '../widgets/questions.dart';
 import '../widgets/reviews.dart';
+import '../widgets/super_product.dart';
 import 'cart_screen.dart';
 import 'listing_screen.dart';
 
@@ -256,6 +257,7 @@ class _ProductScreenState extends State<ProductScreen> {
               ),
               const SizedBox(height: 8),
               _stockLine(p),
+              if (p.warrantyMonths != null) ...[const SizedBox(height: 10), _WarrantyChip(months: p.warrantyMonths!)],
               if (_whatsapp != null) ...[const SizedBox(height: 12), _WhatsAppButton(number: _whatsapp!, product: p)],
               if (p.shortDescription.isNotEmpty) ...[
                 const SizedBox(height: 12),
@@ -300,6 +302,8 @@ class _ProductScreenState extends State<ProductScreen> {
             ],
           ),
         ),
+        // «المنتج الخارق»: بلوكات العرض الفخمة تحت معلومات المنتج (مثل الموقع)
+        if (p.superContent != null) ...[const SizedBox(height: 16), SuperProductView(data: p.superContent!)],
         if (p.description.trim().isNotEmpty) ...[
           const _Divider(),
           Padding(
@@ -915,4 +919,38 @@ class QtyStepper extends StatelessWidget {
       ),
     );
   }
+}
+
+/// «🛡 ضمان N شهر» تحت حالة التوفر (مثل الموقع)
+class _WarrantyChip extends StatelessWidget {
+  const _WarrantyChip({required this.months});
+  final int months;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+    decoration: BoxDecoration(
+      color: AppColors.dark ? const Color(0xFF0F3D33) : const Color(0xFFE8F6F1),
+      borderRadius: BorderRadius.circular(8),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(
+          Icons.verified_user_outlined,
+          size: 16,
+          color: AppColors.dark ? const Color(0xFF6EE7B7) : const Color(0xFF067D62),
+        ),
+        const SizedBox(width: 6),
+        Text(
+          tr('ضمان {0} شهر', [months]),
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w700,
+            color: AppColors.dark ? const Color(0xFF6EE7B7) : const Color(0xFF067D62),
+          ),
+        ),
+      ],
+    ),
+  );
 }

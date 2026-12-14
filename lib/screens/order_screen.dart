@@ -282,6 +282,7 @@ class _OrderScreenState extends State<OrderScreen> {
                                   '${kwd(toD(i['price']))} × ${toI(i['qty'])}',
                                   style: TextStyle(color: AppColors.muted, fontSize: 12.5),
                                 ),
+                                ..._serialLines(i),
                                 if (reviews[toS(i['slug'])] != null) _reviewLink(context, toS(i['slug'])),
                               ],
                             ),
@@ -379,6 +380,53 @@ class _OrderScreenState extends State<OrderScreen> {
         ),
       ),
     );
+  }
+
+  /// IMEI / السيريال والضمان لكل منتج (يكتبها المتجر من لوحة التحكم)
+  List<Widget> _serialLines(dynamic i) {
+    final serials = i is Map && i['serials'] is List
+        ? (i['serials'] as List).map(toS).where((s) => s.isNotEmpty).toList()
+        : [];
+    final months = i is Map ? toI(i['warranty_months']) : 0;
+    final green = AppColors.dark ? const Color(0xFF6EE7B7) : const Color(0xFF047857);
+    return [
+      if (serials.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.only(top: 3),
+          child: Text.rich(
+            TextSpan(
+              children: [
+                TextSpan(text: '${tr('IMEI / سيريال')}: '),
+                TextSpan(
+                  text: serials.join(tr('، ')),
+                  style: const TextStyle(fontWeight: FontWeight.w700, fontFeatures: [FontFeature.tabularFigures()]),
+                ),
+              ],
+            ),
+            style: TextStyle(fontSize: 12, color: AppColors.text),
+          ),
+        ),
+      if (months > 0)
+        Padding(
+          padding: const EdgeInsets.only(top: 3),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(top: 1),
+                child: Icon(Icons.verified_user_outlined, size: 14, color: green),
+              ),
+              const SizedBox(width: 4),
+              Expanded(
+                child: Text(
+                  tr('الضمان {0} شهر · من {1} إلى {2}', [months, toS(i['warranty_start']), toS(i['warranty_until'])]),
+                  style: TextStyle(fontSize: 12, color: green, fontWeight: FontWeight.w600),
+                ),
+              ),
+            ],
+          ),
+        ),
+    ];
   }
 
   Widget _row(String a, String b, {bool bold = false}) => Padding(

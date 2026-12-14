@@ -487,4 +487,9 @@ const Map<String, String> enStrings = {
   'أفضل العروض': 'Top deals',
   'اكتشف كل العروض': 'See all deals',
   'عرض لمدة محدودة': 'Limited time deal',
+  'ضمان {0} شهر': '{0}-month warranty',
+  'IMEI / سيريال': 'IMEI / S/N',
+  'الضمان {0} شهر · من {1} إلى {2}': 'Warranty {0} months · {1} to {2}',
+  'قبل': 'Before',
+  'بعد': 'After',
 };

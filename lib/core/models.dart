@@ -105,6 +105,8 @@ class ProductDetail {
     this.ratingCount = 0,
     this.preorder = false,
     this.preorderNote = '',
+    this.warrantyMonths,
+    this.superContent,
   }) : nameAr = name;
 
   final int id;
@@ -133,6 +135,12 @@ class ProductDetail {
 
   final bool preorder;
   final String preorderNote;
+
+  /// مدة ضمان المنتج بالأشهر (null = بدون ضمان)
+  final int? warrantyMonths;
+
+  /// «المنتج الخارق»: {animate, sticky, blocks: [...]} من لوحة التحكم (null = غير مفعّل)
+  final Map<String, dynamic>? superContent;
 
   bool get inStock => stock > 0;
   bool get isPreorder => stock <= 0 && preorder;
@@ -179,6 +187,8 @@ class ProductDetail {
       ratingCount: j['rating'] is Map ? toI((j['rating'] as Map)['count']) : 0,
       preorder: j['preorder'] == true,
       preorderNote: toS(j['preorder_note']),
+      warrantyMonths: toI(j['warranty_months']) > 0 ? toI(j['warranty_months']) : null,
+      superContent: j['super'] is Map ? Map<String, dynamic>.from(j['super'] as Map) : null,
     );
   }
 }
