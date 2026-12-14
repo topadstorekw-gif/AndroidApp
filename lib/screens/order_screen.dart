@@ -8,6 +8,7 @@ import '../core/models.dart';
 import '../core/theme.dart';
 import '../widgets/common.dart';
 import '../widgets/order_extras.dart';
+import '../widgets/warranty.dart';
 import '../widgets/order_requests.dart';
 import 'product_screen.dart';
 
@@ -264,30 +265,39 @@ class _OrderScreenState extends State<OrderScreen> {
                   for (final i in items)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 10),
-                      child: Row(
+                      child: Column(
                         children: [
-                          SizedBox(width: 56, height: 56, child: NetImage(toS(i['image']))),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(toS(i['name']), maxLines: 2, overflow: TextOverflow.ellipsis),
-                                if (i['preorder'] == true)
-                                  Text(
-                                    tr('حجز مسبق — يُشحن عند توفره'),
-                                    style: TextStyle(color: AppColors.warn, fontSize: 12, fontWeight: FontWeight.w600),
-                                  ),
-                                Text(
-                                  '${kwd(toD(i['price']))} × ${toI(i['qty'])}',
-                                  style: TextStyle(color: AppColors.muted, fontSize: 12.5),
+                          Row(
+                            children: [
+                              SizedBox(width: 56, height: 56, child: NetImage(toS(i['image']))),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(toS(i['name']), maxLines: 2, overflow: TextOverflow.ellipsis),
+                                    if (i['preorder'] == true)
+                                      Text(
+                                        tr('حجز مسبق — يُشحن عند توفره'),
+                                        style: TextStyle(
+                                          color: AppColors.warn,
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    Text(
+                                      '${kwd(toD(i['price']))} × ${toI(i['qty'])}',
+                                      style: TextStyle(color: AppColors.muted, fontSize: 12.5),
+                                    ),
+                                    ..._serialLines(i),
+                                    if (reviews[toS(i['slug'])] != null) _reviewLink(context, toS(i['slug'])),
+                                  ],
                                 ),
-                                ..._serialLines(i),
-                                if (reviews[toS(i['slug'])] != null) _reviewLink(context, toS(i['slug'])),
-                              ],
-                            ),
+                              ),
+                              Text(kwd(toD(i['total'])), style: const TextStyle(fontWeight: FontWeight.w700)),
+                            ],
                           ),
-                          Text(kwd(toD(i['total'])), style: const TextStyle(fontWeight: FontWeight.w700)),
+                          ?_warrantyCard(i),
                         ],
                       ),
                     ),
@@ -387,8 +397,6 @@ class _OrderScreenState extends State<OrderScreen> {
     final serials = i is Map && i['serials'] is List
         ? (i['serials'] as List).map(toS).where((s) => s.isNotEmpty).toList()
         : [];
-    final months = i is Map ? toI(i['warranty_months']) : 0;
-    final green = AppColors.dark ? const Color(0xFF6EE7B7) : const Color(0xFF047857);
     return [
       if (serials.isNotEmpty)
         Padding(
@@ -406,27 +414,17 @@ class _OrderScreenState extends State<OrderScreen> {
             style: TextStyle(fontSize: 12, color: AppColors.text),
           ),
         ),
-      if (months > 0)
-        Padding(
-          padding: const EdgeInsets.only(top: 3),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(top: 1),
-                child: Icon(Icons.verified_user_outlined, size: 14, color: green),
-              ),
-              const SizedBox(width: 4),
-              Expanded(
-                child: Text(
-                  tr('الضمان {0} شهر · من {1} إلى {2}', [months, toS(i['warranty_start']), toS(i['warranty_until'])]),
-                  style: TextStyle(fontSize: 12, color: green, fontWeight: FontWeight.w600),
-                ),
-              ),
-            ],
-          ),
-        ),
     ];
+  }
+
+  /// بطاقة الضمان تحت المنتج (بعد IMEI): ساري/منتهي ومن تاريخ إلى تاريخ
+  Widget? _warrantyCard(dynamic i) {
+    final months = i is Map ? toI(i['warranty_months']) : 0;
+    if (months <= 0) return null;
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: OrderWarrantyCard(months: months, start: toS(i['warranty_start']), until: toS(i['warranty_until'])),
+    );
   }
 
   Widget _row(String a, String b, {bool bold = false}) => Padding(
