@@ -484,4 +484,7 @@ const Map<String, String> enStrings = {
   'شكراً لتسوقك من توباد': 'Thanks for shopping with Topad',
   'تم نسخ رقم الطلب': 'Order number copied',
   'تتبع طلبي': 'Track my order',
+  'أفضل العروض': 'Top deals',
+  'اكتشف كل العروض': 'See all deals',
+  'عرض لمدة محدودة': 'Limited time deal',
 };

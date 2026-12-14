@@ -6,6 +6,7 @@ import '../core/links.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
 import '../widgets/common.dart';
+import '../widgets/deals_box.dart';
 import '../widgets/home_slider.dart';
 import '../widgets/product_card.dart';
 import '../widgets/tiles.dart';
@@ -109,6 +110,9 @@ class HomeScreen extends StatelessWidget {
             ],
           ),
         );
+      case 'deals':
+        // بوكس العروض (من لوحة التحكم ← واجهة المتجر)
+        return DealsBox(section: s);
       case 'brands':
         final list = brands.where((b) => b.logo.isNotEmpty).toList();
         if (list.isEmpty) return const SizedBox.shrink();
