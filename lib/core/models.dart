@@ -221,7 +221,17 @@ class Category {
 }
 
 class Brand {
-  Brand({required this.slug, required this.name, required this.nameAr, required this.logo, required this.count});
+  Brand({
+    required this.slug,
+    required this.name,
+    required this.nameAr,
+    required this.logo,
+    required this.count,
+    this.color = '',
+  });
+
+  /// لون العلامة من لوحة التحكم (#rrggbb)
+  final String color;
 
   final String slug;
   final String name;
@@ -235,5 +245,6 @@ class Brand {
     nameAr: toS(j['name_ar']),
     logo: toS(j['logo']),
     count: toI(j['count']),
+    color: toS(j['color']),
   );
 }

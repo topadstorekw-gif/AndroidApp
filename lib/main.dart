@@ -16,6 +16,7 @@ import 'core/theme.dart';
 import 'widgets/common.dart';
 import 'screens/account_screen.dart';
 import 'screens/cart_screen.dart';
+import 'screens/categories_designs.dart';
 import 'screens/categories_screen.dart';
 import 'screens/favorites_screen.dart';
 import 'screens/home_screen.dart';
@@ -25,6 +26,7 @@ import 'screens/track_screen.dart';
 import 'widgets/app_gate.dart';
 import 'widgets/bottom_bar.dart';
 import 'widgets/card_designs.dart';
+import 'widgets/nav_designs.dart';
 import 'widgets/splash.dart';
 
 Future<void> main() async {
@@ -33,6 +35,8 @@ Future<void> main() async {
   await AppPrefs.instance.load(); // الوضع الليلي واللغة
   await CardDesigns.load(); // شكل بطاقة المنتج الذي اختاره المالك (آخر نسخة محفوظة)
   await AppFont.load(); // خط التطبيق الذي اختاره المالك
+  await NavDesigns.load(); // شكل الشريط السفلي
+  await CategoryDesigns.load(); // شكل صفحة الأقسام
   await CardDesigns.loadLowStock(); // «آخر قطعة» شغّالة أو موقفة من إعدادات المتجر
   final cart = Cart();
   final auth = Auth();

@@ -518,4 +518,16 @@ const Map<String, String> enStrings = {
   'ينتهي خلال': 'Ends in',
   'أضف': 'Add',
   'وفّر {0}': 'Save {0}',
+  // أشكال صفحة الأقسام (0.11.24)
+  '{0} علامة': '{0} brands',
+  '{0} قسم': '{0} categories',
+  'أحدث المنتجات بأفضل الأسعار': 'Latest products at the best prices',
+  'ابحث عن قسم أو علامة…': 'Search categories or brands…',
+  'اكتشف الآن': 'Discover now',
+  'الأقسام ({0})': 'Categories ({0})',
+  'الأكثر طلباً': 'Most popular',
+  'العلامات ({0})': 'Brands ({0})',
+  'تسوق الكل': 'Shop all',
+  'تصفّح المنتجات': 'Browse products',
+  'قريباً': 'Coming soon',
 };

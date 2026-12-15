@@ -6,6 +6,7 @@ import '../core/models.dart';
 import '../core/theme.dart';
 import '../widgets/common.dart';
 import '../widgets/tiles.dart';
+import 'categories_designs.dart';
 import 'listing_screen.dart';
 
 /// كل الأقسام، وتحتها «تسوق حسب العلامة التجارية» (العروض صارت في الشريط السفلي)
@@ -24,14 +25,21 @@ class CategoriesScreen extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    // خلفية بيضاء لصفحة الأقسام (طلب المالك)
-    backgroundColor: AppColors.card,
+  Widget build(BuildContext context) => ValueListenableBuilder<int>(
+    valueListenable: CategoryDesigns.style,
+    builder: (context, v, _) => _page(context, v),
+  );
+
+  Widget _page(BuildContext context, int v) => Scaffold(
+    // خلفية بيضاء لصفحة الأقسام (طلب المالك)؛ والتصاميم الجديدة لكل واحد خلفيته
+    backgroundColor: v == 0 ? AppColors.card : CategoryDesigns.background(v),
     appBar: AppBar(title: Text(tr('الأقسام'))),
     body: AsyncLoader<(List<Category>, List<Brand>)>(
       load: _load,
       builder: (context, data, reload) {
         final (cats, brands) = data;
+        // شكل الصفحة من لوحة التحكم ← التطبيق (1–6)
+        if (v != 0) return CategoryDesigns.build(context, v, cats, brands);
         return RefreshIndicator(
           color: AppColors.orange,
           onRefresh: reload,

@@ -10,6 +10,8 @@ import '../core/push.dart';
 import '../core/store_settings.dart';
 import '../core/theme.dart';
 import 'card_designs.dart';
+import '../screens/categories_designs.dart';
+import 'nav_designs.dart';
 import 'common.dart';
 
 /// بوابة التطبيق: تُفحص عند الفتح وعند الرجوع للتطبيق
@@ -68,6 +70,9 @@ class _AppGateState extends State<AppGate> with WidgetsBindingObserver {
       // شكل بطاقة المنتج من لوحة التحكم ← التطبيق (يتغير بدون تحديث التطبيق)
       if (_app.containsKey('card_style')) CardDesigns.set(toI(_app['card_style']));
       if (_app.containsKey('font_style')) AppFont.set(toI(_app['font_style']));
+      // شكل الشريط السفلي وصفحة الأقسام من لوحة التحكم
+      if (_app.containsKey('nav_style')) NavDesigns.set(toI(_app['nav_style']));
+      if (_app.containsKey('cats_style')) CategoryDesigns.set(toI(_app['cats_style']));
       // «آخر قطعة / آخر N قطع»: تظهر فقط إذا كانت شغّالة في إعدادات المتجر
       if (s.containsKey('low_stock')) CardDesigns.setLowStock(s['low_stock'] == true, toI(s['low_stock_max']));
       final v = Push.version;

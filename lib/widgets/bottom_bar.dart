@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/theme.dart';
 import 'fly_to_cart.dart';
+import 'nav_designs.dart';
 
 class BottomItem {
   const BottomItem(this.icon, this.selectedIcon, this.label, {this.badge = 0, this.cart = false});
@@ -25,7 +26,12 @@ class AppBottomBar extends StatelessWidget {
   final ValueChanged<int> onTap;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ValueListenableBuilder<int>(
+    valueListenable: NavDesigns.style,
+    builder: (context, v, _) => v == 0 ? _classic(context) : NavDesigns.build(v, items, index, onTap),
+  );
+
+  Widget _classic(BuildContext context) {
     // بدون خلفية خلف الكبسولة (طلب المالك): الصفحة تظهر خلفها — Scaffold في main.dart بـ extendBody
     return Material(
       type: MaterialType.transparency,
