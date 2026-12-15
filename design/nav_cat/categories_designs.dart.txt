@@ -1,0 +1,1018 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../core/i18n.dart';
+import '../core/models.dart';
+import '../core/theme.dart';
+import '../widgets/common.dart';
+import 'listing_screen.dart';
+
+/// أشكال صفحة الأقسام (معاينة): 0 = الحالي، 1–6 تصاميم جديدة. كل تصميم فيه أقسام المتجر والعلامات التجارية.
+class CategoryDesigns {
+  CategoryDesigns._();
+
+  static final style = ValueNotifier<int>(0);
+
+  static Widget build(BuildContext context, int v, List<Category> cats, List<Brand> brands) => switch (v) {
+    1 => _C1(cats, brands),
+    2 => _C2(cats, brands),
+    3 => _C3(cats, brands),
+    4 => _C4(cats, brands),
+    5 => _C5(cats, brands),
+    _ => _C6(cats, brands),
+  };
+
+  /// لون خلفية الصفحة لكل تصميم
+  static Color background(int v) => switch (v) {
+    1 => AppColors.card,
+    3 => const Color(0xFFF2F4F6),
+    _ => AppColors.card,
+  };
+}
+
+const _ink = Color(0xFF0F1111);
+const _navy = Color(0xFF131921);
+const _amber = Color(0xFFFFC107);
+const _mutedC = Color(0xFF62686A);
+
+/// ألوان فاتحة هادئة للأقسام
+const _pastels = [
+  Color(0xFFFFF3D1),
+  Color(0xFFE3F1FF),
+  Color(0xFFE4F6EA),
+  Color(0xFFFFE6E8),
+  Color(0xFFEEE8FF),
+  Color(0xFFDDF6F3),
+  Color(0xFFFFE9D9),
+  Color(0xFFE9EEF5),
+];
+Color _pastel(int i) => _pastels[i % _pastels.length];
+
+Color _brandColor(Brand b, [Color fallback = const Color(0xFFFF9900)]) {
+  final h = b.color.replaceAll('#', '');
+  final v = int.tryParse(h.length == 6 ? 'FF$h' : h, radix: 16);
+  return v == null ? fallback : Color(v);
+}
+
+void _openCat(BuildContext c, Category x) => openListing(c, ListingKind.category, x.slug, title: x.name);
+void _openBrand(BuildContext c, Brand b) => openListing(c, ListingKind.brand, b.slug);
+String _bName(Brand b) => L.en || b.nameAr.isEmpty ? b.name : b.nameAr;
+
+/// صورة القسم فوق لون: نضرب الصورة باللون حتى تختفي الخلفية البيضاء/الشفافة وتندمج مع البطاقة
+Widget _tinted(String img, Color bg, {BoxFit fit = BoxFit.contain}) => ColorFiltered(
+  colorFilter: ColorFilter.mode(bg, BlendMode.multiply),
+  child: NetImage(img, fit: fit, width: double.infinity, height: double.infinity),
+);
+
+/// شعار العلامة في مربع بزوايا
+Widget _logo(Brand b, double size, {double radius = 14, Color? border}) => Container(
+  width: size,
+  height: size,
+  clipBehavior: Clip.antiAlias,
+  decoration: BoxDecoration(
+    color: Colors.white,
+    borderRadius: BorderRadius.circular(radius),
+    border: Border.all(color: border ?? const Color(0xFFE6E8EB)),
+  ),
+  child: b.logo.isEmpty
+      ? Center(
+          child: Text(
+            b.name,
+            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12, color: _ink),
+          ),
+        )
+      : NetImage(b.logo, fit: BoxFit.cover, width: size, height: size),
+);
+
+/// عنوان قسم بخط أصفر (مثل الرئيسية)
+class _Head extends StatelessWidget {
+  const _Head(this.title, {this.count, this.light = false});
+  final String title;
+  final String? count;
+  final bool light;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: Row(
+      children: [
+        Container(
+          width: 4,
+          height: 20,
+          decoration: BoxDecoration(color: _amber, borderRadius: BorderRadius.circular(2)),
+        ),
+        const SizedBox(width: 8),
+        Text(
+          title,
+          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: light ? Colors.white : AppColors.text),
+        ),
+        const Spacer(),
+        if (count != null)
+          Text(count!, style: TextStyle(fontSize: 12.5, color: light ? const Color(0xFFB4BCC6) : AppColors.muted)),
+      ],
+    ),
+  );
+}
+
+// ═════════════════════════ 1 · القائمة الجانبية: الأقسام عمود على الجنب، والمختار يعرض بطاقته والعلامات
+class _C1 extends StatefulWidget {
+  const _C1(this.cats, this.brands);
+  final List<Category> cats;
+  final List<Brand> brands;
+
+  @override
+  State<_C1> createState() => _C1State();
+}
+
+class _C1State extends State<_C1> {
+  int _sel = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final cats = widget.cats;
+    if (cats.isEmpty) return const SizedBox();
+    final c = cats[_sel];
+    final bottom = MediaQuery.paddingOf(context).bottom;
+    return Row(
+      children: [
+        Container(
+          width: 98,
+          color: const Color(0xFFF2F4F6),
+          child: ListView.builder(
+            padding: EdgeInsets.only(bottom: bottom + 12),
+            itemCount: cats.length,
+            itemBuilder: (context, i) {
+              final on = i == _sel;
+              return GestureDetector(
+                onTap: () => setState(() => _sel = i),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  padding: const EdgeInsets.fromLTRB(6, 12, 6, 12),
+                  decoration: BoxDecoration(
+                    color: on ? AppColors.card : Colors.transparent,
+                    border: BorderDirectional(start: BorderSide(color: on ? _amber : Colors.transparent, width: 4)),
+                  ),
+                  child: Column(
+                    children: [
+                      Container(
+                        width: 50,
+                        height: 50,
+                        padding: const EdgeInsets.all(5),
+                        decoration: BoxDecoration(
+                          color: on ? _pastel(i) : Colors.white,
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: _tinted(cats[i].image, on ? _pastel(i) : Colors.white),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        cats[i].name,
+                        maxLines: 2,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          height: 1.25,
+                          color: on ? _ink : _mutedC,
+                          fontWeight: on ? FontWeight.w800 : FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+        Expanded(
+          child: ListView(
+            padding: EdgeInsets.fromLTRB(12, 12, 12, bottom + 16),
+            children: [
+              // بطاقة القسم المختار
+              GestureDetector(
+                onTap: () => _openCat(context, c),
+                child: Container(
+                  height: 170,
+                  decoration: BoxDecoration(color: _pastel(_sel), borderRadius: BorderRadius.circular(20)),
+                  padding: const EdgeInsetsDirectional.fromSTEB(16, 16, 8, 16),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              c.name,
+                              style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: _ink),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              tr('أحدث المنتجات بأفضل الأسعار'),
+                              style: const TextStyle(fontSize: 12, color: _mutedC),
+                            ),
+                            const SizedBox(height: 12),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                              decoration: BoxDecoration(color: _navy, borderRadius: BorderRadius.circular(20)),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    tr('تسوق الكل'),
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  const Icon(Icons.arrow_forward_rounded, color: _amber, size: 16),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      SizedBox(width: 104, child: _tinted(c.image, _pastel(_sel))),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 18),
+              if (widget.brands.isNotEmpty) ...[
+                _Head(tr('العلامات التجارية'), count: '${widget.brands.length}'),
+                GridView.count(
+                  padding: EdgeInsets.zero,
+                  crossAxisCount: 3,
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  mainAxisSpacing: 12,
+                  crossAxisSpacing: 10,
+                  childAspectRatio: 0.78,
+                  children: [
+                    for (final b in widget.brands)
+                      GestureDetector(
+                        onTap: () => _openBrand(context, b),
+                        child: Column(
+                          children: [
+                            AspectRatio(aspectRatio: 1, child: LayoutBuilder(builder: (_, k) => _logo(b, k.maxWidth))),
+                            const SizedBox(height: 5),
+                            Text(
+                              _bName(b),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+// ═════════════════════════ 2 · البطاقات الملوّنة: بطاقتان بالسطر بألوان هادئة، والعلامات شريط يمرّ أفقياً
+class _C2 extends StatelessWidget {
+  const _C2(this.cats, this.brands);
+  final List<Category> cats;
+  final List<Brand> brands;
+
+  @override
+  Widget build(BuildContext context) => ListView(
+    padding: EdgeInsets.fromLTRB(0, 16, 0, 16 + MediaQuery.paddingOf(context).bottom),
+    children: [
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        child: _Head(tr('أقسام المتجر'), count: tr('{0} قسم', [cats.length])),
+      ),
+      GridView.count(
+        crossAxisCount: 2,
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        mainAxisSpacing: 12,
+        crossAxisSpacing: 12,
+        childAspectRatio: 1.02,
+        children: [
+          for (var i = 0; i < cats.length; i++)
+            GestureDetector(
+              onTap: () => _openCat(context, cats[i]),
+              child: Container(
+                decoration: BoxDecoration(color: _pastel(i), borderRadius: BorderRadius.circular(22)),
+                clipBehavior: Clip.antiAlias,
+                child: Stack(
+                  children: [
+                    PositionedDirectional(
+                      end: -8,
+                      bottom: -6,
+                      width: 112,
+                      height: 112,
+                      child: _tinted(cats[i].image, _pastel(i)),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.all(13),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            cats[i].name,
+                            maxLines: 2,
+                            style: const TextStyle(
+                              fontSize: 15.5,
+                              height: 1.3,
+                              fontWeight: FontWeight.w800,
+                              color: _ink,
+                            ),
+                          ),
+                          const Spacer(),
+                          Container(
+                            width: 32,
+                            height: 32,
+                            decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+                            child: const Icon(Icons.arrow_forward_rounded, size: 17, color: _ink),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+      if (brands.isNotEmpty) ...[
+        const SizedBox(height: 22),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          child: _Head(tr('العلامات التجارية'), count: tr('{0} علامة', [brands.length])),
+        ),
+        SizedBox(
+          height: 118,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            itemCount: brands.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 12),
+            itemBuilder: (context, i) {
+              final b = brands[i];
+              final c = _brandColor(b);
+              return GestureDetector(
+                onTap: () => _openBrand(context, b),
+                child: SizedBox(
+                  width: 82,
+                  child: Column(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(3),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(22),
+                          gradient: LinearGradient(colors: [c, c.withValues(alpha: 0.35)]),
+                          boxShadow: [
+                            BoxShadow(color: c.withValues(alpha: 0.25), blurRadius: 10, offset: const Offset(0, 4)),
+                          ],
+                        ),
+                        child: _logo(b, 74, radius: 19, border: Colors.white),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        _bName(b),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ],
+    ],
+  );
+}
+
+// ═════════════════════════ 3 · القائمة الأنيقة: كل قسم سطر أبيض بصورة ملوّنة وسهم، والعلامات بطاقات بشريط بلونها
+class _C3 extends StatelessWidget {
+  const _C3(this.cats, this.brands);
+  final List<Category> cats;
+  final List<Brand> brands;
+
+  @override
+  Widget build(BuildContext context) => ListView(
+    padding: EdgeInsets.fromLTRB(14, 16, 14, 16 + MediaQuery.paddingOf(context).bottom),
+    children: [
+      _Head(tr('أقسام المتجر'), count: tr('{0} قسم', [cats.length])),
+      for (var i = 0; i < cats.length; i++)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Material(
+            color: AppColors.card,
+            borderRadius: BorderRadius.circular(18),
+            shadowColor: const Color(0x22000000),
+            elevation: 2,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(18),
+              onTap: () => _openCat(context, cats[i]),
+              child: Padding(
+                padding: const EdgeInsets.all(9),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 62,
+                      height: 62,
+                      padding: const EdgeInsets.all(6),
+                      decoration: BoxDecoration(color: _pastel(i), borderRadius: BorderRadius.circular(14)),
+                      child: _tinted(cats[i].image, _pastel(i)),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(cats[i].name, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800)),
+                          const SizedBox(height: 2),
+                          Text(tr('تصفّح المنتجات'), style: TextStyle(fontSize: 12, color: AppColors.muted)),
+                        ],
+                      ),
+                    ),
+                    Container(
+                      width: 34,
+                      height: 34,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFFF3D1),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Icon(Icons.arrow_forward_rounded, size: 18, color: Color(0xFFE77600)),
+                    ),
+                    const SizedBox(width: 4),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      if (brands.isNotEmpty) ...[
+        const SizedBox(height: 14),
+        _Head(tr('العلامات التجارية'), count: tr('{0} علامة', [brands.length])),
+        GridView.count(
+          padding: EdgeInsets.zero,
+          crossAxisCount: 3,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          mainAxisSpacing: 10,
+          crossAxisSpacing: 10,
+          childAspectRatio: 0.74,
+          children: [
+            for (final b in brands)
+              Material(
+                color: AppColors.card,
+                borderRadius: BorderRadius.circular(18),
+                elevation: 2,
+                shadowColor: const Color(0x22000000),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: () => _openBrand(context, b),
+                  child: Column(
+                    children: [
+                      Container(height: 5, color: _brandColor(b)),
+                      const SizedBox(height: 12),
+                      _logo(b, 62, radius: 16),
+                      const SizedBox(height: 8),
+                      Text(
+                        _bName(b),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
+                      ),
+                      Text(
+                        b.count > 0 ? tr('{0} منتج', [b.count]) : tr('قريباً'),
+                        style: TextStyle(fontSize: 11.5, color: AppColors.muted),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ],
+    ],
+  );
+}
+
+// ═════════════════════════ 4 · البنتو: مربعات بأحجام مختلفة (كبير، ونصّين، وطويل مع اثنين)، والعلامات في صندوق كحلي
+class _C4 extends StatelessWidget {
+  const _C4(this.cats, this.brands);
+  final List<Category> cats;
+  final List<Brand> brands;
+
+  Widget _tile(BuildContext context, int i, {bool big = false}) {
+    final badge = big && i == 0;
+    final c = cats[i];
+    final bg = _pastel(i);
+    return GestureDetector(
+      onTap: () => _openCat(context, c),
+      child: Container(
+        decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(20)),
+        clipBehavior: Clip.antiAlias,
+        padding: const EdgeInsets.all(12),
+        child: big
+            ? Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        if (badge) ...[
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                            decoration: BoxDecoration(color: _navy, borderRadius: BorderRadius.circular(8)),
+                            child: Text(
+                              tr('الأكثر طلباً'),
+                              style: const TextStyle(color: _amber, fontSize: 11, fontWeight: FontWeight.w800),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                        ],
+                        Text(
+                          c.name,
+                          style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: _ink),
+                        ),
+                        const SizedBox(height: 6),
+                        Row(
+                          children: [
+                            Text(
+                              tr('اكتشف الآن'),
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                                color: Color(0xFFE77600),
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            const Icon(Icons.arrow_forward_rounded, size: 16, color: Color(0xFFE77600)),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  SizedBox(width: 150, child: _tinted(c.image, bg)),
+                ],
+              )
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    c.name,
+                    maxLines: 2,
+                    style: const TextStyle(fontSize: 14.5, height: 1.25, fontWeight: FontWeight.w800, color: _ink),
+                  ),
+                  const SizedBox(height: 4),
+                  Expanded(child: _tinted(c.image, bg)),
+                ],
+              ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const gap = 10.0;
+    final rows = <Widget>[];
+    var i = 0;
+    var pattern = 0;
+    while (i < cats.length) {
+      final left = cats.length - i;
+      if (pattern % 3 == 0) {
+        rows.add(SizedBox(height: 168, child: _tile(context, i, big: true)));
+        i += 1;
+      } else if (pattern % 3 == 1 || left < 3) {
+        final n = left >= 2 ? 2 : 1;
+        rows.add(
+          SizedBox(
+            height: 150,
+            child: Row(
+              children: [
+                for (var k = 0; k < n; k++) ...[
+                  if (k > 0) const SizedBox(width: gap),
+                  Expanded(child: _tile(context, i + k)),
+                ],
+              ],
+            ),
+          ),
+        );
+        i += n;
+      } else {
+        rows.add(
+          SizedBox(
+            height: 260,
+            child: Row(
+              children: [
+                Expanded(child: _tile(context, i)),
+                const SizedBox(width: gap),
+                Expanded(
+                  child: Column(
+                    children: [
+                      Expanded(child: _tile(context, i + 1)),
+                      const SizedBox(height: gap),
+                      Expanded(child: _tile(context, i + 2)),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+        i += 3;
+      }
+      rows.add(const SizedBox(height: gap));
+      pattern++;
+    }
+    return ListView(
+      padding: EdgeInsets.fromLTRB(14, 16, 14, 16 + MediaQuery.paddingOf(context).bottom),
+      children: [
+        _Head(tr('أقسام المتجر'), count: tr('{0} قسم', [cats.length])),
+        ...rows,
+        if (brands.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.fromLTRB(14, 16, 14, 16),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(22),
+              gradient: const LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Color(0xFF232F3E), _navy],
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _Head(tr('العلامات التجارية'), count: tr('{0} علامة', [brands.length]), light: true),
+                SizedBox(
+                  height: 2 * 96 + 10,
+                  child: GridView.count(
+                    padding: EdgeInsets.zero,
+                    scrollDirection: Axis.horizontal,
+                    crossAxisCount: 2,
+                    mainAxisSpacing: 10,
+                    crossAxisSpacing: 10,
+                    childAspectRatio: 96 / 76,
+                    children: [
+                      for (final b in brands)
+                        GestureDetector(
+                          onTap: () => _openBrand(context, b),
+                          child: Column(
+                            children: [
+                              _logo(b, 64, radius: 16, border: const Color(0x33FFFFFF)),
+                              const SizedBox(height: 6),
+                              Text(
+                                _bName(b),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+// ═════════════════════════ 5 · التبويبات: بحث + زرّين «الأقسام / العلامات» بكبسولة صفراء متحركة
+class _C5 extends StatefulWidget {
+  const _C5(this.cats, this.brands);
+  final List<Category> cats;
+  final List<Brand> brands;
+
+  @override
+  State<_C5> createState() => _C5State();
+}
+
+class _C5State extends State<_C5> {
+  late int _tab = CategoryDesignsDemo.brandsTab ? 1 : 0;
+  String _q = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final q = _q.trim().toLowerCase();
+    final cats = widget.cats.where((c) => q.isEmpty || c.name.toLowerCase().contains(q)).toList();
+    final brands = widget.brands
+        .where((b) => q.isEmpty || b.name.toLowerCase().contains(q) || b.nameAr.contains(q))
+        .toList();
+    return ListView(
+      padding: EdgeInsets.fromLTRB(14, 14, 14, 16 + MediaQuery.paddingOf(context).bottom),
+      children: [
+        // البحث
+        Container(
+          height: 46,
+          decoration: BoxDecoration(color: const Color(0xFFF2F4F6), borderRadius: BorderRadius.circular(23)),
+          child: Row(
+            children: [
+              const SizedBox(width: 14),
+              Icon(Icons.search_rounded, color: AppColors.muted, size: 22),
+              const SizedBox(width: 8),
+              Expanded(
+                child: TextField(
+                  onChanged: (v) => setState(() => _q = v),
+                  decoration: InputDecoration(
+                    hintText: tr('ابحث عن قسم أو علامة…'),
+                    hintStyle: TextStyle(color: AppColors.muted, fontSize: 14.5),
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    filled: false,
+                    isDense: true,
+                    contentPadding: EdgeInsets.zero,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        // التبويبان
+        Container(
+          height: 48,
+          padding: const EdgeInsets.all(4),
+          decoration: BoxDecoration(color: _navy, borderRadius: BorderRadius.circular(24)),
+          child: LayoutBuilder(
+            builder: (context, k) => Stack(
+              children: [
+                AnimatedAlign(
+                  duration: const Duration(milliseconds: 280),
+                  curve: Curves.easeOutCubic,
+                  alignment: _tab == 0 ? AlignmentDirectional.centerStart : AlignmentDirectional.centerEnd,
+                  child: Container(
+                    width: k.maxWidth / 2,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(20),
+                      gradient: const LinearGradient(colors: [Color(0xFFFFE47A), _amber]),
+                    ),
+                  ),
+                ),
+                Row(
+                  children: [
+                    for (final (i, t) in [
+                      (0, tr('الأقسام ({0})', [widget.cats.length])),
+                      (1, tr('العلامات ({0})', [widget.brands.length])),
+                    ])
+                      Expanded(
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () => setState(() => _tab = i),
+                          child: Center(
+                            child: AnimatedDefaultTextStyle(
+                              duration: const Duration(milliseconds: 200),
+                              style: TextStyle(
+                                fontFamily: DefaultTextStyle.of(context).style.fontFamily,
+                                color: _tab == i ? _ink : const Color(0xFFD5DBE1),
+                                fontSize: 14,
+                                fontWeight: FontWeight.w800,
+                              ),
+                              child: Text(t),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
+        AnimatedSwitcher(
+          duration: const Duration(milliseconds: 220),
+          child: _tab == 0
+              ? GridView.count(
+                  padding: EdgeInsets.zero,
+                  key: const ValueKey('c'),
+                  crossAxisCount: 3,
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  mainAxisSpacing: 14,
+                  crossAxisSpacing: 10,
+                  childAspectRatio: 0.76,
+                  children: [
+                    for (var i = 0; i < cats.length; i++)
+                      GestureDetector(
+                        onTap: () => _openCat(context, cats[i]),
+                        child: Column(
+                          children: [
+                            AspectRatio(
+                              aspectRatio: 1,
+                              child: Container(
+                                padding: const EdgeInsets.all(12),
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(22),
+                                  color: _pastel(widget.cats.indexOf(cats[i])),
+                                ),
+                                child: _tinted(cats[i].image, _pastel(widget.cats.indexOf(cats[i]))),
+                              ),
+                            ),
+                            const SizedBox(height: 7),
+                            Text(
+                              cats[i].name,
+                              maxLines: 2,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(fontSize: 13, height: 1.25, fontWeight: FontWeight.w700),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                )
+              : GridView.count(
+                  padding: EdgeInsets.zero,
+                  key: const ValueKey('b'),
+                  crossAxisCount: 2,
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  mainAxisSpacing: 12,
+                  crossAxisSpacing: 12,
+                  childAspectRatio: 1.5,
+                  children: [
+                    for (final b in brands)
+                      GestureDetector(
+                        onTap: () => _openBrand(context, b),
+                        child: Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: _brandColor(b).withValues(alpha: 0.08),
+                            borderRadius: BorderRadius.circular(18),
+                            border: Border.all(color: _brandColor(b).withValues(alpha: 0.35)),
+                          ),
+                          child: Row(
+                            children: [
+                              _logo(b, 54, radius: 14),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Text(
+                                      _bName(b),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
+                                    ),
+                                    Text(
+                                      b.count > 0 ? tr('{0} منتج', [b.count]) : tr('قريباً'),
+                                      style: TextStyle(fontSize: 11.5, color: AppColors.muted),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+        ),
+      ],
+    );
+  }
+}
+
+// ═════════════════════════ 6 · الشرائح: الأقسام كبسولات بصورة صغيرة (سطرين)، والعلامات بانرات عريضة بلون كل علامة
+class _C6 extends StatelessWidget {
+  const _C6(this.cats, this.brands);
+  final List<Category> cats;
+  final List<Brand> brands;
+
+  @override
+  Widget build(BuildContext context) => ListView(
+    padding: EdgeInsets.fromLTRB(14, 16, 14, 16 + MediaQuery.paddingOf(context).bottom),
+    children: [
+      _Head(tr('أقسام المتجر'), count: tr('{0} قسم', [cats.length])),
+      GridView.count(
+        padding: EdgeInsets.zero,
+        crossAxisCount: 2,
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        mainAxisSpacing: 10,
+        crossAxisSpacing: 10,
+        childAspectRatio: 2.75,
+        children: [
+          for (var i = 0; i < cats.length; i++)
+            Material(
+              color: AppColors.card,
+              borderRadius: BorderRadius.circular(32),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(32),
+                onTap: () => _openCat(context, cats[i]),
+                child: Container(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(32),
+                    border: Border.all(color: const Color(0xFFE3E6E6)),
+                  ),
+                  padding: const EdgeInsetsDirectional.fromSTEB(5, 5, 12, 5),
+                  child: Row(
+                    children: [
+                      AspectRatio(
+                        aspectRatio: 1,
+                        child: Container(
+                          padding: const EdgeInsets.all(5),
+                          decoration: BoxDecoration(color: _pastel(i), shape: BoxShape.circle),
+                          child: ClipOval(child: _tinted(cats[i].image, _pastel(i))),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          cats[i].name,
+                          maxLines: 2,
+                          style: const TextStyle(fontSize: 13, height: 1.2, fontWeight: FontWeight.w800),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+      if (brands.isNotEmpty) ...[
+        const SizedBox(height: 22),
+        _Head(tr('العلامات التجارية'), count: tr('{0} علامة', [brands.length])),
+        for (final b in brands)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: GestureDetector(
+              onTap: () => _openBrand(context, b),
+              child: Container(
+                height: 82,
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(20),
+                  gradient: LinearGradient(
+                    begin: AlignmentDirectional.centerStart,
+                    end: AlignmentDirectional.centerEnd,
+                    colors: [_brandColor(b).withValues(alpha: 0.16), _brandColor(b).withValues(alpha: 0.03)],
+                  ),
+                  border: Border.all(color: _brandColor(b).withValues(alpha: 0.25)),
+                ),
+                child: Row(
+                  children: [
+                    _logo(b, 62, radius: 16),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            b.name,
+                            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: _ink),
+                          ),
+                          if (b.nameAr.isNotEmpty && !L.en)
+                            Text(b.nameAr, style: const TextStyle(fontSize: 12, color: _mutedC)),
+                        ],
+                      ),
+                    ),
+                    if (b.count > 0)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
+                        child: Text(
+                          tr('{0} منتج', [b.count]),
+                          style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: _ink),
+                        ),
+                      ),
+                    const SizedBox(width: 6),
+                    Icon(Icons.arrow_forward_rounded, size: 18, color: _brandColor(b, _ink)),
+                  ],
+                ),
+              ),
+            ),
+          ),
+      ],
+    ],
+  );
+}
+
+/// للمعاينة فقط
+class CategoryDesignsDemo {
+  static bool brandsTab = false;
+}
