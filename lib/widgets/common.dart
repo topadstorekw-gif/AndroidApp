@@ -8,12 +8,24 @@ import '../core/theme.dart';
 
 /// صورة من المتجر مع حفظها في الجهاز
 class NetImage extends StatelessWidget {
-  const NetImage(this.path, {super.key, this.fit = BoxFit.contain, this.width, this.height});
+  const NetImage(
+    this.path, {
+    super.key,
+    this.fit = BoxFit.contain,
+    this.width,
+    this.height,
+    this.color,
+    this.colorBlendMode,
+  });
 
   final String? path;
   final BoxFit fit;
   final double? width;
   final double? height;
+
+  /// لون يُمزج مع بكسلات الصورة نفسها فقط (وليس طبقة فوق الشاشة)
+  final Color? color;
+  final BlendMode? colorBlendMode;
 
   @override
   Widget build(BuildContext context) {
@@ -30,6 +42,8 @@ class NetImage extends StatelessWidget {
       fit: fit,
       width: width,
       height: height,
+      color: color,
+      colorBlendMode: colorBlendMode,
       fadeInDuration: const Duration(milliseconds: 150),
       // دائرة تحميل صغيرة خفيفة لين تتحمّل الصورة (طلب المالك بدل الشعار الباهت)
       placeholder: (_, _) => const _ImageLoading(),

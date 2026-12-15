@@ -73,10 +73,17 @@ void _openCat(BuildContext c, Category x) => openListing(c, ListingKind.category
 void _openBrand(BuildContext c, Brand b) => openListing(c, ListingKind.brand, b.slug);
 String _bName(Brand b) => L.en || b.nameAr.isEmpty ? b.name : b.nameAr;
 
-/// صورة القسم فوق لون: نضرب الصورة باللون حتى تختفي الخلفية البيضاء/الشفافة وتندمج مع البطاقة
-Widget _tinted(String img, Color bg, {BoxFit fit = BoxFit.contain}) => ColorFiltered(
-  colorFilter: ColorFilter.mode(bg, BlendMode.multiply),
-  child: NetImage(img, fit: fit, width: double.infinity, height: double.infinity),
+/// صورة القسم فوق لون: نضرب بكسلات الصورة باللون حتى تختفي خلفيتها البيضاء وتندمج مع البطاقة.
+/// لا تستخدم ColorFiltered هنا: على الآيفون (Impeller) طبقته بلا حدود فيغطي اللون الشاشة كلها.
+Widget _tinted(String img, Color bg, {BoxFit fit = BoxFit.contain}) => ClipRect(
+  child: NetImage(
+    img,
+    fit: fit,
+    width: double.infinity,
+    height: double.infinity,
+    color: bg,
+    colorBlendMode: BlendMode.multiply,
+  ),
 );
 
 /// شعار العلامة في مربع بزوايا
