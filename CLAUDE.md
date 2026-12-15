@@ -283,6 +283,7 @@
     GridView داخل ListView لازم `padding: EdgeInsets.zero` (وإلا يأخذ مسافة الشريط السفلي من MediaQuery).
   - المصدر settings/public.app.nav_style / cats_style (AppGate). اللوحة ← التطبيق ← «شكل الشريط السفلي في التطبيق» و«شكل صفحة الأقسام في التطبيق»
     (متجر 5ee3f04: PUT admin/app-manage/look {nav_style|cats_style}، صور public/images/an و acat 0–6). الافتراضي 0 = الشكل الحالي.
+  **IPA 0.11.24 بُني (15 ديسمبر، run 49671495582 على macos-15-intel من أول محاولة، المسودة ipa-0.11.24)**. APK لم يُبنَ.
 
 ## تصاميم مرفوضة (لا تقترحها مرة ثانية)
 - «جيمنج» داكن بنفسجي (رفضه: «غير مناسب»).
