@@ -9,7 +9,7 @@ import '../screens/product_screen.dart';
 import 'common.dart';
 import 'favorite_button.dart';
 
-/// معاينة 6 تصاميم لبطاقة المنتج (للمعاينة فقط — لا تُستخدم في التطبيق قبل «اعتمد»)
+/// معاينة 12 تصميماً لبطاقة المنتج (للمعاينة فقط — لا تُستخدم في التطبيق قبل «اعتمد»)
 class CardDesigns {
   static int v = 0;
 
@@ -19,6 +19,12 @@ class CardDesigns {
     3 => _D3(p),
     4 => _D4(p),
     5 => _D5(p),
+    7 => _D7(p),
+    8 => _D8(p),
+    9 => _D9(p),
+    10 => _D10(p),
+    11 => _D11(p),
+    12 => _D12(p),
     _ => _D6(p),
   };
 }
@@ -81,6 +87,7 @@ Widget _pill(String t, Color bg, {Color fg = Colors.white, double size = 10.5}) 
   decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(20)),
   child: Text(
     t,
+    textDirection: t.startsWith('-') ? TextDirection.ltr : null,
     style: TextStyle(color: fg, fontSize: size, fontWeight: FontWeight.w800, height: 1.2),
   ),
 );
@@ -562,6 +569,539 @@ class _D6 extends StatelessWidget {
               )
             else
               const SizedBox(height: 34),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+/// زر سلة دائري
+Widget _cartCircle(
+  BuildContext c,
+  Product p, {
+  double size = 34,
+  Color? bg,
+  Color? fg,
+  Gradient? gradient,
+  bool shadow = true,
+}) => GestureDetector(
+  onTap: () => _add(c, p),
+  child: Container(
+    width: size,
+    height: size,
+    decoration: BoxDecoration(
+      shape: BoxShape.circle,
+      color: bg,
+      gradient: gradient,
+      boxShadow: shadow ? const [BoxShadow(color: Color(0x26000000), blurRadius: 8, offset: Offset(0, 3))] : null,
+    ),
+    child: Icon(Icons.add_shopping_cart_rounded, size: size * 0.5, color: fg ?? _ink),
+  ),
+);
+
+const _sun = LinearGradient(colors: [Color(0xFFFFE066), Color(0xFFFFC107)]);
+
+// ===== 7) الغامر: صورة كبيرة ولوحة معلومات عائمة فوق أسفلها =====
+class _D7 extends StatelessWidget {
+  const _D7(this.p);
+  final Product p;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: AppColors.card,
+    borderRadius: BorderRadius.circular(20),
+    clipBehavior: Clip.antiAlias,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(20),
+      side: BorderSide(color: _line),
+    ),
+    child: InkWell(
+      onTap: () => _open(context, p),
+      child: Stack(
+        children: [
+          Positioned(top: 6, left: 6, right: 6, bottom: 64, child: _pic(p, radius: 16, pad: 10)),
+          if (p.onSale)
+            PositionedDirectional(top: 12, start: 12, child: _pill('-${p.discountPercent}%', const Color(0xFFFF6A00))),
+          PositionedDirectional(top: 8, end: 8, child: FavoriteButton(product: p, size: 30)),
+          Positioned(
+            left: 6,
+            right: 6,
+            bottom: 6,
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(9, 7, 9, 7),
+              decoration: BoxDecoration(
+                color: AppColors.card,
+                borderRadius: BorderRadius.circular(16),
+                boxShadow: const [BoxShadow(color: Color(0x1F000000), blurRadius: 14, offset: Offset(0, -2))],
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _name(p, size: 12.5, w: FontWeight.w700, h: 33),
+                  const SizedBox(height: 3),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            _price(p, size: 16, color: AppColors.text),
+                            _old(p, size: 10),
+                          ],
+                        ),
+                      ),
+                      if (p.canBuy)
+                        _cartCircle(context, p, size: 32, bg: const Color(0xFF131921), fg: const Color(0xFFFFC107)),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+// ===== 8) الإطار المتدرّج: إطار ذهبي برتقالي، كل شيء بالوسط، زر كبسولة متدرّج =====
+class _D8 extends StatelessWidget {
+  const _D8(this.p);
+  final Product p;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.all(1.6),
+    decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(18),
+      gradient: const LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [Color(0xFFFFD54F), Color(0xFFFF8A00)],
+      ),
+    ),
+    child: Material(
+      color: AppColors.card,
+      borderRadius: BorderRadius.circular(16.4),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => _open(context, p),
+        child: Padding(
+          padding: const EdgeInsets.all(8),
+          child: Column(
+            children: [
+              Expanded(
+                child: Stack(
+                  children: [
+                    Positioned.fill(child: _pic(p, radius: 12, pad: 8)),
+                    if (p.onSale)
+                      PositionedDirectional(
+                        top: 0,
+                        start: 0,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          decoration: const BoxDecoration(
+                            gradient: LinearGradient(colors: [Color(0xFFFF8A00), Color(0xFFFF5722)]),
+                            borderRadius: BorderRadiusDirectional.only(
+                              topStart: Radius.circular(12),
+                              bottomEnd: Radius.circular(12),
+                            ),
+                          ),
+                          child: Text(
+                            '-${p.discountPercent}%',
+                            style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800),
+                          ),
+                        ),
+                      ),
+                    PositionedDirectional(top: 0, end: 0, child: FavoriteButton(product: p, size: 28)),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 6),
+              SizedBox(
+                height: 32,
+                child: Text(
+                  p.name,
+                  maxLines: 2,
+                  textAlign: TextAlign.center,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, height: 1.35, color: AppColors.text),
+                ),
+              ),
+              const SizedBox(height: 2),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Flexible(child: _price(p, size: 16, color: AppColors.text)),
+                  if (p.onSale) ...[const SizedBox(width: 5), _old(p, size: 10)],
+                ],
+              ),
+              const SizedBox(height: 6),
+              if (p.canBuy)
+                GestureDetector(
+                  onTap: () => _add(context, p),
+                  child: Container(
+                    height: 30,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(30),
+                      gradient: const LinearGradient(colors: [Color(0xFFFFC107), Color(0xFFFF9800)]),
+                      boxShadow: const [BoxShadow(color: Color(0x33FF9800), blurRadius: 8, offset: Offset(0, 3))],
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(Icons.add_rounded, size: 17, color: _ink),
+                        const SizedBox(width: 3),
+                        Text(
+                          tr('أضف'),
+                          style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: _ink),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              else
+                const SizedBox(height: 30),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+// ===== 9) الملوّن الهادئ: خلفية بلون باستيل لكل منتج والصورة على أبيض =====
+const _tints = [Color(0xFFFFF1E6), Color(0xFFE6F6EE), Color(0xFFE9F1FF), Color(0xFFFFF6D6), Color(0xFFFDEBF1)];
+
+class _D9 extends StatelessWidget {
+  const _D9(this.p);
+  final Product p;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: AppColors.dark ? AppColors.soft : _tints[p.id % _tints.length],
+    borderRadius: BorderRadius.circular(20),
+    clipBehavior: Clip.antiAlias,
+    child: InkWell(
+      onTap: () => _open(context, p),
+      child: Padding(
+        padding: const EdgeInsets.all(8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: Stack(
+                children: [
+                  Positioned.fill(child: _pic(p, radius: 16, pad: 10)),
+                  if (p.onSale) PositionedDirectional(top: 6, start: 6, child: _pill('-${p.discountPercent}%', _ink)),
+                  PositionedDirectional(top: 2, end: 2, child: FavoriteButton(product: p, size: 30)),
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 3),
+              child: _name(p, size: 12.5, w: FontWeight.w700),
+            ),
+            const SizedBox(height: 2),
+            Row(
+              children: [
+                const SizedBox(width: 3),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _price(p, size: 16.5, color: AppColors.text),
+                      _old(p, size: 10),
+                    ],
+                  ),
+                ),
+                if (p.canBuy) _cartCircle(context, p, size: 34, bg: AppColors.card, fg: AppColors.text),
+              ],
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+// ===== 10) شريط السعر: شريط أصفر بعرض البطاقة في الأسفل فيه السعر والسلة =====
+class _D10 extends StatelessWidget {
+  const _D10(this.p);
+  final Product p;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: AppColors.card,
+    clipBehavior: Clip.antiAlias,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(14),
+      side: BorderSide(color: _line),
+    ),
+    child: InkWell(
+      onTap: () => _open(context, p),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: Padding(padding: const EdgeInsets.fromLTRB(8, 8, 8, 0), child: _pic(p, radius: 10, pad: 8)),
+                ),
+                if (p.onSale)
+                  PositionedDirectional(
+                    top: 16,
+                    start: 0,
+                    child: Container(
+                      padding: const EdgeInsets.fromLTRB(8, 4, 10, 4),
+                      decoration: const BoxDecoration(
+                        color: Color(0xFFE11D48),
+                        borderRadius: BorderRadiusDirectional.horizontal(end: Radius.circular(20)),
+                      ),
+                      child: Text(
+                        tr('خصم {0}%', ['${p.discountPercent}']),
+                        style: const TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w800),
+                      ),
+                    ),
+                  ),
+                PositionedDirectional(top: 10, end: 10, child: FavoriteButton(product: p, size: 28)),
+              ],
+            ),
+          ),
+          Padding(padding: const EdgeInsets.fromLTRB(10, 6, 10, 6), child: _name(p, size: 12.5, h: 34)),
+          Container(
+            height: 44,
+            padding: const EdgeInsetsDirectional.only(start: 10, end: 6),
+            decoration: BoxDecoration(gradient: p.canBuy ? _sun : null, color: p.canBuy ? null : AppColors.soft),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _price(p, size: 15.5, color: p.canBuy ? _ink : AppColors.text),
+                      if (p.onSale)
+                        Text(
+                          kwd(p.old!),
+                          style: TextStyle(
+                            fontSize: 9.5,
+                            color: p.canBuy ? const Color(0xB30F1111) : AppColors.muted,
+                            decoration: TextDecoration.lineThrough,
+                            height: 1.2,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                if (p.canBuy) _cartCircle(context, p, size: 32, bg: Colors.white, shadow: false),
+              ],
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+// ===== 11) التذكرة: فاصل منقّط بقصّتين نصف دائرية، شارة «وفّر» خضراء =====
+const _ticketInfo = 80.0;
+
+class _TicketPainter extends CustomPainter {
+  _TicketPainter(this.fill, this.stroke, this.dash);
+  final Color fill, stroke, dash;
+
+  @override
+  void paint(Canvas canvas, Size s) {
+    final y = s.height - _ticketInfo;
+    final card = Path()..addRRect(RRect.fromRectAndRadius(Offset.zero & s, const Radius.circular(14)));
+    final holes = Path()
+      ..addOval(Rect.fromCircle(center: Offset(0, y), radius: 8))
+      ..addOval(Rect.fromCircle(center: Offset(s.width, y), radius: 8));
+    final shape = Path.combine(PathOperation.difference, card, holes);
+    canvas.drawShadow(shape, const Color(0x33000000), 3, false);
+    canvas.drawPath(shape, Paint()..color = fill);
+    canvas.drawPath(
+      shape,
+      Paint()
+        ..color = stroke
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1,
+    );
+    final d = Paint()
+      ..color = dash
+      ..strokeWidth = 1.2;
+    for (var x = 14.0; x < s.width - 14; x += 8) {
+      canvas.drawLine(Offset(x, y), Offset(x + 4, y), d);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_TicketPainter o) => o.fill != fill || o.stroke != stroke || o.dash != dash;
+}
+
+class _D11 extends StatelessWidget {
+  const _D11(this.p);
+  final Product p;
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+    painter: _TicketPainter(AppColors.card, _line, AppColors.dark ? const Color(0xFF3A4450) : const Color(0xFFCDD2D6)),
+    child: InkWell(
+      borderRadius: BorderRadius.circular(14),
+      onTap: () => _open(context, p),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(8, 8, 8, 10),
+              child: Stack(
+                children: [
+                  Positioned.fill(child: _pic(p, radius: 10, pad: 8)),
+                  if (p.onSale)
+                    PositionedDirectional(
+                      top: 6,
+                      start: 6,
+                      child: _pill(
+                        tr('وفّر {0}', [kwd(p.old! - p.price)]),
+                        AppColors.dark ? const Color(0xFF134E3F) : const Color(0xFFDDF5EA),
+                        fg: AppColors.dark ? const Color(0xFF6EE7B7) : const Color(0xFF067D62),
+                        size: 10,
+                      ),
+                    ),
+                  PositionedDirectional(top: 0, end: 0, child: FavoriteButton(product: p, size: 28)),
+                ],
+              ),
+            ),
+          ),
+          SizedBox(
+            height: _ticketInfo,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(11, 8, 11, 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _name(p, size: 12.5, h: 33),
+                  const Spacer(),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [_price(p, size: 15.5), if (p.onSale) _old(p, size: 9.5)],
+                        ),
+                      ),
+                      if (p.canBuy)
+                        GestureDetector(
+                          onTap: () => _add(context, p),
+                          child: Container(
+                            width: 32,
+                            height: 32,
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(9),
+                              border: Border.all(color: const Color(0xFFE77600), width: 1.5),
+                            ),
+                            child: const Icon(Icons.add_shopping_cart_rounded, size: 17, color: Color(0xFFE77600)),
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+// ===== 12) الكبسولة العائمة: السعر والسلة في كبسولة بيضاء فوق حافة الصورة =====
+class _D12 extends StatelessWidget {
+  const _D12(this.p);
+  final Product p;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    decoration: BoxDecoration(
+      color: AppColors.card,
+      borderRadius: BorderRadius.circular(22),
+      boxShadow: const [BoxShadow(color: Color(0x14000000), blurRadius: 18, offset: Offset(0, 8))],
+    ),
+    child: InkWell(
+      borderRadius: BorderRadius.circular(22),
+      onTap: () => _open(context, p),
+      child: Padding(
+        padding: const EdgeInsets.all(7),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: Stack(
+                children: [
+                  Positioned.fill(
+                    bottom: 17,
+                    child: _pic(p, radius: 18, pad: 10, border: Border.all(color: _line)),
+                  ),
+                  if (p.onSale)
+                    PositionedDirectional(
+                      top: 7,
+                      start: 7,
+                      child: _pill('-${p.discountPercent}%', Colors.white, fg: const Color(0xFFE11D48)),
+                    ),
+                  PositionedDirectional(top: 3, end: 3, child: FavoriteButton(product: p, size: 30)),
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    child: Center(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Container(
+                          padding: const EdgeInsetsDirectional.only(start: 12, end: 4, top: 3, bottom: 3),
+                          decoration: BoxDecoration(
+                            color: AppColors.card,
+                            borderRadius: BorderRadius.circular(30),
+                            border: Border.all(color: _line),
+                            boxShadow: const [
+                              BoxShadow(color: Color(0x22000000), blurRadius: 10, offset: Offset(0, 4)),
+                            ],
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              _price(p, size: 15),
+                              const SizedBox(width: 8),
+                              if (p.canBuy) _cartCircle(context, p, size: 28, gradient: _sun, shadow: false),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 7),
+            SizedBox(
+              height: 32,
+              child: Text(
+                p.name,
+                maxLines: 2,
+                textAlign: TextAlign.center,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, height: 1.35, color: AppColors.text),
+              ),
+            ),
+            if (p.onSale) Center(child: _old(p, size: 10)) else const SizedBox(height: 14),
           ],
         ),
       ),
