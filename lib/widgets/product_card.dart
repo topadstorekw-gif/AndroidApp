@@ -24,7 +24,11 @@ class ProductCard extends StatelessWidget {
     // سعر كبير والعملة صغيرة، وزر السلة الأصفر بجانب السعر (يسار بالعربي)
     return Material(
       color: AppColors.card,
-      borderRadius: BorderRadius.circular(16),
+      // إطار رمادي خفيف حول البطاقة (طلب المالك 0.11.20)، وأغمق شوي في الليلي
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: AppColors.dark ? const Color(0xFF2D3540) : const Color(0xFFE3E6E6)),
+      ),
       elevation: 1.5,
       shadowColor: const Color(0x22000000),
       clipBehavior: Clip.antiAlias,
