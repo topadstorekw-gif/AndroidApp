@@ -6,7 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'bottom_bar.dart';
 import 'fly_to_cart.dart';
 
-/// أشكال الشريط السفلي: 0 = الكبسولة البيضاء (0.11.22)، 1–6 التصاميم الجديدة (بدون خلفية بيضاء) — يختارها المالك من لوحة التحكم
+/// أشكال الشريط السفلي: 0 = الكبسولة البيضاء (0.11.22)، 1–6 التصاميم الجديدة (بدون خلفية بيضاء)، 7 أمازون العائم (في bottom_bar.dart) — يختارها المالك من لوحة التحكم
 class NavDesigns {
   NavDesigns._();
 
@@ -15,13 +15,13 @@ class NavDesigns {
 
   static Future<void> load() async {
     try {
-      style.value = ((await SharedPreferences.getInstance()).getInt(_key) ?? 0).clamp(0, 6);
+      style.value = ((await SharedPreferences.getInstance()).getInt(_key) ?? 0).clamp(0, 7);
     } catch (_) {}
   }
 
   /// من لوحة التحكم ← التطبيق (settings/public.app.nav_style)، ويُحفظ في الجهاز حتى يظهر من أول فتح
   static void set(int v) {
-    v = v.clamp(0, 6);
+    v = v.clamp(0, 7);
     if (v == style.value) return;
     style.value = v;
     SharedPreferences.getInstance().then((p) => p.setInt(_key, v)).catchError((_) => false);

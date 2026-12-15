@@ -28,10 +28,15 @@ class AppBottomBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ValueListenableBuilder<int>(
     valueListenable: NavDesigns.style,
-    builder: (context, v, _) => v == 0 ? _classic(context) : NavDesigns.build(v, items, index, onTap),
+    builder: (context, v, _) => switch (v) {
+      0 => _classic(context),
+      // 7 = أمازون العائم: نفس الكبسولة البيضاء لكن التبويبات بأسلوب شريط أمازون
+      7 => MediaQuery.withClampedTextScaling(maxScaleFactor: 1.1, child: _classic(context, amazon: true)),
+      _ => NavDesigns.build(v, items, index, onTap),
+    },
   );
 
-  Widget _classic(BuildContext context) {
+  Widget _classic(BuildContext context, {bool amazon = false}) {
     // بدون خلفية خلف الكبسولة (طلب المالك): الصفحة تظهر خلفها — Scaffold في main.dart بـ extendBody
     return Material(
       type: MaterialType.transparency,
@@ -41,6 +46,8 @@ class AppBottomBar extends StatelessWidget {
         child: Container(
           height: 64,
           margin: const EdgeInsets.fromLTRB(12, 4, 12, 0),
+          // أمازون: خط المختار في أعلى الكبسولة يُقص مع زواياها
+          clipBehavior: amazon ? Clip.antiAlias : Clip.none,
           decoration: BoxDecoration(
             color: AppColors.card,
             borderRadius: BorderRadius.circular(32),
@@ -54,7 +61,9 @@ class AppBottomBar extends StatelessWidget {
             children: [
               for (var i = 0; i < items.length; i++)
                 Expanded(
-                  child: _Tab(item: items[i], selected: i == index, onTap: () => onTap(i)),
+                  child: amazon
+                      ? _AmazonTab(item: items[i], selected: i == index, onTap: () => onTap(i))
+                      : _Tab(item: items[i], selected: i == index, onTap: () => onTap(i)),
                 ),
             ],
           ),
@@ -125,6 +134,120 @@ class _Tab extends StatelessWidget {
       ),
     );
   }
+}
+
+/// تبويب بأسلوب أمازون: أيقونة واسم، والمختار بلون أمازون (فيروزي) مع خط قصير في أعلى الكبسولة،
+/// وعدد السلة رقم برتقالي داخل/فوق السلة مثل تطبيق أمازون
+class _AmazonTab extends StatelessWidget {
+  const _AmazonTab({required this.item, required this.selected, required this.onTap});
+
+  final BottomItem item;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final active = AppColors.link;
+    final color = selected ? active : AppColors.text;
+    final icon = Icon(selected ? item.selectedIcon : item.icon, size: 25, color: color);
+    return Semantics(
+      selected: selected,
+      button: true,
+      label: item.label,
+      child: InkResponse(
+        onTap: onTap,
+        containedInkWell: true,
+        highlightShape: BoxShape.rectangle,
+        child: Stack(
+          alignment: Alignment.topCenter,
+          children: [
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOutCubic,
+              width: selected ? 38 : 0,
+              height: 3.5,
+              decoration: BoxDecoration(
+                color: active,
+                borderRadius: const BorderRadius.vertical(bottom: Radius.circular(3)),
+              ),
+            ),
+            Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (item.cart)
+                    KeyedSubtree(
+                      key: CartFly.tabKey,
+                      child: CartBump(
+                        child: _AmazonCart(icon: icon, count: item.badge),
+                      ),
+                    )
+                  else
+                    SizedBox(
+                      height: 28,
+                      child: Align(alignment: Alignment.bottomCenter, child: icon),
+                    ),
+                  const SizedBox(height: 2),
+                  Text(
+                    item.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      height: 1.2,
+                      color: color,
+                      fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// سلة أمازون: الرقم البرتقالي فوق السلة في وسطها، مع نبضة عند تغيّر العدد
+class _AmazonCart extends StatelessWidget {
+  const _AmazonCart({required this.icon, required this.count});
+
+  final Widget icon;
+  final int count;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: 34,
+    height: 28,
+    child: Stack(
+      clipBehavior: Clip.none,
+      alignment: Alignment.center,
+      children: [
+        Positioned(bottom: 0, child: icon),
+        if (count > 0)
+          Positioned(
+            top: -6,
+            child: TweenAnimationBuilder<double>(
+              key: ValueKey(count),
+              tween: Tween(begin: 1.6, end: 1),
+              duration: const Duration(milliseconds: 380),
+              curve: Curves.elasticOut,
+              builder: (_, s, child) => Transform.scale(scale: s, child: child),
+              child: Text(
+                count > 99 ? '99+' : '$count',
+                style: const TextStyle(
+                  color: Color(0xFFE77600),
+                  fontSize: 13,
+                  fontWeight: FontWeight.w800,
+                  height: 1.1,
+                ),
+              ),
+            ),
+          ),
+      ],
+    ),
+  );
 }
 
 /// أيقونة السلة والعدد فوق السلة باللون البرتقالي، مع نبضة عند تغيّر العدد
