@@ -25,6 +25,8 @@ class CategoriesScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
+    // خلفية بيضاء لصفحة الأقسام (طلب المالك)
+    backgroundColor: AppColors.card,
     appBar: AppBar(title: Text(tr('الأقسام'))),
     body: AsyncLoader<(List<Category>, List<Brand>)>(
       load: _load,
@@ -38,7 +40,7 @@ class CategoriesScreen extends StatelessWidget {
             children: [
               _Section(
                 title: tr('أقسام المتجر'),
-                child: FourGrid(children: [for (final c in cats) _CategoryTile(category: c)]),
+                child: FourGrid(aspect: 0.68, children: [for (final c in cats) _CategoryTile(category: c)]),
               ),
               if (brands.isNotEmpty) ...[
                 const SizedBox(height: 12),

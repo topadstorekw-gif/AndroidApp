@@ -46,18 +46,23 @@ class CategoryTile extends StatelessWidget {
         AspectRatio(
           aspectRatio: 1,
           child: Container(
-            decoration: BoxDecoration(color: AppColors.soft, borderRadius: BorderRadius.circular(12)),
+            // مربع أبيض (طلب المالك) بإطار خفيف مثل مربعات العلامات — أبيض حتى في الليلي مثل صور المنتجات
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: AppColors.border),
+            ),
             padding: const EdgeInsets.all(6),
             child: NetImage(image),
           ),
         ),
-        const SizedBox(height: 5),
+        const SizedBox(height: 6),
         Text(
           name,
           maxLines: 2,
           textAlign: TextAlign.center,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontSize: 11.5, height: 1.3, fontWeight: FontWeight.w500),
+          style: const TextStyle(fontSize: 13, height: 1.3, fontWeight: FontWeight.w600),
         ),
       ],
     ),
