@@ -27,14 +27,19 @@ class NavDesigns {
     SharedPreferences.getInstance().then((p) => p.setInt(_key, v)).catchError((_) => false);
   }
 
-  static Widget build(int v, List<BottomItem> items, int index, ValueChanged<int> onTap) => switch (v) {
-    1 => _N1(items, index, onTap),
-    2 => _N2(items, index, onTap),
-    3 => _N3(items, index, onTap),
-    4 => _N4(items, index, onTap),
-    5 => _N5(items, index, onTap),
-    _ => _N6(items, index, onTap),
-  };
+  /// تكبير خط الجوال من إعدادات الآيفون يُحدّ هنا حتى لا تطلع الأسماء من الشريط
+  static Widget build(int v, List<BottomItem> items, int index, ValueChanged<int> onTap) =>
+      MediaQuery.withClampedTextScaling(
+        maxScaleFactor: 1.1,
+        child: switch (v) {
+          1 => _N1(items, index, onTap),
+          2 => _N2(items, index, onTap),
+          3 => _N3(items, index, onTap),
+          4 => _N4(items, index, onTap),
+          5 => _N5(items, index, onTap),
+          _ => _N6(items, index, onTap),
+        },
+      );
 }
 
 const _ink = Color(0xFF131921);

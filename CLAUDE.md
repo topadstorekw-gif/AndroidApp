@@ -290,6 +290,10 @@
   للون ويغرق الشاشة (معاينة الويب CanvasKit لا تُظهر المشكلة). الحل: `NetImage` صار فيه `color`/`colorBlendMode` (يُمرَّران لـ CachedNetworkImage فيُمزج اللون
   مع بكسلات الصورة داخل مستطيلها فقط) و`_tinted` = `ClipRect(NetImage(..., color: bg, colorBlendMode: multiply))`.
   **لا تستخدم ColorFiltered بوضع multiply/srcOver… حول صورة شفافة؛ استخدم color/colorBlendMode للصورة نفسها.** (ColorFilter.matrix الذي يحفظ الشفافية في super_product سليم.)
+  وفحص كل الأشكال (اختبار ودجت مؤقت بخط Cairo الحقيقي: 3 مقاسات آيفون × خط عادي/مكبّر 1.35 × فاتح/ليلي × أسماء طويلة، محفوظ في scratchpad/zz_designs_test.dart):
+  الشكل 1 مربعات العلامات وبطاقة القسم المختار كانت أقصر من الكلام (صارت Expanded/minHeight 170 وصورة 104×120)، الشكل 5 مربعات الأقسام (صورة Expanded)،
+  الشكل 4 البطاقة الكبيرة (Flexible + خط 21)، وأسماء طويلة بـ maxLines/ellipsis في كل الأشكال، ورقم المختار في الشكل 1 يرجع 0 لو قلّت الأقسام.
+  تكبير خط الجوال محدود: صفحة الأقسام الجديدة 1.2 والشريط السفلي الجديد 1.1 (`MediaQuery.withClampedTextScaling`).
 
 ## تصاميم مرفوضة (لا تقترحها مرة ثانية)
 - «جيمنج» داكن بنفسجي (رفضه: «غير مناسب»).

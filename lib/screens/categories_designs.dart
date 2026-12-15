@@ -28,14 +28,19 @@ class CategoryDesigns {
     SharedPreferences.getInstance().then((p) => p.setInt(_key, v)).catchError((_) => false);
   }
 
-  static Widget build(BuildContext context, int v, List<Category> cats, List<Brand> brands) => switch (v) {
-    1 => _C1(cats, brands),
-    2 => _C2(cats, brands),
-    3 => _C3(cats, brands),
-    4 => _C4(cats, brands),
-    5 => _C5(cats, brands),
-    _ => _C6(cats, brands),
-  };
+  /// تكبير الخط من إعدادات الجوال يُحدّ قليلاً حتى لا تطلع الأسماء من البطاقات
+  static Widget build(BuildContext context, int v, List<Category> cats, List<Brand> brands) =>
+      MediaQuery.withClampedTextScaling(
+        maxScaleFactor: 1.2,
+        child: switch (v) {
+          1 => _C1(cats, brands),
+          2 => _C2(cats, brands),
+          3 => _C3(cats, brands),
+          4 => _C4(cats, brands),
+          5 => _C5(cats, brands),
+          _ => _C6(cats, brands),
+        },
+      );
 
   /// لون خلفية الصفحة لكل تصميم
   static Color background(int v) => switch (v) {
@@ -153,6 +158,7 @@ class _C1State extends State<_C1> {
   Widget build(BuildContext context) {
     final cats = widget.cats;
     if (cats.isEmpty) return const SizedBox();
+    if (_sel >= cats.length) _sel = 0;
     final c = cats[_sel];
     final bottom = MediaQuery.paddingOf(context).bottom;
     return Row(
@@ -190,6 +196,7 @@ class _C1State extends State<_C1> {
                       Text(
                         cats[i].name,
                         maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           fontSize: 11.5,
@@ -213,7 +220,7 @@ class _C1State extends State<_C1> {
               GestureDetector(
                 onTap: () => _openCat(context, c),
                 child: Container(
-                  height: 170,
+                  constraints: const BoxConstraints(minHeight: 170),
                   decoration: BoxDecoration(color: _pastel(_sel), borderRadius: BorderRadius.circular(20)),
                   padding: const EdgeInsetsDirectional.fromSTEB(16, 16, 8, 16),
                   child: Row(
@@ -225,6 +232,8 @@ class _C1State extends State<_C1> {
                           children: [
                             Text(
                               c.name,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
                               style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: _ink),
                             ),
                             const SizedBox(height: 4),
@@ -239,12 +248,16 @@ class _C1State extends State<_C1> {
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Text(
-                                    tr('تسوق الكل'),
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 12.5,
-                                      fontWeight: FontWeight.w700,
+                                  Flexible(
+                                    child: Text(
+                                      tr('تسوق الكل'),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w700,
+                                      ),
                                     ),
                                   ),
                                   const SizedBox(width: 4),
@@ -255,7 +268,7 @@ class _C1State extends State<_C1> {
                           ],
                         ),
                       ),
-                      SizedBox(width: 104, child: _tinted(c.image, _pastel(_sel))),
+                      SizedBox(width: 104, height: 120, child: _tinted(c.image, _pastel(_sel))),
                     ],
                   ),
                 ),
@@ -277,7 +290,12 @@ class _C1State extends State<_C1> {
                         onTap: () => _openBrand(context, b),
                         child: Column(
                           children: [
-                            AspectRatio(aspectRatio: 1, child: LayoutBuilder(builder: (_, k) => _logo(b, k.maxWidth))),
+                            Expanded(
+                              child: LayoutBuilder(
+                                builder: (_, k) =>
+                                    Center(child: _logo(b, k.maxWidth < k.maxHeight ? k.maxWidth : k.maxHeight)),
+                              ),
+                            ),
                             const SizedBox(height: 5),
                             Text(
                               _bName(b),
@@ -345,6 +363,7 @@ class _C2 extends StatelessWidget {
                           Text(
                             cats[i].name,
                             maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                               fontSize: 15.5,
                               height: 1.3,
@@ -458,7 +477,12 @@ class _C3 extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(cats[i].name, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800)),
+                          Text(
+                            cats[i].name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800),
+                          ),
                           const SizedBox(height: 2),
                           Text(tr('تصفّح المنتجات'), style: TextStyle(fontSize: 12, color: AppColors.muted)),
                         ],
@@ -551,6 +575,7 @@ class _C4 extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisAlignment: MainAxisAlignment.center,
+                      mainAxisSize: MainAxisSize.min,
                       children: [
                         if (badge) ...[
                           Container(
@@ -563,9 +588,18 @@ class _C4 extends StatelessWidget {
                           ),
                           const SizedBox(height: 8),
                         ],
-                        Text(
-                          c.name,
-                          style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: _ink),
+                        Flexible(
+                          child: Text(
+                            c.name,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 21,
+                              height: 1.25,
+                              fontWeight: FontWeight.w800,
+                              color: _ink,
+                            ),
+                          ),
                         ),
                         const SizedBox(height: 6),
                         Row(
@@ -594,6 +628,7 @@ class _C4 extends StatelessWidget {
                   Text(
                     c.name,
                     maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontSize: 14.5, height: 1.25, fontWeight: FontWeight.w800, color: _ink),
                   ),
                   const SizedBox(height: 4),
@@ -841,9 +876,9 @@ class _C5State extends State<_C5> {
                         onTap: () => _openCat(context, cats[i]),
                         child: Column(
                           children: [
-                            AspectRatio(
-                              aspectRatio: 1,
+                            Expanded(
                               child: Container(
+                                width: double.infinity,
                                 padding: const EdgeInsets.all(12),
                                 decoration: BoxDecoration(
                                   borderRadius: BorderRadius.circular(22),
@@ -856,6 +891,7 @@ class _C5State extends State<_C5> {
                             Text(
                               cats[i].name,
                               maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
                               textAlign: TextAlign.center,
                               style: const TextStyle(fontSize: 13, height: 1.25, fontWeight: FontWeight.w700),
                             ),
@@ -966,6 +1002,7 @@ class _C6 extends StatelessWidget {
                         child: Text(
                           cats[i].name,
                           maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
                           style: const TextStyle(fontSize: 13, height: 1.2, fontWeight: FontWeight.w800),
                         ),
                       ),
@@ -1007,10 +1044,17 @@ class _C6 extends StatelessWidget {
                         children: [
                           Text(
                             b.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: AppColors.text),
                           ),
                           if (b.nameAr.isNotEmpty && !L.en)
-                            Text(b.nameAr, style: TextStyle(fontSize: 12, color: AppColors.muted)),
+                            Text(
+                              b.nameAr,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontSize: 12, color: AppColors.muted),
+                            ),
                         ],
                       ),
                     ),
