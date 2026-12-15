@@ -32,6 +32,8 @@ Future<void> main() async {
   await Api.instance.init();
   await AppPrefs.instance.load(); // الوضع الليلي واللغة
   await CardDesigns.load(); // شكل بطاقة المنتج الذي اختاره المالك (آخر نسخة محفوظة)
+  await AppFont.load(); // خط التطبيق الذي اختاره المالك
+  await CardDesigns.loadLowStock(); // «آخر قطعة» شغّالة أو موقفة من إعدادات المتجر
   final cart = Cart();
   final auth = Auth();
   await cart.load();
@@ -68,11 +70,13 @@ class _TopadAppState extends State<TopadApp> {
   void initState() {
     super.initState();
     AppPrefs.instance.addListener(_changed);
+    AppFont.style.addListener(_changed);
   }
 
   @override
   void dispose() {
     AppPrefs.instance.removeListener(_changed);
+    AppFont.style.removeListener(_changed);
     super.dispose();
   }
 
@@ -196,6 +200,7 @@ class _ShellState extends State<Shell> {
         if (!didPop) setState(() => _tab = 0);
       },
       child: Scaffold(
+        extendBody: true, // الصفحات تمتد خلف الشريط العائم (بدون خلفية رمادية)
         body: IndexedStack(
           index: _tab,
           children: [for (var i = 0; i < _pages.length; i++) _visited.contains(i) ? _pages[i] : const SizedBox()],

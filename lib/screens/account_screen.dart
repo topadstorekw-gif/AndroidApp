@@ -33,7 +33,7 @@ class AccountScreen extends StatelessWidget {
         color: AppColors.orange,
         onRefresh: auth.refresh,
         child: ListView(
-          padding: const EdgeInsets.only(bottom: 24),
+          padding: EdgeInsets.only(bottom: 24 + MediaQuery.paddingOf(context).bottom),
           children: [
             if (!auth.ready)
               const Padding(padding: EdgeInsets.all(40), child: LoadingView())

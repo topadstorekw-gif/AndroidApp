@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/api.dart';
@@ -96,38 +97,84 @@ class _SearchScreenState extends State<SearchScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      // مربع البحث بنفس تصميم الرئيسية: كبسولة بيضاء بظل فوق رأس فاتح متدرّج
       appBar: AppBar(
         titleSpacing: 0,
-        title: TextField(
-          controller: _controller,
-          autofocus: widget.query == null,
-          textInputAction: TextInputAction.search,
-          onChanged: _onChanged,
-          onSubmitted: _search,
-          decoration: InputDecoration(
-            hintText: tr('ابحث عن منتج، علامة أو قسم'),
-            prefixIcon: const Icon(Icons.search),
-            suffixIcon: Row(
-              mainAxisSize: MainAxisSize.min,
+        toolbarHeight: 66,
+        backgroundColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
+        foregroundColor: AppColors.text,
+        systemOverlayStyle: AppColors.dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+        flexibleSpace: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: AppColors.dark ? [AppColors.card, AppColors.page] : const [Colors.white, Color(0xFFEEF0F2)],
+            ),
+            boxShadow: const [BoxShadow(color: Color(0x14000000), blurRadius: 10, offset: Offset(0, 3))],
+          ),
+        ),
+        title: Container(
+          height: 46,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(26),
+            boxShadow: const [BoxShadow(color: Color(0x14000000), blurRadius: 12, offset: Offset(0, 4))],
+          ),
+          child: Material(
+            color: AppColors.card,
+            shape: StadiumBorder(side: BorderSide(color: AppColors.dark ? AppColors.border : const Color(0xFFE6E8EB))),
+            child: Row(
               children: [
+                const SizedBox(width: 16),
+                Icon(Icons.search_rounded, color: AppColors.muted, size: 22),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: TextField(
+                    controller: _controller,
+                    autofocus: widget.query == null,
+                    textInputAction: TextInputAction.search,
+                    onChanged: _onChanged,
+                    onSubmitted: _search,
+                    style: TextStyle(color: AppColors.text, fontSize: 15),
+                    cursorColor: AppColors.orange,
+                    decoration: InputDecoration(
+                      hintText: tr('ابحث عن منتج، علامة أو قسم'),
+                      hintStyle: TextStyle(color: AppColors.muted, fontSize: 15),
+                      border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      filled: false,
+                      isDense: true,
+                      contentPadding: EdgeInsets.zero,
+                    ),
+                  ),
+                ),
+                // البحث الصوتي 🎤
                 VoiceSearchButton(
+                  color: AppColors.icon,
                   onText: (t) {
                     _controller.text = t;
                     _search(t);
                   },
                 ),
-                IconButton(
-                  icon: const Icon(Icons.close),
-                  onPressed: () {
-                    _controller.clear();
-                    _search('');
-                  },
+                ValueListenableBuilder<TextEditingValue>(
+                  valueListenable: _controller,
+                  builder: (_, v, _) => v.text.isEmpty
+                      ? const SizedBox(width: 4)
+                      : IconButton(
+                          icon: Icon(Icons.close_rounded, color: AppColors.muted, size: 20),
+                          onPressed: () {
+                            _controller.clear();
+                            _search('');
+                          },
+                        ),
                 ),
               ],
             ),
           ),
         ),
-        actions: const [SizedBox(width: 12)],
+        actions: const [SizedBox(width: 14)],
       ),
       body: _body(),
     );

@@ -36,7 +36,7 @@ class CategoriesScreen extends StatelessWidget {
           color: AppColors.orange,
           onRefresh: reload,
           child: ListView(
-            padding: const EdgeInsets.all(12),
+            padding: EdgeInsets.fromLTRB(12, 12, 12, 12 + MediaQuery.paddingOf(context).bottom),
             children: [
               _Section(
                 title: tr('أقسام المتجر'),

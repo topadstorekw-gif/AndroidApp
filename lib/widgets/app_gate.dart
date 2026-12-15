@@ -67,6 +67,9 @@ class _AppGateState extends State<AppGate> with WidgetsBindingObserver {
       _app = toMap(s['app']);
       // شكل بطاقة المنتج من لوحة التحكم ← التطبيق (يتغير بدون تحديث التطبيق)
       if (_app.containsKey('card_style')) CardDesigns.set(toI(_app['card_style']));
+      if (_app.containsKey('font_style')) AppFont.set(toI(_app['font_style']));
+      // «آخر قطعة / آخر N قطع»: تظهر فقط إذا كانت شغّالة في إعدادات المتجر
+      if (s.containsKey('low_stock')) CardDesigns.setLowStock(s['low_stock'] == true, toI(s['low_stock_max']));
       final v = Push.version;
       final block = _app['maintenance'] == true
           ? _Block.maintenance

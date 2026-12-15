@@ -157,7 +157,7 @@ class _ListingScreenState extends State<ListingScreen> {
           )
         else
           SliverPadding(
-            padding: const EdgeInsets.all(10),
+            padding: EdgeInsets.fromLTRB(10, 10, 10, 10 + MediaQuery.paddingOf(context).bottom),
             sliver: SliverGrid(
               gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: MediaQuery.sizeOf(context).width >= 600 ? 3 : 2,

@@ -81,10 +81,9 @@ class _HomeScreenState extends State<HomeScreen> {
                       color: AppColors.orange,
                       onRefresh: reload,
                       child: ListView(
-                        padding: const EdgeInsets.only(bottom: 24),
+                        padding: EdgeInsets.only(bottom: 24 + MediaQuery.paddingOf(context).bottom),
                         children: [
                           if (slider != null) ...[const SizedBox(height: 10), slider],
-                          const _PerksStrip(),
                           // الأقسام تظهر بحركة ناعمة من تحت
                           for (final s in blocks)
                             Reveal(delay: 60 * (n++).clamp(0, 4), child: _section(context, s, hero, data.brands)),
@@ -298,57 +297,6 @@ class _SearchBox extends StatelessWidget {
       ),
     ),
   );
-}
-
-/// شريط مزايا صغير تحت السلايدر: توصيل سريع · ضمان · الدفع عند الاستلام
-class _PerksStrip extends StatelessWidget {
-  const _PerksStrip();
-
-  @override
-  Widget build(BuildContext context) {
-    final items = [
-      (Icons.local_shipping_rounded, tr('توصيل سريع'), const Color(0xFF0066C0)),
-      (Icons.verified_user_rounded, tr('ضمان'), const Color(0xFF067D62)),
-      (Icons.payments_rounded, tr('الدفع عند الاستلام'), const Color(0xFFE77600)),
-    ];
-    return Container(
-      margin: const EdgeInsets.fromLTRB(12, 12, 12, 0),
-      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
-      decoration: BoxDecoration(
-        color: AppColors.card,
-        borderRadius: BorderRadius.circular(14),
-        boxShadow: AppShadow.soft,
-      ),
-      child: Row(
-        children: [
-          for (var i = 0; i < items.length; i++) ...[
-            if (i > 0) Container(width: 1, height: 22, color: AppColors.border),
-            Expanded(
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    items[i].$1,
-                    size: 18,
-                    color: AppColors.dark ? Color.lerp(items[i].$3, Colors.white, 0.35) : items[i].$3,
-                  ),
-                  const SizedBox(width: 5),
-                  Flexible(
-                    child: Text(
-                      items[i].$2,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: AppColors.text),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
 }
 
 class _Hero extends StatelessWidget {

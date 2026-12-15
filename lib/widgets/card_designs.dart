@@ -36,6 +36,24 @@ class CardDesigns {
     SharedPreferences.getInstance().then((p) => p.setInt(_key, v)).catchError((_) => false);
   }
 
+  /// عبارة «آخر قطعة / آخر N قطع» حسب إعداد المتجر (الإعدادات ← low_stock و low_stock_max):
+  /// 0 = موقفة، وغير ذلك = تظهر عندما تكون الكمية هذا الرقم أو أقل. تُحفظ في الجهاز حتى تُحترم من أول فتح.
+  static final lowStock = ValueNotifier<int>(0);
+  static const _lowKey = 'low_stock_v1';
+
+  static Future<void> loadLowStock() async {
+    try {
+      lowStock.value = ((await SharedPreferences.getInstance()).getInt(_lowKey) ?? 0).clamp(0, 20);
+    } catch (_) {}
+  }
+
+  static void setLowStock(bool on, int max) {
+    final v = on ? max.clamp(1, 20) : 0;
+    if (v == lowStock.value) return;
+    lowStock.value = v;
+    SharedPreferences.getInstance().then((p) => p.setInt(_lowKey, v)).catchError((_) => false);
+  }
+
   static Widget build(BuildContext context, Product p, int v) => switch (v) {
     1 => _D1(p),
     2 => _D2(p),
@@ -86,12 +104,16 @@ class CardBadge extends StatelessWidget {
   final Product p;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      ValueListenableBuilder<int>(valueListenable: CardDesigns.lowStock, builder: (context, _, _) => _badge());
+
+  Widget _badge() {
     if (p.isPreorder || !p.inStock) return const SizedBox.shrink();
     final String text;
     final Color bg;
     final IconData icon;
-    if (p.stock <= 3) {
+    final low = CardDesigns.lowStock.value;
+    if (low > 0 && p.stock <= low) {
       text = p.stock == 1 ? tr('آخر قطعة') : tr('آخر {0} قطع', ['${p.stock}']);
       bg = const Color(0xFFE77600);
       icon = Icons.local_fire_department_rounded;

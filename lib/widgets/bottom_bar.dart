@@ -26,8 +26,9 @@ class AppBottomBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ColoredBox(
-      color: AppColors.page,
+    // بدون خلفية خلف الكبسولة (طلب المالك): الصفحة تظهر خلفها — Scaffold في main.dart بـ extendBody
+    return Material(
+      type: MaterialType.transparency,
       child: SafeArea(
         top: false,
         minimum: const EdgeInsets.only(bottom: 8),

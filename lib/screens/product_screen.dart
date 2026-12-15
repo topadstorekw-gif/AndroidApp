@@ -18,6 +18,7 @@ import '../core/models.dart';
 import '../core/push.dart';
 import '../core/store_settings.dart';
 import '../core/theme.dart';
+import '../widgets/card_designs.dart';
 import '../widgets/cart_popup.dart';
 import '../widgets/common.dart';
 import '../widgets/favorite_button.dart';
@@ -555,7 +556,9 @@ class _ProductScreenState extends State<ProductScreen> with SingleTickerProvider
         style: TextStyle(color: AppColors.sale, fontWeight: FontWeight.w700, fontSize: 15),
       );
     }
-    if (p.stock <= 5) {
+    // «متبقي N قطع» فقط إذا كانت العبارة شغّالة في إعدادات المتجر (low_stock)
+    final low = CardDesigns.lowStock.value;
+    if (low > 0 && p.stock <= low) {
       return Text(
         p.stock == 1 ? tr('متبقي قطعة واحدة فقط — اطلب الآن') : tr('متبقي {0} قطع فقط', [p.stock]),
         style: TextStyle(color: AppColors.sale, fontWeight: FontWeight.w700),

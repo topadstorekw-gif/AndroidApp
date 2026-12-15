@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// ألوان الموقع نفسها — ومجموعة ثانية للوضع الليلي (AppColors.dark يضبطه AppPrefs)
 class AppColors {
@@ -46,6 +47,34 @@ class AppColors {
   static Color get onAccent => const Color(0xFF0F1111);
 }
 
+/// خط التطبيق من لوحة التحكم (settings/public.app.font_style): 0 الافتراضي، 1 Cairo، 2 IBM Plex Sans Arabic.
+/// يُحفظ في الجهاز حتى يظهر من أول فتح.
+class AppFont {
+  AppFont._();
+
+  static final style = ValueNotifier<int>(0);
+  static const _key = 'font_style_v1';
+
+  static String? get family => switch (style.value) {
+    1 => 'Cairo',
+    2 => 'IBMPlexSansArabic',
+    _ => null,
+  };
+
+  static Future<void> load() async {
+    try {
+      style.value = ((await SharedPreferences.getInstance()).getInt(_key) ?? 0).clamp(0, 2);
+    } catch (_) {}
+  }
+
+  static void set(int v) {
+    v = v.clamp(0, 2);
+    if (v == style.value) return;
+    style.value = v;
+    SharedPreferences.getInstance().then((p) => p.setInt(_key, v)).catchError((_) => false);
+  }
+}
+
 bool get _apple => defaultTargetPlatform == TargetPlatform.iOS || defaultTargetPlatform == TargetPlatform.macOS;
 
 ThemeData buildTheme() {
@@ -61,9 +90,9 @@ ThemeData buildTheme() {
   );
   return ThemeData(
     brightness: dark ? Brightness.dark : Brightness.light,
-    // الآيفون: خط النظام San Francisco (SF Pro للإنجليزي و SF Arabic للعربي) — طلب المالك.
-    // أندرويد: Cairo المضمّن (رخصة Apple لا تسمح بتضمين خط SF داخل التطبيق ولا استخدامه على أندرويد).
-    fontFamily: _apple ? null : 'Cairo',
+    // الخط يختاره المالك من لوحة التحكم (AppFont): Cairo أو IBM Plex Sans Arabic.
+    // الافتراضي: الآيفون خط النظام San Francisco، وأندرويد Cairo (رخصة Apple لا تسمح بتضمين SF ولا استخدامه على أندرويد).
+    fontFamily: AppFont.family ?? (_apple ? null : 'Cairo'),
     colorScheme: scheme,
     scaffoldBackgroundColor: AppColors.page,
     appBarTheme: AppBarTheme(

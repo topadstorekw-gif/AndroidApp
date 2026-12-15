@@ -110,7 +110,7 @@ class _CartScreenState extends State<CartScreen> {
               onAction: () => inTab ? openHomeTab(context) : Navigator.of(context).popUntil((r) => r.isFirst),
             )
           : ListView(
-              padding: const EdgeInsets.all(10),
+              padding: EdgeInsets.fromLTRB(10, 10, 10, 10 + MediaQuery.paddingOf(context).bottom),
               children: [
                 notice,
                 for (final item in cart.items)
@@ -134,72 +134,74 @@ class _CartScreenState extends State<CartScreen> {
             ),
       bottomNavigationBar: cart.isEmpty
           ? null
-          : SafeArea(
-              child: Container(
-                color: AppColors.card,
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    OfferLine(discount: _discount),
-                    if (discount > 0)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 4),
-                        child: Row(
-                          children: [
-                            Text(tr('الخصم'), style: TextStyle(color: AppColors.success)),
-                            const Spacer(),
-                            Text(
-                              '− ${kwd(discount)}',
-                              style: TextStyle(color: AppColors.success, fontWeight: FontWeight.w700),
-                            ),
-                          ],
-                        ),
-                      ),
-                    Row(
-                      children: [
-                        Text(
-                          discount > 0 ? tr('المجموع بعد الخصم') : tr('المجموع الفرعي'),
-                          style: const TextStyle(fontSize: 16),
-                        ),
-                        const Spacer(),
-                        if (discount > 0) ...[
-                          Text(
-                            kwd(cart.subtotal),
-                            style: TextStyle(
-                              color: AppColors.muted,
-                              decoration: TextDecoration.lineThrough,
-                              fontSize: 13,
-                            ),
+          : ColoredBox(
+              color: AppColors.card,
+              child: SafeArea(
+                child: Container(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      OfferLine(discount: _discount),
+                      if (discount > 0)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 4),
+                          child: Row(
+                            children: [
+                              Text(tr('الخصم'), style: TextStyle(color: AppColors.success)),
+                              const Spacer(),
+                              Text(
+                                '− ${kwd(discount)}',
+                                style: TextStyle(color: AppColors.success, fontWeight: FontWeight.w700),
+                              ),
+                            ],
                           ),
-                          const SizedBox(width: 6),
-                        ],
-                        Text(
-                          kwd(cart.subtotal - discount),
-                          style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
                         ),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      child: Text(
-                        _discount.freeShipping
-                            ? tr('التوصيل مجاني لهذا الطلب 🎉')
-                            : tr('التوصيل يُحسب في الخطوة التالية'),
-                        style: TextStyle(
-                          color: _discount.freeShipping ? AppColors.success : AppColors.muted,
-                          fontSize: 12.5,
+                      Row(
+                        children: [
+                          Text(
+                            discount > 0 ? tr('المجموع بعد الخصم') : tr('المجموع الفرعي'),
+                            style: const TextStyle(fontSize: 16),
+                          ),
+                          const Spacer(),
+                          if (discount > 0) ...[
+                            Text(
+                              kwd(cart.subtotal),
+                              style: TextStyle(
+                                color: AppColors.muted,
+                                decoration: TextDecoration.lineThrough,
+                                fontSize: 13,
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                          ],
+                          Text(
+                            kwd(cart.subtotal - discount),
+                            style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: Text(
+                          _discount.freeShipping
+                              ? tr('التوصيل مجاني لهذا الطلب 🎉')
+                              : tr('التوصيل يُحسب في الخطوة التالية'),
+                          style: TextStyle(
+                            color: _discount.freeShipping ? AppColors.success : AppColors.muted,
+                            fontSize: 12.5,
+                          ),
                         ),
                       ),
-                    ),
-                    const SizedBox(height: 10),
-                    FilledButton(
-                      onPressed: () =>
-                          Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CheckoutScreen())),
-                      child: Text(tr('إتمام الطلب')),
-                    ),
-                  ],
+                      const SizedBox(height: 10),
+                      FilledButton(
+                        onPressed: () =>
+                            Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CheckoutScreen())),
+                        child: Text(tr('إتمام الطلب')),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
