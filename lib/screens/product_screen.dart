@@ -394,7 +394,8 @@ class _ProductScreenState extends State<ProductScreen> {
         for (final b in _blocks)
           if (toList(b['products']).isNotEmpty)
             Container(
-              color: AppColors.page,
+              // خلفية بيضاء لـ«من نفس القسم» و«الأكثر مبيعاً» و«يشترون أيضاً» (طلب المالك 0.11.19)
+              color: AppColors.card,
               margin: const EdgeInsets.only(top: 14),
               padding: const EdgeInsets.only(bottom: 14),
               child: Column(

@@ -256,7 +256,8 @@ class _CardTile extends StatelessWidget {
           toS(item['name']),
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontSize: 11.5, height: 1.35),
+          // أكبر شوي (طلب المالك 0.11.19)
+          style: const TextStyle(fontSize: 13, height: 1.35, fontWeight: FontWeight.w600),
         ),
       ],
     ),
