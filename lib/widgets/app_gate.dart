@@ -9,6 +9,7 @@ import '../core/models.dart';
 import '../core/push.dart';
 import '../core/store_settings.dart';
 import '../core/theme.dart';
+import 'card_designs.dart';
 import 'common.dart';
 
 /// بوابة التطبيق: تُفحص عند الفتح وعند الرجوع للتطبيق
@@ -64,6 +65,8 @@ class _AppGateState extends State<AppGate> with WidgetsBindingObserver {
       final s = await StoreSettings.get(fresh: true);
       if (!mounted) return;
       _app = toMap(s['app']);
+      // شكل بطاقة المنتج من لوحة التحكم ← التطبيق (يتغير بدون تحديث التطبيق)
+      if (_app.containsKey('card_style')) CardDesigns.set(toI(_app['card_style']));
       final v = Push.version;
       final block = _app['maintenance'] == true
           ? _Block.maintenance

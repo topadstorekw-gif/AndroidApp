@@ -24,11 +24,14 @@ import 'screens/search_screen.dart';
 import 'screens/track_screen.dart';
 import 'widgets/app_gate.dart';
 import 'widgets/bottom_bar.dart';
+import 'widgets/card_designs.dart';
+import 'widgets/splash.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Api.instance.init();
   await AppPrefs.instance.load(); // الوضع الليلي واللغة
+  await CardDesigns.load(); // شكل بطاقة المنتج الذي اختاره المالك (آخر نسخة محفوظة)
   final cart = Cart();
   final auth = Auth();
   await cart.load();
@@ -99,7 +102,7 @@ class _TopadAppState extends State<TopadApp> {
         // يوزّع المسافة فوق وتحت النص بالتساوي (الخط العربي يبدو نازلاً بدونها)
         child: DefaultTextHeightBehavior(
           textHeightBehavior: const TextHeightBehavior(leadingDistribution: TextLeadingDistribution.even),
-          child: AppGate(child: child!),
+          child: SplashOverlay(child: AppGate(child: child!)),
         ),
       ),
       home: const Shell(),

@@ -15,7 +15,7 @@ class AppColors {
   static Color get orange => const Color(0xFFFF9900);
   static Color get page => _p(0xFFEAEDED, 0xFF0B0E12);
   static Color get text => _p(0xFF0F1111, 0xFFE8EAED);
-  static Color get muted => _p(0xFF565959, 0xFF9AA1A9);
+  static Color get muted => _p(0xFF62686A, 0xFF9AA1A9);
   static Color get sale => _p(0xFFCC0C39, 0xFFFF5C7A);
   static Color get green => _p(0xFF007600, 0xFF4CCB6E);
   static Color get link => _p(0xFF007185, 0xFF5BC8DC);
@@ -122,4 +122,16 @@ ThemeData buildTheme() {
       labelTextStyle: WidgetStateProperty.all(const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
     ),
   );
+}
+
+/// ظل ناعم موحّد للبطاقات والصناديق (بدل الحدود الحادة)
+class AppShadow {
+  AppShadow._();
+
+  static List<BoxShadow> get soft => AppColors.dark
+      ? const [BoxShadow(color: Color(0x40000000), blurRadius: 14, offset: Offset(0, 4))]
+      : const [
+          BoxShadow(color: Color(0x0F000000), blurRadius: 16, offset: Offset(0, 5)),
+          BoxShadow(color: Color(0x08000000), blurRadius: 2, offset: Offset(0, 1)),
+        ];
 }

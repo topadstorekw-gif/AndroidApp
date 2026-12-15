@@ -31,7 +31,12 @@ class _HomeSliderState extends State<HomeSlider> {
   /// صفحة بداية كبيرة حتى يدور السلايدر في الاتجاهين بلا نهاية
   static const _base = 10000;
   late final List<Map<String, dynamic>> _slides = toList(widget.data['slides']);
-  late final PageController _ctrl = PageController(initialPage: _slides.length > 1 ? _base * _slides.length : 0);
+
+  /// 0.92: الشريحة التالية يبان طرفها من الجانب
+  late final PageController _ctrl = PageController(
+    initialPage: _slides.length > 1 ? _base * _slides.length : 0,
+    viewportFraction: _slides.length > 1 ? 0.92 : 1,
+  );
   Timer? _timer;
   int _index = 0;
   bool _touching = false;
@@ -104,12 +109,20 @@ class _HomeSliderState extends State<HomeSlider> {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: link.isEmpty ? null : () => openLink(context, link),
-        child: ClipRect(
+        // زوايا 16 وظل ناعم وهوامش من الجانبين
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 5),
           child: DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: contain ? const LinearGradient(colors: [Color(0xFF232F3E), Color(0xFF37475A)]) : null,
+            decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), boxShadow: AppShadow.soft),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: contain ? const LinearGradient(colors: [Color(0xFF232F3E), Color(0xFF37475A)]) : null,
+                ),
+                child: pic,
+              ),
             ),
-            child: pic,
           ),
         ),
       ),
@@ -120,22 +133,21 @@ class _HomeSliderState extends State<HomeSlider> {
   Widget build(BuildContext context) {
     final w = MediaQuery.sizeOf(context).width;
     final n = _slides.length;
-    return Container(
-      decoration: const BoxDecoration(
-        boxShadow: [BoxShadow(color: Color(0x24000000), blurRadius: 10, offset: Offset(0, 3))],
-      ),
-      child: AspectRatio(
-        aspectRatio: _ratio(w),
-        child: Listener(
-          onPointerDown: (_) => _touching = true,
-          onPointerUp: (_) {
-            _touching = false;
-            _start();
-          },
-          onPointerCancel: (_) => _touching = false,
-          child: Stack(
-            children: [
-              PageView.builder(
+    final slideW = (n > 1 ? w * 0.92 : w - 14) - 10;
+    return Column(
+      children: [
+        SizedBox(
+          height: slideW / _ratio(w),
+          child: Listener(
+            onPointerDown: (_) => _touching = true,
+            onPointerUp: (_) {
+              _touching = false;
+              _start();
+            },
+            onPointerCancel: (_) => _touching = false,
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: n > 1 ? 0 : 7),
+              child: PageView.builder(
                 controller: _ctrl,
                 itemCount: n > 1 ? null : 1,
                 onPageChanged: (p) => setState(() => _index = p % n),
@@ -149,46 +161,50 @@ class _HomeSliderState extends State<HomeSlider> {
                   },
                 ),
               ),
-              if (n > 1)
-                Positioned(
-                  bottom: 8,
-                  left: 0,
-                  right: 0,
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      for (var i = 0; i < n; i++)
-                        GestureDetector(
-                          onTap: () {
-                            final cur = _ctrl.page?.round() ?? 0;
-                            final target = cur - (cur % n) + i;
-                            _ctrl.animateToPage(
-                              target,
-                              duration: const Duration(milliseconds: 450),
-                              curve: Curves.easeInOutCubic,
-                            );
-                          },
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 6),
-                            child: AnimatedContainer(
-                              duration: const Duration(milliseconds: 250),
-                              width: i == _index ? 20 : 8,
-                              height: 8,
-                              decoration: BoxDecoration(
-                                color: i == _index ? AppColors.accent : Colors.white.withValues(alpha: 0.75),
-                                borderRadius: BorderRadius.circular(4),
-                                boxShadow: const [BoxShadow(color: Color(0x40000000), blurRadius: 3)],
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-            ],
+            ),
           ),
         ),
-      ),
+        // النقاط تحت السلايدر: خط صغير يتمدد للشريحة الحالية
+        if (n > 1)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                for (var i = 0; i < n; i++)
+                  GestureDetector(
+                    onTap: () {
+                      final cur = _ctrl.page?.round() ?? 0;
+                      final target = cur - (cur % n) + i;
+                      _ctrl.animateToPage(
+                        target,
+                        duration: const Duration(milliseconds: 450),
+                        curve: Curves.easeInOutCubic,
+                      );
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 2.5, vertical: 4),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 300),
+                        curve: Curves.easeOutCubic,
+                        width: i == _index ? 22 : 6,
+                        height: 6,
+                        decoration: BoxDecoration(
+                          gradient: i == _index
+                              ? const LinearGradient(colors: [Color(0xFFFFC107), Color(0xFFFF9900)])
+                              : null,
+                          color: i == _index
+                              ? null
+                              : (AppColors.dark ? const Color(0xFF3A4450) : const Color(0xFFC9CDD2)),
+                          borderRadius: BorderRadius.circular(3),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+      ],
     );
   }
 }
@@ -208,7 +224,7 @@ class CategoryCardsRow extends StatelessWidget {
     final cols = math.min(n, w >= 1024 ? 4 : (w >= 600 ? 3 : 2));
     const gap = 10.0;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(10, 10, 10, 0),
+      padding: const EdgeInsets.fromLTRB(12, 14, 12, 0),
       child: LayoutBuilder(
         builder: (context, c) {
           final cardW = (c.maxWidth - gap * (cols - 1)) / cols;
@@ -250,7 +266,11 @@ class _Card extends StatelessWidget {
     final perRow = wide ? 4 : 2;
     return Container(
       padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(color: AppColors.card, borderRadius: BorderRadius.circular(8)),
+      decoration: BoxDecoration(
+        color: AppColors.card,
+        borderRadius: BorderRadius.circular(14),
+        boxShadow: AppShadow.soft,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -258,7 +278,7 @@ class _Card extends StatelessWidget {
             toS(card['title']),
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: wide ? 18 : 15, fontWeight: FontWeight.w700, height: 1.35),
+            style: TextStyle(fontSize: wide ? 18 : 15.5, fontWeight: FontWeight.w800, height: 1.35),
           ),
           const SizedBox(height: 8),
           LayoutBuilder(

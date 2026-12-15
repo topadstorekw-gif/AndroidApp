@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter_widget_from_html_core/flutter_widget_from_html_core.dart';
 import 'package:flutter/services.dart';
@@ -19,6 +21,7 @@ import '../core/theme.dart';
 import '../widgets/cart_popup.dart';
 import '../widgets/common.dart';
 import '../widgets/favorite_button.dart';
+import '../widgets/fly_to_cart.dart';
 import '../widgets/forms.dart';
 import '../widgets/product_card.dart';
 import '../widgets/questions.dart';
@@ -28,20 +31,23 @@ import '../widgets/warranty.dart';
 import 'cart_screen.dart';
 import 'listing_screen.dart';
 
-void openProduct(BuildContext context, String slug, {Product? preview, bool writeReview = false}) {
+void openProduct(BuildContext context, String slug, {Product? preview, bool writeReview = false, Object? heroTag}) {
   if (slug.isEmpty) return;
   Navigator.of(context).push(
     MaterialPageRoute(
-      builder: (_) => ProductScreen(slug: slug, preview: preview, writeReview: writeReview),
+      builder: (_) => ProductScreen(slug: slug, preview: preview, writeReview: writeReview, heroTag: heroTag),
     ),
   );
 }
 
 class ProductScreen extends StatefulWidget {
-  const ProductScreen({super.key, required this.slug, this.preview, this.writeReview = false});
+  const ProductScreen({super.key, required this.slug, this.preview, this.writeReview = false, this.heroTag});
 
   final String slug;
   final Product? preview;
+
+  /// صورة البطاقة تنتقل لأول صورة في المعرض (Hero)
+  final Object? heroTag;
 
   /// قادم من «قيّم المنتج» في طلباتي
   final bool writeReview;
@@ -50,7 +56,7 @@ class ProductScreen extends StatefulWidget {
   State<ProductScreen> createState() => _ProductScreenState();
 }
 
-class _ProductScreenState extends State<ProductScreen> {
+class _ProductScreenState extends State<ProductScreen> with SingleTickerProviderStateMixin {
   ProductDetail? _p;
   List<Map<String, dynamic>> _blocks = [];
   String? _error;
@@ -64,6 +70,17 @@ class _ProductScreenState extends State<ProductScreen> {
   int? _rateCount;
   bool _scrolled = false;
   bool _compact = false; // بعد النزول تحت الصورة: اسم المنتج وسعره في الشريط العلوي
+
+  /// «أضف للسلة»: الزر يهتز والمنتج يطير لأيقونة السلة أعلى الصفحة
+  final _addKey = GlobalKey();
+  final _cartKey = GlobalKey();
+  late final _shake = AnimationController(vsync: this, duration: const Duration(milliseconds: 420));
+
+  @override
+  void dispose() {
+    _shake.dispose();
+    super.dispose();
+  }
 
   /// رقم واتساب المتجر (settings/public.whatsapp) لزر «اسأل عن المنتج»
   String? _whatsapp = toS(StoreSettings.cached?['whatsapp']).isEmpty ? null : toS(StoreSettings.cached?['whatsapp']);
@@ -185,12 +202,15 @@ class _ProductScreenState extends State<ProductScreen> {
                 onPressed: () => shareProduct(ctx, p.toProduct()),
               ),
             ),
-          const CartAction(),
+          KeyedSubtree(
+            key: _cartKey,
+            child: const CartBump(child: CartAction()),
+          ),
         ],
       ),
       body: p == null
           ? (_error == null
-                ? const LoadingView()
+                ? (widget.preview != null ? _loadingPreview(widget.preview!) : const LoadingView())
                 : ErrorView(
                     message: _error!,
                     onRetry: () {
@@ -225,7 +245,7 @@ class _ProductScreenState extends State<ProductScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               if (p.brandName != null && p.brandName!.isNotEmpty) _BrandRow(product: p),
-              Text(p.name, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, height: 1.45)),
+              Text(p.name, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800, height: 1.45)),
               if (p.nameEn.isNotEmpty && !L.en) ...[
                 const SizedBox(height: 4),
                 Text(
@@ -248,6 +268,7 @@ class _ProductScreenState extends State<ProductScreen> {
                       decoration: BoxDecoration(color: AppColors.sale, borderRadius: BorderRadius.circular(4)),
                       child: Text(
                         '-${p.discountPercent}%',
+                        textDirection: TextDirection.ltr,
                         style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
                       ),
                     ),
@@ -258,6 +279,8 @@ class _ProductScreenState extends State<ProductScreen> {
               ),
               const SizedBox(height: 8),
               _stockLine(p),
+              const SizedBox(height: 14),
+              _Perks(warranty: p.warrantyMonths != null),
               if (p.warrantyMonths != null) ...[const SizedBox(height: 10), WarrantyCard(months: p.warrantyMonths!)],
               if (_whatsapp != null) ...[const SizedBox(height: 12), _WhatsAppButton(number: _whatsapp!, product: p)],
               if (p.shortDescription.isNotEmpty) ...[
@@ -410,46 +433,85 @@ class _ProductScreenState extends State<ProductScreen> {
     );
   }
 
+  /// المعرض بعرض الشاشة على أبيض (حتى في الليلي)، وعدّاد «1/5» بدل النقاط؛ أول صورة تستقبل صورة البطاقة (Hero)
   Widget _gallery(ProductDetail p) {
     final images = p.images.isEmpty ? [''] : p.images;
-    return Column(
-      children: [
-        AnimatedSize(
-          duration: const Duration(milliseconds: 200),
-          child: AspectRatio(
-            aspectRatio: _ratio,
-            child: Stack(
-              children: [
-                PageView.builder(
-                  itemCount: images.length,
-                  onPageChanged: (i) => setState(() => _image = i),
-                  itemBuilder: (_, i) => GestureDetector(
-                    onTap: () => _zoom(images, i),
-                    child: Padding(padding: const EdgeInsets.fromLTRB(12, 8, 12, 4), child: NetImage(images[i])),
-                  ),
-                ),
-                PositionedDirectional(top: 12, end: 12, child: FavoriteButton(product: p.toProduct(), size: 42)),
-              ],
-            ),
-          ),
-        ),
-        if (images.length > 1)
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
+    return AnimatedSize(
+      duration: const Duration(milliseconds: 200),
+      child: Container(
+        color: Colors.white,
+        child: AspectRatio(
+          aspectRatio: _ratio,
+          child: Stack(
             children: [
-              for (var i = 0; i < images.length; i++)
-                AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
-                  margin: const EdgeInsets.all(3),
-                  width: i == _image ? 18 : 7,
-                  height: 7,
-                  decoration: BoxDecoration(
-                    color: i == _image ? AppColors.orange : const Color(0xFFCCCCCC),
-                    borderRadius: BorderRadius.circular(4),
+              PageView.builder(
+                itemCount: images.length,
+                onPageChanged: (i) => setState(() => _image = i),
+                itemBuilder: (_, i) {
+                  Widget img = NetImage(images[i]);
+                  if (i == 0 && widget.heroTag != null) img = Hero(tag: widget.heroTag!, child: img);
+                  return GestureDetector(
+                    onTap: () => _zoom(images, i),
+                    child: Padding(padding: const EdgeInsets.fromLTRB(10, 10, 10, 10), child: img),
+                  );
+                },
+              ),
+              PositionedDirectional(top: 12, end: 12, child: FavoriteButton(product: p.toProduct(), size: 42)),
+              if (images.length > 1)
+                PositionedDirectional(
+                  bottom: 12,
+                  start: 14,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(color: const Color(0xB30F1111), borderRadius: BorderRadius.circular(20)),
+                    child: Text(
+                      '${_image + 1}/${images.length}',
+                      textDirection: TextDirection.ltr,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        height: 1.2,
+                      ),
+                    ),
                   ),
                 ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+
+  /// أثناء التحميل: صورة البطاقة نفسها (تكمل حركة Hero) وهيكل خفيف تحتها
+  Widget _loadingPreview(Product pv) {
+    Widget img = NetImage(pv.image);
+    if (widget.heroTag != null) img = Hero(tag: widget.heroTag!, child: img);
+    return ListView(
+      physics: const NeverScrollableScrollPhysics(),
+      children: [
+        Container(
+          color: Colors.white,
+          child: AspectRatio(
+            aspectRatio: 1,
+            child: Padding(padding: const EdgeInsets.all(10), child: img),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(pv.name, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, height: 1.45)),
+              const SizedBox(height: 10),
+              PriceView(price: pv.price, old: pv.old, size: 24),
+              const SizedBox(height: 16),
+              const Shimmer(child: SkeletonBox(height: 14, width: 180)),
+              const SizedBox(height: 8),
+              const Shimmer(child: SkeletonBox(height: 14, width: 120)),
+            ],
+          ),
+        ),
       ],
     );
   }
@@ -522,12 +584,20 @@ class _ProductScreenState extends State<ProductScreen> {
             ? Row(
                 children: [
                   Expanded(
-                    child: _ActionButton(
-                      icon: p.isPreorder ? Icons.event_available_outlined : Icons.add_shopping_cart_rounded,
-                      label: p.isPreorder ? tr('احجز الآن') : tr('أضف للسلة'),
-                      colors: const [Color(0xFFFFE34F), Color(0xFFFFD814)],
-                      fg: const Color(0xFF0F1111),
-                      onTap: () => _add(p, buyNow: false),
+                    key: _addKey,
+                    child: AnimatedBuilder(
+                      animation: _shake,
+                      builder: (_, child) => Transform.translate(
+                        offset: Offset(math.sin(_shake.value * math.pi * 6) * 6 * (1 - _shake.value), 0),
+                        child: child,
+                      ),
+                      child: _ActionButton(
+                        icon: p.isPreorder ? Icons.event_available_outlined : Icons.add_shopping_cart_rounded,
+                        label: p.isPreorder ? tr('احجز الآن') : tr('أضف للسلة'),
+                        colors: const [Color(0xFFFFE34F), Color(0xFFFFD814)],
+                        fg: const Color(0xFF0F1111),
+                        onTap: () => _add(p, buyNow: false),
+                      ),
                     ),
                   ),
                   const SizedBox(width: 6),
@@ -562,6 +632,9 @@ class _ProductScreenState extends State<ProductScreen> {
       return;
     }
     if (added > 0) {
+      _shake.forward(from: 0);
+      final from = _addKey.currentContext;
+      if (from != null) CartFly.fly(from, p.images.isEmpty ? '' : p.images.first, to: _cartKey);
       CartPopup.show(context, product: p.toProduct(), qty: added);
     } else {
       toast(context, tr('لديك كل الكمية المتوفرة في السلة'));
@@ -820,6 +893,54 @@ class _BlockTitle extends StatelessWidget {
 }
 
 /// زر صفحة المنتج: كبسولة بتدرّج لوني، أيقونة + نص
+/// مزايا الشراء بأيقونات تحت السعر: الضمان، التوصيل، الدفع عند الاستلام، أصلي 100%
+class _Perks extends StatelessWidget {
+  const _Perks({required this.warranty});
+  final bool warranty;
+
+  @override
+  Widget build(BuildContext context) {
+    final items = [
+      if (warranty) (Icons.verified_user_rounded, tr('ضمان المتجر'), const Color(0xFF067D62)),
+      (Icons.local_shipping_rounded, tr('توصيل سريع'), const Color(0xFF0066C0)),
+      (Icons.payments_rounded, tr('الدفع عند الاستلام'), const Color(0xFFE77600)),
+      (Icons.workspace_premium_rounded, tr('أصلي 100%'), const Color(0xFFB8860B)),
+    ];
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+      decoration: BoxDecoration(color: AppColors.soft, borderRadius: BorderRadius.circular(14)),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final (icon, label, color) in items)
+            Expanded(
+              child: Column(
+                children: [
+                  Container(
+                    width: 38,
+                    height: 38,
+                    decoration: BoxDecoration(
+                      color: color.withValues(alpha: AppColors.dark ? 0.22 : 0.12),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(icon, size: 20, color: AppColors.dark ? Color.lerp(color, Colors.white, 0.35) : color),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    label,
+                    textAlign: TextAlign.center,
+                    maxLines: 2,
+                    style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, height: 1.3, color: AppColors.text),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 class _ActionButton extends StatelessWidget {
   const _ActionButton({
     required this.icon,

@@ -1,46 +1,162 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/cart.dart';
 import '../core/i18n.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
 import '../screens/product_screen.dart';
+import 'cart_popup.dart';
 import 'common.dart';
 import 'favorite_button.dart';
+import 'fly_to_cart.dart';
 
-/// معاينة 12 تصميماً لبطاقة المنتج (للمعاينة فقط — لا تُستخدم في التطبيق قبل «اعتمد»)
+/// أشكال بطاقة المنتج: 0 = الأساسي (ProductCard)، و1–12 تصاميم أخرى.
+/// الشكل يختاره المالك من لوحة التحكم ← التطبيق (settings/public.app.card_style) ويتغير بدون تحديث التطبيق،
+/// ويُحفظ في الجهاز حتى يظهر نفس الشكل من أول فتح.
 class CardDesigns {
-  static int v = 0;
+  CardDesigns._();
 
-  static Widget build(BuildContext context, Product p) => switch (v) {
+  static final style = ValueNotifier<int>(0);
+  static const _key = 'card_style_v1';
+
+  static Future<void> load() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      style.value = (prefs.getInt(_key) ?? 0).clamp(0, 12);
+    } catch (_) {}
+  }
+
+  static void set(int v) {
+    v = v.clamp(0, 12);
+    if (v == style.value) return;
+    style.value = v;
+    SharedPreferences.getInstance().then((p) => p.setInt(_key, v)).catchError((_) => false);
+  }
+
+  static Widget build(BuildContext context, Product p, int v) => switch (v) {
     1 => _D1(p),
     2 => _D2(p),
     3 => _D3(p),
     4 => _D4(p),
     5 => _D5(p),
+    6 => _D6(p),
     7 => _D7(p),
     8 => _D8(p),
     9 => _D9(p),
     10 => _D10(p),
     11 => _D11(p),
-    12 => _D12(p),
-    _ => _D6(p),
+    _ => _D12(p),
   };
+}
+
+/// رقم مميز لكل بطاقة (لحركة الصورة Hero بين البطاقة وصفحة المنتج — يجب ألا يتكرر في نفس الصفحة)
+class CardScope extends InheritedWidget {
+  const CardScope({super.key, required this.tag, required super.child});
+  final Object tag;
+
+  static Object? tagOf(BuildContext c) => c.getInheritedWidgetOfExactType<CardScope>()?.tag;
+
+  @override
+  bool updateShouldNotify(CardScope old) => old.tag != tag;
+}
+
+/// الإضافة للسلة من البطاقة: اهتزاز خفيف، المنتج يطير للسلة، ونافذة «تمت الإضافة»
+void addFromCard(BuildContext c, Product p) {
+  final added = c.read<Cart>().add(p, 1);
+  if (added > 0) {
+    HapticFeedback.lightImpact();
+    CartFly.fly(c, p.image);
+    CartPopup.show(c, product: p);
+  } else {
+    toast(c, tr('لا توجد كمية إضافية متوفرة'));
+  }
+}
+
+bool _isNew(String created) {
+  final d = DateTime.tryParse(created);
+  return d != null && DateTime.now().difference(d).inDays < 14;
+}
+
+/// شارة «آخر N قطع» أو «جديد» على صورة المنتج
+class CardBadge extends StatelessWidget {
+  const CardBadge(this.p, {super.key});
+  final Product p;
+
+  @override
+  Widget build(BuildContext context) {
+    if (p.isPreorder || !p.inStock) return const SizedBox.shrink();
+    final String text;
+    final Color bg;
+    final IconData icon;
+    if (p.stock <= 3) {
+      text = p.stock == 1 ? tr('آخر قطعة') : tr('آخر {0} قطع', ['${p.stock}']);
+      bg = const Color(0xFFE77600);
+      icon = Icons.local_fire_department_rounded;
+    } else if (_isNew(p.created)) {
+      text = tr('جديد');
+      bg = const Color(0xFF067D62);
+      icon = Icons.auto_awesome_rounded;
+    } else {
+      return const SizedBox.shrink();
+    }
+    return Container(
+      padding: const EdgeInsetsDirectional.fromSTEB(5, 2, 7, 2),
+      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(20)),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 11, color: Colors.white),
+          const SizedBox(width: 2),
+          Text(
+            text,
+            style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800, height: 1.2),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// صورة المنتج في البطاقة: على أبيض (حتى في الليلي)، مع الشارة وحركة Hero لصفحة المنتج
+class CardImage extends StatelessWidget {
+  const CardImage(this.p, {super.key, this.radius = 12, this.pad = 8, this.border});
+
+  final Product p;
+  final double radius;
+  final double pad;
+  final Border? border;
+
+  @override
+  Widget build(BuildContext context) {
+    final tag = CardScope.tagOf(context);
+    Widget img = NetImage(p.image);
+    if (tag != null) img = Hero(tag: tag, child: img);
+    return Container(
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(radius), border: border),
+      clipBehavior: Clip.antiAlias,
+      padding: EdgeInsets.all(pad),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          img,
+          PositionedDirectional(bottom: 0, start: 0, child: CardBadge(p)),
+        ],
+      ),
+    );
+  }
 }
 
 const _ink = Color(0xFF0F1111);
 
-void _open(BuildContext c, Product p) => openProduct(c, p.slug, preview: p);
-void _add(BuildContext c, Product p) => c.read<Cart>().add(p, 1);
+void _open(BuildContext c, Product p) => openProduct(c, p.slug, preview: p, heroTag: CardScope.tagOf(c));
+void _add(BuildContext c, Product p) => addFromCard(c, p);
 
 /// الصورة على أبيض
-Widget _pic(Product p, {double radius = 12, double pad = 8, Border? border}) => Container(
-  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(radius), border: border),
-  clipBehavior: Clip.antiAlias,
-  padding: EdgeInsets.all(pad),
-  child: NetImage(p.image),
-);
+Widget _pic(Product p, {double radius = 12, double pad = 8, Border? border}) =>
+    CardImage(p, radius: radius, pad: pad, border: border);
 
 /// السعر: الرقم كبير والعملة صغيرة
 Widget _price(Product p, {double size = 17, Color? color}) {

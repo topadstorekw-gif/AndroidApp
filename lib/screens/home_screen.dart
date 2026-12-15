@@ -1,6 +1,9 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 import '../core/api.dart';
+import '../core/auth.dart';
 import '../core/i18n.dart';
 import '../core/links.dart';
 import '../core/models.dart';
@@ -22,8 +25,16 @@ class HomeData {
 }
 
 /// الصفحة الرئيسية: نفس الأقسام المرتبة من لوحة التحكم
-class HomeScreen extends StatelessWidget {
+/// الرأس فاتح بتدرّج ناعم فيه ترحيب ومربع بحث كبسولة؛ عند النزول يختفي الترحيب ويبقى البحث فقط
+class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  bool _collapsed = false;
 
   static Future<HomeData> _load() async {
     final results = await Future.wait([Api.instance.get('home'), Api.instance.get('brands')]);
@@ -32,47 +43,60 @@ class HomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        toolbarHeight: 64,
-        titleSpacing: 12,
-        title: Row(
+    final dark = AppColors.dark;
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+      child: Scaffold(
+        body: Column(
           children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(6),
-              child: Image.asset('assets/logo.png', width: 36, height: 36),
+            _Header(collapsed: _collapsed),
+            Expanded(
+              child: NotificationListener<ScrollNotification>(
+                onNotification: (n) {
+                  if (n.depth == 0 && n.metrics.axis == Axis.vertical) {
+                    final c = n.metrics.pixels > 24;
+                    if (c != _collapsed) setState(() => _collapsed = c);
+                  }
+                  return false;
+                },
+                child: AsyncLoader<HomeData>(
+                  skeleton: true,
+                  load: _load,
+                  builder: (context, data, reload) {
+                    final sections = toList(data.home['sections']);
+                    final hero = data.home['hero'] is Map ? Map<String, dynamic>.from(data.home['hero'] as Map) : null;
+                    final slider = HomeSlider.maybe(data.home['slider']);
+                    // بلوكات «بطاقات الأقسام» المتتالية تُدمج في صف واحد (مثل الموقع)
+                    final blocks = <Map<String, dynamic>>[];
+                    for (final s in sections) {
+                      final prev = blocks.isEmpty ? null : blocks.last;
+                      if (s['type'] == 'categories' && prev != null && prev['type'] == 'categories') {
+                        prev['cards'] = [...toList(prev['cards']), ...toList(s['cards'])];
+                      } else {
+                        blocks.add(s['type'] == 'categories' ? {...s, 'cards': toList(s['cards'])} : s);
+                      }
+                    }
+                    var n = 0;
+                    return RefreshIndicator(
+                      color: AppColors.orange,
+                      onRefresh: reload,
+                      child: ListView(
+                        padding: const EdgeInsets.only(bottom: 24),
+                        children: [
+                          if (slider != null) ...[const SizedBox(height: 10), slider],
+                          const _PerksStrip(),
+                          // الأقسام تظهر بحركة ناعمة من تحت
+                          for (final s in blocks)
+                            Reveal(delay: 60 * (n++).clamp(0, 4), child: _section(context, s, hero, data.brands)),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              ),
             ),
-            const SizedBox(width: 10),
-            Expanded(child: _SearchBox(onTap: () => openSearch(context))),
           ],
         ),
-      ),
-      body: AsyncLoader<HomeData>(
-        skeleton: true,
-        load: _load,
-        builder: (context, data, reload) {
-          final sections = toList(data.home['sections']);
-          final hero = data.home['hero'] is Map ? Map<String, dynamic>.from(data.home['hero'] as Map) : null;
-          final slider = HomeSlider.maybe(data.home['slider']);
-          // بلوكات «بطاقات الأقسام» المتتالية تُدمج في صف واحد (مثل الموقع)
-          final blocks = <Map<String, dynamic>>[];
-          for (final s in sections) {
-            final prev = blocks.isEmpty ? null : blocks.last;
-            if (s['type'] == 'categories' && prev != null && prev['type'] == 'categories') {
-              prev['cards'] = [...toList(prev['cards']), ...toList(s['cards'])];
-            } else {
-              blocks.add(s['type'] == 'categories' ? {...s, 'cards': toList(s['cards'])} : s);
-            }
-          }
-          return RefreshIndicator(
-            color: AppColors.orange,
-            onRefresh: reload,
-            child: ListView(
-              padding: const EdgeInsets.only(bottom: 24),
-              children: [?slider, for (final s in blocks) _section(context, s, hero, data.brands)],
-            ),
-          );
-        },
       ),
     );
   }
@@ -96,8 +120,8 @@ class HomeScreen extends StatelessWidget {
         // خلفية بيضاء لأقسام المنتجات (طلب المالك 0.11.21)، وبطاقات المنتجات بإطار رمادي
         return Container(
           color: AppColors.card,
-          margin: const EdgeInsets.only(top: 8),
-          padding: const EdgeInsets.only(bottom: 12),
+          margin: const EdgeInsets.only(top: 14),
+          padding: const EdgeInsets.only(bottom: 14),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -121,8 +145,8 @@ class HomeScreen extends StatelessWidget {
         // العلامات على خلفية بيضاء (الشكل القديم، اختيار المالك)
         return Container(
           color: AppColors.card,
-          margin: const EdgeInsets.only(top: 8),
-          padding: const EdgeInsets.only(bottom: 12),
+          margin: const EdgeInsets.only(top: 14),
+          padding: const EdgeInsets.only(bottom: 14),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -145,37 +169,186 @@ class HomeScreen extends StatelessWidget {
   }
 }
 
+/// رأس الرئيسية: تدرّج من الأبيض إلى الرمادي الفاتح، ترحيب شخصي بجانب الشعار، ومربع بحث كبسولة بظل خفيف
+class _Header extends StatelessWidget {
+  const _Header({required this.collapsed});
+  final bool collapsed;
+
+  String _greeting(Customer? c) {
+    final h = DateTime.now().hour;
+    final first = (c?.name ?? '').trim().split(RegExp(r'\s+')).first;
+    if (first.isEmpty) return tr('أهلاً بك في توباد 👋');
+    return h >= 4 && h < 12 ? tr('صباح الخير يا {0} 👋', [first]) : tr('مساء الخير يا {0} 👋', [first]);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final customer = context.select<Auth, Customer?>((a) => a.customer);
+    final dark = AppColors.dark;
+    return Container(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: dark ? [AppColors.card, AppColors.page] : const [Colors.white, Color(0xFFEEF0F2)],
+        ),
+        boxShadow: collapsed ? const [BoxShadow(color: Color(0x14000000), blurRadius: 10, offset: Offset(0, 3))] : null,
+      ),
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 6, 14, 10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              AnimatedSize(
+                duration: const Duration(milliseconds: 260),
+                curve: Curves.easeOutCubic,
+                child: AnimatedOpacity(
+                  duration: const Duration(milliseconds: 200),
+                  opacity: collapsed ? 0 : 1,
+                  child: collapsed
+                      ? const SizedBox(width: double.infinity)
+                      : Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: Row(
+                            children: [
+                              Container(
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(10),
+                                  boxShadow: const [
+                                    BoxShadow(color: Color(0x1A000000), blurRadius: 8, offset: Offset(0, 2)),
+                                  ],
+                                ),
+                                clipBehavior: Clip.antiAlias,
+                                child: Image.asset('assets/logo.png', width: 38, height: 38),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      _greeting(customer),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 16.5,
+                                        fontWeight: FontWeight.w800,
+                                        color: AppColors.text,
+                                      ),
+                                    ),
+                                    Text(
+                                      tr('وش ودك تتسوق اليوم؟'),
+                                      maxLines: 1,
+                                      style: TextStyle(fontSize: 12.5, color: AppColors.muted, height: 1.3),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                ),
+              ),
+              _SearchBox(onTap: () => openSearch(context)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _SearchBox extends StatelessWidget {
   const _SearchBox({required this.onTap});
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: AppColors.card,
-    borderRadius: BorderRadius.circular(8),
-    child: InkWell(
-      borderRadius: BorderRadius.circular(8),
-      onTap: onTap,
-      child: SizedBox(
-        height: 42,
-        child: Row(
-          children: [
-            const SizedBox(width: 12),
-            Icon(Icons.search, color: AppColors.muted),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(tr('ابحث عن منتج…'), style: TextStyle(color: AppColors.muted, fontSize: 15)),
-            ),
-            // البحث الصوتي 🎤
-            VoiceSearchButton(
-              color: AppColors.icon,
-              onText: (t) => openSearch(context, query: t),
-            ),
-          ],
+  Widget build(BuildContext context) => Container(
+    decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(26),
+      boxShadow: const [BoxShadow(color: Color(0x14000000), blurRadius: 12, offset: Offset(0, 4))],
+    ),
+    child: Material(
+      color: AppColors.card,
+      shape: StadiumBorder(side: BorderSide(color: AppColors.dark ? AppColors.border : const Color(0xFFE6E8EB))),
+      child: InkWell(
+        customBorder: const StadiumBorder(),
+        onTap: onTap,
+        child: SizedBox(
+          height: 46,
+          child: Row(
+            children: [
+              const SizedBox(width: 16),
+              Icon(Icons.search_rounded, color: AppColors.muted, size: 22),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(tr('ابحث عن منتج…'), style: TextStyle(color: AppColors.muted, fontSize: 15)),
+              ),
+              // البحث الصوتي 🎤
+              VoiceSearchButton(
+                color: AppColors.icon,
+                onText: (t) => openSearch(context, query: t),
+              ),
+              const SizedBox(width: 4),
+            ],
+          ),
         ),
       ),
     ),
   );
+}
+
+/// شريط مزايا صغير تحت السلايدر: توصيل سريع · ضمان · الدفع عند الاستلام
+class _PerksStrip extends StatelessWidget {
+  const _PerksStrip();
+
+  @override
+  Widget build(BuildContext context) {
+    final items = [
+      (Icons.local_shipping_rounded, tr('توصيل سريع'), const Color(0xFF0066C0)),
+      (Icons.verified_user_rounded, tr('ضمان'), const Color(0xFF067D62)),
+      (Icons.payments_rounded, tr('الدفع عند الاستلام'), const Color(0xFFE77600)),
+    ];
+    return Container(
+      margin: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
+      decoration: BoxDecoration(
+        color: AppColors.card,
+        borderRadius: BorderRadius.circular(14),
+        boxShadow: AppShadow.soft,
+      ),
+      child: Row(
+        children: [
+          for (var i = 0; i < items.length; i++) ...[
+            if (i > 0) Container(width: 1, height: 22, color: AppColors.border),
+            Expanded(
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    items[i].$1,
+                    size: 18,
+                    color: AppColors.dark ? Color.lerp(items[i].$3, Colors.white, 0.35) : items[i].$3,
+                  ),
+                  const SizedBox(width: 5),
+                  Flexible(
+                    child: Text(
+                      items[i].$2,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: AppColors.text),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
 }
 
 class _Hero extends StatelessWidget {

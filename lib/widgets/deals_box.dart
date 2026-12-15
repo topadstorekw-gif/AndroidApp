@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../core/i18n.dart';
@@ -38,9 +40,9 @@ class DealsBox extends StatelessWidget {
         // بطاقتان وشوي في الجوال (46%)، وأكثر في الشاشات العريضة
         final cardW = w < 600 ? (w - 20 - 20) * 0.46 : 200.0;
         return Container(
-          margin: const EdgeInsets.fromLTRB(10, 10, 10, 6),
+          margin: const EdgeInsets.fromLTRB(12, 14, 12, 6),
           padding: const EdgeInsets.fromLTRB(0, 14, 0, 14),
-          decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(14)),
+          decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(16), boxShadow: AppShadow.soft),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -50,11 +52,18 @@ class DealsBox extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     Expanded(
-                      child: Text(
-                        title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(color: fg, fontSize: 19, fontWeight: FontWeight.w800),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(color: fg, fontSize: 19, fontWeight: FontWeight.w800),
+                          ),
+                          const SizedBox(height: 4),
+                          _Countdown(fg: fg),
+                        ],
                       ),
                     ),
                     if (link != null && link.isNotEmpty)
@@ -177,6 +186,73 @@ class _DealCard extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// عدّاد العروض: «ينتهي خلال 05:23:10» حتى نهاية اليوم بتوقيت الكويت، يتحدث كل ثانية
+class _Countdown extends StatefulWidget {
+  const _Countdown({required this.fg});
+  final Color fg;
+
+  @override
+  State<_Countdown> createState() => _CountdownState();
+}
+
+class _CountdownState extends State<_Countdown> {
+  Timer? _t;
+
+  @override
+  void initState() {
+    super.initState();
+    _t = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _t?.cancel();
+    super.dispose();
+  }
+
+  Duration get _left {
+    final kw = DateTime.now().toUtc().add(const Duration(hours: 3));
+    final end = DateTime.utc(kw.year, kw.month, kw.day).add(const Duration(days: 1));
+    return end.difference(kw);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final d = _left;
+    String two(int n) => n.toString().padLeft(2, '0');
+    final time = '${two(d.inHours)}:${two(d.inMinutes % 60)}:${two(d.inSeconds % 60)}';
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(Icons.timer_outlined, size: 15, color: widget.fg),
+        const SizedBox(width: 4),
+        Text(
+          tr('ينتهي خلال'),
+          style: TextStyle(color: widget.fg, fontSize: 12.5, fontWeight: FontWeight.w600),
+        ),
+        const SizedBox(width: 6),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+          decoration: BoxDecoration(color: widget.fg.withValues(alpha: 0.16), borderRadius: BorderRadius.circular(8)),
+          child: Text(
+            time,
+            textDirection: TextDirection.ltr,
+            style: TextStyle(
+              color: widget.fg,
+              fontSize: 13,
+              fontWeight: FontWeight.w800,
+              fontFeatures: const [FontFeature.tabularFigures()],
+              height: 1.2,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

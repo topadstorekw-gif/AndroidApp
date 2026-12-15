@@ -7,19 +7,53 @@ import '../core/i18n.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
 import '../screens/product_screen.dart';
+import 'card_designs.dart';
 import 'cart_popup.dart';
 import 'common.dart';
 import 'favorite_button.dart';
+import 'fly_to_cart.dart';
 
-/// بطاقة منتج: الصورة، الاسم، السعر، وزر الإضافة للسلة
-class ProductCard extends StatelessWidget {
+/// بطاقة منتج: الصورة، الاسم، السعر، وزر الإضافة للسلة.
+/// الشكل يختاره المالك من لوحة التحكم (`CardDesigns.style`): 0 = التصميم الأساسي B، و1–12 في card_designs.dart.
+/// كل الأشكال: تصغر قليلاً عند الضغط، وصورتها تنتقل لصفحة المنتج (Hero)، وشارة «جديد»/«آخر القطع».
+class ProductCard extends StatefulWidget {
   const ProductCard({super.key, required this.product});
 
   final Product product;
 
   @override
-  Widget build(BuildContext context) {
-    final p = product;
+  State<ProductCard> createState() => _ProductCardState();
+}
+
+class _ProductCardState extends State<ProductCard> {
+  final _tag = Object();
+  bool _down = false;
+
+  void _press(bool v) {
+    if (_down != v) setState(() => _down = v);
+  }
+
+  @override
+  Widget build(BuildContext context) => CardScope(
+    tag: _tag,
+    child: Listener(
+      onPointerDown: (_) => _press(true),
+      onPointerUp: (_) => _press(false),
+      onPointerCancel: (_) => _press(false),
+      child: AnimatedScale(
+        scale: _down ? 0.97 : 1,
+        duration: const Duration(milliseconds: 120),
+        curve: Curves.easeOut,
+        child: ValueListenableBuilder<int>(
+          valueListenable: CardDesigns.style,
+          builder: (context, v, _) => v == 0 ? _classic(context) : CardDesigns.build(context, widget.product, v),
+        ),
+      ),
+    ),
+  );
+
+  Widget _classic(BuildContext context) {
+    final p = widget.product;
     // تصميم B (اعتمده المالك): زوايا ناعمة وظل خفيف، الصورة داخل مربع فاتح،
     // سعر كبير والعملة صغيرة، وزر السلة الأصفر بجانب السعر (يسار بالعربي)
     return Material(
@@ -33,7 +67,7 @@ class ProductCard extends StatelessWidget {
       shadowColor: const Color(0x22000000),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: () => openProduct(context, p.slug, preview: p),
+        onTap: () => openProduct(context, p.slug, preview: p, heroTag: _tag),
         child: Padding(
           padding: const EdgeInsets.all(7),
           child: Column(
@@ -42,16 +76,8 @@ class ProductCard extends StatelessWidget {
               Expanded(
                 child: Stack(
                   children: [
-                    Positioned.fill(
-                      child: Container(
-                        // خلفية بيضاء مثل صور المنتجات نفسها (حتى ما يظهر مربع أبيض داخل مربع رمادي)،
-                        // وتبقى بيضاء في الوضع الليلي
-                        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
-                        clipBehavior: Clip.antiAlias,
-                        padding: const EdgeInsets.all(8),
-                        child: NetImage(p.image),
-                      ),
-                    ),
+                    // خلفية بيضاء مثل صور المنتجات نفسها، وتبقى بيضاء في الوضع الليلي
+                    Positioned.fill(child: CardImage(p)),
                     if (p.onSale)
                       PositionedDirectional(
                         top: 6,
@@ -244,6 +270,7 @@ class _AddButtonState extends State<_AddButton> with SingleTickerProviderStateMi
     if (added > 0) HapticFeedback.lightImpact(); // اهتزاز خفيف عند الإضافة
     if (added > 0) {
       _c.forward(from: 0);
+      CartFly.fly(context, widget.product.image);
       CartPopup.show(context, product: widget.product);
     } else {
       toast(context, tr('لا توجد كمية إضافية متوفرة'));

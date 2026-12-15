@@ -440,3 +440,50 @@ class _AsyncLoaderState<T> extends State<AsyncLoader<T>> {
     return widget.skeleton ? const SkeletonGrid(header: true) : const LoadingView();
   }
 }
+
+/// يظهر المحتوى بحركة ناعمة من تحت (مرة واحدة أول ما يُبنى)
+class Reveal extends StatefulWidget {
+  const Reveal({super.key, required this.child, this.delay = 0});
+  final Widget child;
+
+  /// تأخير بالملّي ثانية (لتتابع الأقسام)
+  final int delay;
+
+  @override
+  State<Reveal> createState() => _RevealState();
+}
+
+class _RevealState extends State<Reveal> with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 480));
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.delay <= 0) {
+      _c.forward();
+    } else {
+      Future.delayed(Duration(milliseconds: widget.delay), () {
+        if (mounted) _c.forward();
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: _c,
+    builder: (_, child) {
+      final t = Curves.easeOutCubic.transform(_c.value);
+      return Opacity(
+        opacity: t,
+        child: Transform.translate(offset: Offset(0, 22 * (1 - t)), child: child),
+      );
+    },
+    child: widget.child,
+  );
+}
