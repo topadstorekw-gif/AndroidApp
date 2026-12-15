@@ -795,7 +795,7 @@ class _BrandRow extends StatelessWidget {
   }
 }
 
-/// عنوان «من نفس القسم» و«الأكثر مبيعاً» بخط برتقالي صغير بجانبه
+/// عنوان «من نفس القسم» و«الأكثر مبيعاً» بخط أصفر بجانبه (مثل عناوين الرئيسية)
 class _BlockTitle extends StatelessWidget {
   const _BlockTitle(this.title);
   final String title;
@@ -807,12 +807,12 @@ class _BlockTitle extends StatelessWidget {
       children: [
         Container(
           width: 4,
-          height: 18,
-          decoration: BoxDecoration(color: AppColors.orange, borderRadius: BorderRadius.circular(2)),
+          height: 22,
+          decoration: BoxDecoration(color: const Color(0xFFFFC107), borderRadius: BorderRadius.circular(2)),
         ),
         const SizedBox(width: 8),
         Expanded(
-          child: Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, height: 1.3)),
+          child: Text(title, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800, height: 1.3)),
         ),
       ],
     ),

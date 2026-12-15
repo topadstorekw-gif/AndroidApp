@@ -326,11 +326,11 @@ class SectionHeader extends StatelessWidget {
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        // خط برتقالي صغير بجانب العنوان
+        // خط أصفر بجانب العنوان (طلب المالك 0.11.21)
         Container(
           width: 4,
-          height: 18,
-          decoration: BoxDecoration(color: AppColors.orange, borderRadius: BorderRadius.circular(2)),
+          height: 22,
+          decoration: BoxDecoration(color: const Color(0xFFFFC107), borderRadius: BorderRadius.circular(2)),
         ),
         const SizedBox(width: 8),
         Expanded(
@@ -338,7 +338,7 @@ class SectionHeader extends StatelessWidget {
             title,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, height: 1.3),
+            style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800, height: 1.3),
           ),
         ),
         // «عرض الكل»: كبسولة برتقالية مع دائرة سهم (تصميم 1، اعتمده المالك)

@@ -93,9 +93,11 @@ class HomeScreen extends StatelessWidget {
         final products = toList(s['products']).map(Product.fromJson).toList();
         if (products.isEmpty) return const SizedBox.shrink();
         final link = s['link'] as String?;
-        // على خلفية المتجر الرمادية مباشرة (بدون شريط أبيض)
-        return Padding(
-          padding: const EdgeInsets.only(top: 4, bottom: 4),
+        // خلفية بيضاء لأقسام المنتجات (طلب المالك 0.11.21)، وبطاقات المنتجات بإطار رمادي
+        return Container(
+          color: AppColors.card,
+          margin: const EdgeInsets.only(top: 8),
+          padding: const EdgeInsets.only(bottom: 12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
