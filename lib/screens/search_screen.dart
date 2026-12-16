@@ -7,6 +7,7 @@ import '../core/api.dart';
 import '../core/i18n.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
+import '../widgets/bottom_bar.dart';
 import '../widgets/common.dart';
 import '../widgets/filter_sheet.dart';
 import '../widgets/product_card.dart';
@@ -177,6 +178,7 @@ class _SearchScreenState extends State<SearchScreen> {
         actions: const [SizedBox(width: 14)],
       ),
       body: _body(),
+      bottomNavigationBar: const ShellNavBar(), // الشريط السفلي يبقى ظاهراً (طلب المالك)
     );
   }
 

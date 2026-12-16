@@ -4,6 +4,7 @@ import '../core/api.dart';
 import '../core/i18n.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
+import '../widgets/bottom_bar.dart';
 import '../widgets/common.dart';
 import '../widgets/filter_sheet.dart';
 import '../widgets/product_card.dart';
@@ -88,6 +89,8 @@ class _ListingScreenState extends State<ListingScreen> {
                     },
                   ))
           : RefreshIndicator(color: AppColors.orange, onRefresh: _load, child: _body(cat)),
+      // الشريط السفلي يبقى ظاهراً لما تُفتح القائمة فوق التبويبات (وليس في تبويب التخفيضات نفسه — فيه شريط الشاشة الرئيسية)
+      bottomNavigationBar: ModalRoute.of(context)?.isFirst == false ? const ShellNavBar() : null,
     );
   }
 
