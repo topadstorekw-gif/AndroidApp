@@ -222,6 +222,7 @@ const Map<String, String> enStrings = {
   'فريقنا يرد عليك بأسرع وقت': 'Our team will reply as soon as possible',
   'رمز المنتج': 'SKU',
   'تم النسخ': 'Copied',
+  'صورة {0}': 'Image {0}',
   'نسخ': 'Copy',
   'من': 'From',
   'إلى': 'To',

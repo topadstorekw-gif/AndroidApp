@@ -77,11 +77,29 @@ class _ProductScreenState extends State<ProductScreen> with SingleTickerProvider
   final _addKey = GlobalKey();
   final _cartKey = GlobalKey();
   late final _shake = AnimationController(vsync: this, duration: const Duration(milliseconds: 420));
+  // المعرض + شريط الصور المصغّرة تحته (0.11.43)
+  final _pages = PageController();
+  final _thumbs = ScrollController();
+  static const _thumbSize = 58.0, _thumbGap = 8.0;
 
   @override
   void dispose() {
     _shake.dispose();
+    _pages.dispose();
+    _thumbs.dispose();
     super.dispose();
+  }
+
+  /// يبقي المصغّرة النشطة في وسط الشريط
+  void _showThumb(int i) {
+    if (!_thumbs.hasClients) return;
+    final pos = _thumbs.position;
+    final target = 12 + i * (_thumbSize + _thumbGap) - (pos.viewportDimension - _thumbSize) / 2;
+    _thumbs.animateTo(
+      target.clamp(0.0, pos.maxScrollExtent),
+      duration: const Duration(milliseconds: 260),
+      curve: Curves.easeOutCubic,
+    );
   }
 
   /// رقم واتساب المتجر (settings/public.whatsapp) لزر «اسأل عن المنتج»
@@ -458,49 +476,114 @@ class _ProductScreenState extends State<ProductScreen> with SingleTickerProvider
   /// المعرض بعرض الشاشة على أبيض (حتى في الليلي)، وعدّاد «1/5» بدل النقاط؛ أول صورة تستقبل صورة البطاقة (Hero)
   Widget _gallery(ProductDetail p) {
     final images = p.images.isEmpty ? [''] : p.images;
+    final cur = _image.clamp(0, images.length - 1);
     return AnimatedSize(
       duration: const Duration(milliseconds: 200),
-      child: Container(
-        color: Colors.white,
-        child: AspectRatio(
-          aspectRatio: _ratio,
-          child: Stack(
-            children: [
-              PageView.builder(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            color: Colors.white,
+            child: AspectRatio(
+              aspectRatio: _ratio,
+              child: Stack(
+                children: [
+                  PageView.builder(
+                    controller: _pages,
+                    itemCount: images.length,
+                    onPageChanged: (i) {
+                      setState(() => _image = i);
+                      _showThumb(i);
+                    },
+                    itemBuilder: (_, i) {
+                      Widget img = NetImage(images[i]);
+                      if (i == 0 && widget.heroTag != null) img = Hero(tag: widget.heroTag!, child: img);
+                      return GestureDetector(
+                        onTap: () => _zoom(images, i),
+                        child: Padding(padding: const EdgeInsets.fromLTRB(10, 10, 10, 10), child: img),
+                      );
+                    },
+                  ),
+                  PositionedDirectional(top: 12, end: 12, child: FavoriteButton(product: p.toProduct(), size: 42)),
+                  if (images.length > 1)
+                    PositionedDirectional(
+                      bottom: 12,
+                      start: 14,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: const Color(0xB30F1111),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Text(
+                          '${cur + 1}/${images.length}',
+                          textDirection: TextDirection.ltr,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                            height: 1.2,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          // شريط الصور المصغّرة: يظهر فقط لو أكثر من صورة؛ الضغط ينقل للصورة، والنشطة بإطار برتقالي
+          if (images.length > 1)
+            Container(
+              color: AppColors.card,
+              height: _thumbSize + 20,
+              child: ListView.separated(
+                controller: _thumbs,
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                 itemCount: images.length,
-                onPageChanged: (i) => setState(() => _image = i),
+                separatorBuilder: (_, _) => const SizedBox(width: _thumbGap),
                 itemBuilder: (_, i) {
-                  Widget img = NetImage(images[i]);
-                  if (i == 0 && widget.heroTag != null) img = Hero(tag: widget.heroTag!, child: img);
-                  return GestureDetector(
-                    onTap: () => _zoom(images, i),
-                    child: Padding(padding: const EdgeInsets.fromLTRB(10, 10, 10, 10), child: img),
+                  final on = i == cur;
+                  return Semantics(
+                    button: true,
+                    selected: on,
+                    label: tr('صورة {0}', [i + 1]),
+                    child: GestureDetector(
+                      onTap: () => _pages.animateToPage(
+                        i,
+                        duration: const Duration(milliseconds: 300),
+                        curve: Curves.easeOutCubic,
+                      ),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 180),
+                        width: _thumbSize,
+                        height: _thumbSize,
+                        padding: const EdgeInsets.all(4),
+                        decoration: BoxDecoration(
+                          color: Colors.white, // الصور على أبيض حتى في الليلي
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: on
+                                ? AppColors.orange
+                                : (AppColors.dark ? AppColors.border : const Color(0xFFE6E8EB)),
+                            width: on ? 2 : 1,
+                          ),
+                          boxShadow: on
+                              ? [BoxShadow(color: AppColors.orange.withValues(alpha: 0.25), blurRadius: 8)]
+                              : null,
+                        ),
+                        child: AnimatedOpacity(
+                          duration: const Duration(milliseconds: 180),
+                          opacity: on ? 1 : 0.7,
+                          child: ClipRRect(borderRadius: BorderRadius.circular(8), child: NetImage(images[i])),
+                        ),
+                      ),
+                    ),
                   );
                 },
               ),
-              PositionedDirectional(top: 12, end: 12, child: FavoriteButton(product: p.toProduct(), size: 42)),
-              if (images.length > 1)
-                PositionedDirectional(
-                  bottom: 12,
-                  start: 14,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(color: const Color(0xB30F1111), borderRadius: BorderRadius.circular(20)),
-                    child: Text(
-                      '${_image + 1}/${images.length}',
-                      textDirection: TextDirection.ltr,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w700,
-                        height: 1.2,
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ),
+            ),
+        ],
       ),
     );
   }
