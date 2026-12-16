@@ -1,4 +1,5 @@
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/api.dart';
@@ -603,4 +604,98 @@ class PillChip extends StatelessWidget {
       ),
     );
   }
+}
+
+/// نسخ سريع بضغطة (0.11.41): ينسخ النص للحافظة ويرجع true لمدة ثانيتين (لإظهار ✓ «تم النسخ»)
+class Copyable extends StatefulWidget {
+  const Copyable({super.key, required this.text, required this.builder});
+
+  final String text;
+  final Widget Function(BuildContext context, bool copied) builder;
+
+  @override
+  State<Copyable> createState() => _CopyableState();
+}
+
+class _CopyableState extends State<Copyable> {
+  bool _copied = false;
+  int _tick = 0;
+
+  Future<void> _copy() async {
+    final t = ++_tick;
+    setState(() => _copied = true);
+    HapticFeedback.selectionClick();
+    try {
+      await Clipboard.setData(ClipboardData(text: widget.text));
+    } catch (_) {
+      if (mounted && t == _tick) setState(() => _copied = false);
+      return;
+    }
+    await Future<void>.delayed(const Duration(seconds: 2));
+    if (mounted && t == _tick) setState(() => _copied = false);
+  }
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    label: tr('نسخ'),
+    child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: _copy, child: widget.builder(context, _copied)),
+  );
+}
+
+/// أيقونة نسخ صغيرة بجانب رقم (رقم الطلب…): تتحول لـ ✓ «تم النسخ» أخضر لمدة ثانيتين.
+/// [onDark] للرؤوس الداكنة (AppBar)
+class CopyButton extends StatelessWidget {
+  const CopyButton({super.key, required this.text, this.onDark = false});
+
+  final String text;
+  final bool onDark;
+
+  @override
+  Widget build(BuildContext context) => Copyable(
+    text: text,
+    builder: (context, copied) {
+      const green = Color(0xFF12A150);
+      final ok = onDark ? const Color(0xFF6EE7A8) : green;
+      final idle = onDark ? Colors.white.withValues(alpha: 0.85) : AppColors.muted;
+      return Padding(
+        // مساحة لمس أكبر من الشكل نفسه
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          height: 26,
+          padding: EdgeInsets.symmetric(horizontal: copied ? 8 : 0),
+          constraints: const BoxConstraints(minWidth: 26),
+          decoration: BoxDecoration(
+            color: copied
+                ? ok.withValues(alpha: onDark ? 0.18 : (AppColors.dark ? 0.2 : 0.12))
+                : (onDark ? Colors.white.withValues(alpha: 0.12) : AppColors.soft),
+            borderRadius: BorderRadius.circular(13),
+            border: Border.all(
+              color: copied
+                  ? ok.withValues(alpha: 0.35)
+                  : (onDark ? Colors.white.withValues(alpha: 0.2) : AppColors.border.withValues(alpha: 0.8)),
+            ),
+          ),
+          child: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 180),
+            child: copied
+                ? Row(
+                    key: const ValueKey(1),
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.check_rounded, size: 15, color: ok),
+                      const SizedBox(width: 4),
+                      Text(
+                        tr('تم النسخ'),
+                        style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: ok, height: 1.1),
+                      ),
+                    ],
+                  )
+                : Icon(Icons.copy_rounded, key: const ValueKey(0), size: 14, color: idle),
+          ),
+        ),
+      );
+    },
+  );
 }

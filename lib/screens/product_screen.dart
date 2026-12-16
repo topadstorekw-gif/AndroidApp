@@ -1222,49 +1222,74 @@ class QtyStepper extends StatelessWidget {
   }
 }
 
-/// «رمز المنتج» شارة خفيفة: أيقونة + عنوان صغير + الرمز عريض
+/// «رمز المنتج» شارة خفيفة: أيقونة + عنوان صغير + الرمز عريض؛ الضغط عليها كلها ينسخ الرمز (0.11.41)
 class _SkuChip extends StatelessWidget {
   const _SkuChip({required this.sku});
 
   final String sku;
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsetsDirectional.fromSTEB(10, 6, 12, 6),
-    decoration: BoxDecoration(
-      color: AppColors.soft,
-      borderRadius: BorderRadius.circular(12),
-      border: Border.all(color: AppColors.border.withValues(alpha: 0.7)),
-    ),
-    child: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(Icons.qr_code_2_rounded, size: 18, color: AppColors.muted),
-        const SizedBox(width: 6),
-        Flexible(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(tr('رمز المنتج'), style: TextStyle(fontSize: 10.5, color: AppColors.muted, height: 1.2)),
-              Text(
-                sku,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textDirection: TextDirection.ltr,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.text,
-                  height: 1.25,
-                  letterSpacing: 0.3,
-                ),
-              ),
-            ],
-          ),
+  Widget build(BuildContext context) => Copyable(
+    text: sku,
+    builder: (context, copied) {
+      final ok = AppColors.dark ? const Color(0xFF6EE7A8) : const Color(0xFF12A150);
+      return AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsetsDirectional.fromSTEB(10, 6, 10, 6),
+        decoration: BoxDecoration(
+          color: copied ? ok.withValues(alpha: AppColors.dark ? 0.14 : 0.08) : AppColors.soft,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: copied ? ok.withValues(alpha: 0.4) : AppColors.border.withValues(alpha: 0.7)),
         ),
-      ],
-    ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.qr_code_2_rounded, size: 18, color: AppColors.muted),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    copied ? tr('تم النسخ') : tr('رمز المنتج'),
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      height: 1.2,
+                      color: copied ? ok : AppColors.muted,
+                      fontWeight: copied ? FontWeight.w700 : FontWeight.w400,
+                    ),
+                  ),
+                  Text(
+                    sku,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textDirection: TextDirection.ltr,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.text,
+                      height: 1.25,
+                      letterSpacing: 0.3,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            AnimatedSwitcher(
+              duration: const Duration(milliseconds: 180),
+              child: Icon(
+                copied ? Icons.check_circle_rounded : Icons.copy_rounded,
+                key: ValueKey(copied),
+                size: copied ? 17 : 15,
+                color: copied ? ok : AppColors.muted,
+              ),
+            ),
+          ],
+        ),
+      );
+    },
   );
 }
 

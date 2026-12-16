@@ -670,6 +670,7 @@ class _AccountOrdersScreenState extends State<AccountOrdersScreen> {
                                   tr('الطلب {0}', [n]),
                                   style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
                                 ),
+                                CopyButton(text: n),
                                 const Spacer(),
                                 StatusChip(status: toS(o['status']), label: toS(o['status_ar'])),
                               ],

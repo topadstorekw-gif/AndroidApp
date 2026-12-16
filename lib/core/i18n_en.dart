@@ -221,6 +221,8 @@ const Map<String, String> enStrings = {
   'اسأل عن المنتج على واتساب': 'Ask about this product on WhatsApp',
   'فريقنا يرد عليك بأسرع وقت': 'Our team will reply as soon as possible',
   'رمز المنتج': 'SKU',
+  'تم النسخ': 'Copied',
+  'نسخ': 'Copy',
   'من': 'From',
   'إلى': 'To',
   'تصفّح كل منتجات العلامة': 'Browse all products from this brand',

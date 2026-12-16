@@ -208,7 +208,15 @@ class _OrderScreenState extends State<OrderScreen> {
     ].where((x) => x != null && '$x'.isNotEmpty).join(tr('، '));
 
     return Scaffold(
-      appBar: AppBar(title: Text(tr('الطلب {0}', [toS(o['number'])]))),
+      appBar: AppBar(
+        title: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(child: Text(tr('الطلب {0}', [toS(o['number'])]), overflow: TextOverflow.ellipsis)),
+            if (toS(o['number']).isNotEmpty) CopyButton(text: toS(o['number']), onDark: true),
+          ],
+        ),
+      ),
       body: ListView(
         padding: const EdgeInsets.all(12),
         children: [
@@ -505,7 +513,18 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
                 return Card(
                   child: ListTile(
                     leading: Icon(Icons.receipt_long_outlined, color: AppColors.orange),
-                    title: Text(tr('الطلب {0}', [toS(o['n'])]), style: const TextStyle(fontWeight: FontWeight.w700)),
+                    title: Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            tr('الطلب {0}', [toS(o['n'])]),
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        CopyButton(text: toS(o['n'])),
+                      ],
+                    ),
                     subtitle: Text(tr('{0} · {1} منتج', [orderDate(toS(o['created_at'])), toI(o['count'])])),
                     trailing: _opening == o['n']
                         ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
@@ -612,38 +631,53 @@ class _PlacedHeaderState extends State<_PlacedHeader> with SingleTickerProviderS
             const SizedBox(height: 4),
             Text(tr('شكراً لتسوقك من توباد'), style: TextStyle(color: AppColors.muted)),
             const SizedBox(height: 16),
-            // رقم الطلب كبير مع زر نسخ
-            InkWell(
-              borderRadius: BorderRadius.circular(14),
-              onTap: () {
-                Clipboard.setData(ClipboardData(text: widget.number));
-                toast(context, tr('تم نسخ رقم الطلب'));
-              },
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-                decoration: BoxDecoration(
-                  color: AppColors.soft,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: AppColors.border),
-                ),
-                child: Column(
-                  children: [
-                    Text(tr('رقم الطلب'), style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          widget.number,
-                          textDirection: TextDirection.ltr,
-                          style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, letterSpacing: 2),
+            // رقم الطلب كبير: الضغط ينسخه ويظهر ✓ «تم النسخ» لمدة ثانيتين (0.11.41)
+            Copyable(
+              text: widget.number,
+              builder: (context, copied) {
+                final ok = AppColors.dark ? const Color(0xFF6EE7A8) : const Color(0xFF12A150);
+                return AnimatedContainer(
+                  duration: const Duration(milliseconds: 180),
+                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: copied ? ok.withValues(alpha: AppColors.dark ? 0.14 : 0.08) : AppColors.soft,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: copied ? ok.withValues(alpha: 0.4) : AppColors.border),
+                  ),
+                  child: Column(
+                    children: [
+                      Text(
+                        copied ? tr('تم النسخ') : tr('رقم الطلب'),
+                        style: TextStyle(
+                          color: copied ? ok : AppColors.muted,
+                          fontSize: 12.5,
+                          fontWeight: copied ? FontWeight.w700 : FontWeight.w400,
                         ),
-                        const SizedBox(width: 8),
-                        Icon(Icons.copy_rounded, size: 18, color: AppColors.muted),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
+                      ),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            widget.number,
+                            textDirection: TextDirection.ltr,
+                            style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, letterSpacing: 2),
+                          ),
+                          const SizedBox(width: 8),
+                          AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 180),
+                            child: Icon(
+                              copied ? Icons.check_circle_rounded : Icons.copy_rounded,
+                              key: ValueKey(copied),
+                              size: copied ? 20 : 18,
+                              color: copied ? ok : AppColors.muted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                );
+              },
             ),
             const SizedBox(height: 12),
             Text(
