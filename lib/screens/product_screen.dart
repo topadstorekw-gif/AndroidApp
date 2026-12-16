@@ -311,23 +311,33 @@ class _ProductScreenState extends State<ProductScreen> with SingleTickerProvider
                     ),
                   ),
               ],
-              if (p.canBuy) ...[
+              // الكمية ورمز المنتج في صف واحد متوازن (0.11.40): الكمية جهة البداية، والرمز شارة خفيفة جهة النهاية
+              if (p.canBuy || p.sku.isNotEmpty) ...[
                 const SizedBox(height: 14),
                 Row(
                   children: [
-                    Text(tr('الكمية'), style: TextStyle(fontWeight: FontWeight.w700)),
-                    const SizedBox(width: 12),
-                    QtyStepper(
-                      value: _qty,
-                      max: p.isPreorder ? 10 : p.stock.clamp(1, 99),
-                      onChanged: (v) => setState(() => _qty = v),
-                    ),
+                    if (p.canBuy) ...[
+                      Text(
+                        tr('الكمية'),
+                        style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5, color: AppColors.text),
+                      ),
+                      const SizedBox(width: 10),
+                      QtyStepper(
+                        value: _qty,
+                        max: p.isPreorder ? 10 : p.stock.clamp(1, 99),
+                        onChanged: (v) => setState(() => _qty = v),
+                      ),
+                      const SizedBox(width: 12),
+                    ],
+                    if (p.sku.isNotEmpty)
+                      Expanded(
+                        child: Align(
+                          alignment: p.canBuy ? AlignmentDirectional.centerEnd : AlignmentDirectional.centerStart,
+                          child: _SkuChip(sku: p.sku),
+                        ),
+                      ),
                   ],
                 ),
-              ],
-              if (p.sku.isNotEmpty) ...[
-                const SizedBox(height: 12),
-                Text(tr('رمز المنتج: {0}', [p.sku]), style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
               ],
             ],
           ),
@@ -1163,41 +1173,99 @@ class QtyStepper extends StatelessWidget {
   final ValueChanged<int> onChanged;
   final VoidCallback? onRemove;
 
+  // نفس شكل عدّاد السلة وترتيبه («+» ثم الرقم ثم «−»)، بمقاس أكبر قليلاً (0.11.40)
+  Widget _btn(IconData icon, String tip, VoidCallback? onTap, Color color) => Tooltip(
+    message: tip,
+    child: InkResponse(
+      onTap: onTap,
+      radius: 22,
+      child: SizedBox(
+        width: 38,
+        height: 38,
+        child: Icon(icon, size: 19, color: onTap == null ? color.withValues(alpha: 0.3) : color),
+      ),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final atMin = value <= 1;
+    final remove = atMin && onRemove != null;
     return Container(
+      height: 40,
       decoration: BoxDecoration(
-        border: Border.all(color: AppColors.accent, width: 2),
+        color: AppColors.soft,
         borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppColors.border),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          IconButton(
-            visualDensity: VisualDensity.compact,
-            tooltip: tr('زيادة'),
-            onPressed: value < max ? () => onChanged(value + 1) : null,
-            icon: const Icon(Icons.add, size: 20),
-          ),
-          SizedBox(
-            width: 28,
+          _btn(Icons.add_rounded, tr('زيادة'), value < max ? () => onChanged(value + 1) : null, AppColors.text),
+          Container(
+            constraints: const BoxConstraints(minWidth: 30),
+            height: 26,
+            alignment: Alignment.center,
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            decoration: BoxDecoration(color: AppColors.card, borderRadius: BorderRadius.circular(8)),
             child: Text(
               '$value',
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontWeight: FontWeight.w700),
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AppColors.text, height: 1.1),
             ),
           ),
-          IconButton(
-            visualDensity: VisualDensity.compact,
-            tooltip: atMin && onRemove != null ? tr('حذف') : tr('إنقاص'),
-            onPressed: atMin ? onRemove : () => onChanged(value - 1),
-            icon: Icon(atMin && onRemove != null ? Icons.delete_outline : Icons.remove, size: 20),
-          ),
+          remove
+              ? _btn(Icons.delete_outline_rounded, tr('حذف'), onRemove, AppColors.sale)
+              : _btn(Icons.remove_rounded, tr('إنقاص'), atMin ? null : () => onChanged(value - 1), AppColors.text),
         ],
       ),
     );
   }
+}
+
+/// «رمز المنتج» شارة خفيفة: أيقونة + عنوان صغير + الرمز عريض
+class _SkuChip extends StatelessWidget {
+  const _SkuChip({required this.sku});
+
+  final String sku;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsetsDirectional.fromSTEB(10, 6, 12, 6),
+    decoration: BoxDecoration(
+      color: AppColors.soft,
+      borderRadius: BorderRadius.circular(12),
+      border: Border.all(color: AppColors.border.withValues(alpha: 0.7)),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(Icons.qr_code_2_rounded, size: 18, color: AppColors.muted),
+        const SizedBox(width: 6),
+        Flexible(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(tr('رمز المنتج'), style: TextStyle(fontSize: 10.5, color: AppColors.muted, height: 1.2)),
+              Text(
+                sku,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textDirection: TextDirection.ltr,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.text,
+                  height: 1.25,
+                  letterSpacing: 0.3,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
 }
 
 /// «🛡 ضمان N شهر» تحت حالة التوفر (مثل الموقع)
