@@ -93,7 +93,7 @@ const Map<String, String> enStrings = {
   'حذف حسابك وبياناتك نهائياً': 'Delete your account and data permanently',
   'طلباتي على هذا الجهاز': 'Orders on this device',
   'الطلبات التي أرسلتها بدون حساب': 'Orders you placed without an account',
-  'المنتجات التي حفظتها بالقلب ♡': 'Products you saved with the heart ♡',
+  'المنتجات التي حفظتها بالقلب': 'Products you saved with the heart',
   'برقم الطلب أو بجوالك/بريدك': 'By order number or your phone/email',
   'تسجيل الخروج': 'Sign out',
   'تريد تسجيل الخروج من حسابك؟': 'Do you want to sign out of your account?',

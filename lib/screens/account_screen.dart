@@ -57,7 +57,7 @@ class AccountScreen extends StatelessWidget {
                   icon: Icons.favorite_border_rounded,
                   color: const Color(0xFFE5397B),
                   title: tr('المفضلة'),
-                  subtitle: tr('المنتجات التي حفظتها بالقلب ♡'),
+                  subtitle: tr('المنتجات التي حفظتها بالقلب'),
                   onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const FavoritesScreen())),
                 ),
                 _Item(
@@ -143,14 +143,17 @@ class _GuestHeader extends StatelessWidget {
           style: TextStyle(color: Color(0xFFD5D9D9), height: 1.5),
         ),
         const SizedBox(height: 18),
-        FilledButton(onPressed: () => openAuth(context), child: Text(tr('تسجيل الدخول'))),
+        _LoginButton(onTap: () => openAuth(context)),
         const SizedBox(height: 10),
+        // زر ثانوي هادئ حتى يبرز «تسجيل الدخول» كإجراء رئيسي
         OutlinedButton(
           style: OutlinedButton.styleFrom(
-            foregroundColor: Colors.white,
-            side: const BorderSide(color: Color(0x88FFFFFF)),
+            foregroundColor: const Color(0xFFE8EAED),
+            backgroundColor: const Color(0x0DFFFFFF),
+            side: const BorderSide(color: Color(0x40FFFFFF)),
             minimumSize: const Size.fromHeight(46),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+            textStyle: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600),
           ),
           onPressed: () => openAuth(context, register: true),
           child: Text(tr('إنشاء حساب جديد')),
@@ -321,7 +324,15 @@ class _Group extends StatelessWidget {
             child: Column(
               children: [
                 for (var i = 0; i < children.length; i++) ...[
-                  if (i > 0) Divider(height: 1, thickness: .6, indent: 68, endIndent: 14, color: AppColors.border),
+                  // فاصل متوازن تحت النص فقط: يبدأ مع بداية العنوان وينتهي قبل السهم (0.11.39)
+                  if (i > 0)
+                    Divider(
+                      height: 1,
+                      thickness: 1,
+                      indent: 68,
+                      endIndent: 56,
+                      color: AppColors.dark ? AppColors.border : const Color(0xFFEEF0F2),
+                    ),
                   children[i],
                 ],
               ],
@@ -724,6 +735,68 @@ class _AccountOrdersScreenState extends State<AccountOrdersScreen> {
                   );
                 },
               ),
+      ),
+    ),
+  );
+}
+
+/// «تسجيل الدخول» في بطاقة الترحيب الداكنة: كبسولة برتقالية متدرّجة بكلام داكن وظل، تصغر عند الضغط
+class _LoginButton extends StatefulWidget {
+  const _LoginButton({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  State<_LoginButton> createState() => _LoginButtonState();
+}
+
+class _LoginButtonState extends State<_LoginButton> {
+  bool _down = false;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    child: GestureDetector(
+      onTapDown: (_) => setState(() => _down = true),
+      onTapCancel: () => setState(() => _down = false),
+      onTapUp: (_) => setState(() => _down = false),
+      onTap: widget.onTap,
+      child: AnimatedScale(
+        scale: _down ? 0.97 : 1,
+        duration: const Duration(milliseconds: 120),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 120),
+          height: 50,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(25),
+            gradient: LinearGradient(
+              begin: AlignmentDirectional.centerStart,
+              end: AlignmentDirectional.centerEnd,
+              colors: _down
+                  ? const [Color(0xFFF5B800), Color(0xFFF08C00)]
+                  : const [Color(0xFFFFD230), Color(0xFFFF9F0A)],
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: const Color(0xFFFFA000).withValues(alpha: _down ? 0.2 : 0.4),
+                blurRadius: _down ? 6 : 16,
+                offset: Offset(0, _down ? 2 : 6),
+              ),
+            ],
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.login_rounded, size: 20, color: Color(0xFF131921)),
+              const SizedBox(width: 8),
+              Text(
+                tr('تسجيل الدخول'),
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Color(0xFF131921)),
+              ),
+            ],
+          ),
+        ),
       ),
     ),
   );
