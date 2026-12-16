@@ -112,34 +112,38 @@ class _ListingScreenState extends State<ListingScreen> {
           ),
         if (children.isNotEmpty)
           SliverToBoxAdapter(
+            // شريط الأقسام الفرعية (0.11.33): رقائق كبسولة بخلفية هادئة، والمختار كحلي (الليلي أصفر)، والعدد في شارة صغيرة
             child: Container(
               color: AppColors.card,
-              height: 54,
+              height: 58,
               child: ListView(
                 scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
                 children: [
                   if (!isCategory)
                     Padding(
                       padding: const EdgeInsetsDirectional.only(end: 8),
-                      child: ChoiceChip(
-                        label: Text(tr('الكل')),
+                      child: _SubChip(
+                        label: tr('الكل'),
                         selected: _sub == null,
-                        onSelected: (_) => setState(() => _sub = null),
+                        onTap: () => setState(() => _sub = null),
                       ),
                     ),
                   for (final c in children)
                     Padding(
                       padding: const EdgeInsetsDirectional.only(end: 8),
                       child: isCategory
-                          ? ActionChip(
-                              label: Text(c.name),
-                              onPressed: () => openListing(context, ListingKind.category, c.slug, title: c.name),
+                          ? _SubChip(
+                              label: c.name,
+                              selected: false,
+                              trailingArrow: true,
+                              onTap: () => openListing(context, ListingKind.category, c.slug, title: c.name),
                             )
-                          : ChoiceChip(
-                              label: Text(c.count == null ? c.name : '${c.name} (${c.count})'),
+                          : _SubChip(
+                              label: c.name,
+                              count: c.count,
                               selected: _sub == c.id,
-                              onSelected: (_) => setState(() => _sub = _sub == c.id ? null : c.id),
+                              onTap: () => setState(() => _sub = _sub == c.id ? null : c.id),
                             ),
                     ),
                 ],
@@ -175,6 +179,93 @@ class _ListingScreenState extends State<ListingScreen> {
             ),
           ),
       ],
+    );
+  }
+}
+
+/// رقاقة قسم فرعي: كبسولة 36، العادية خلفية هادئة بإطار ناعم، والمختارة كحلية بكلام أبيض (في الليلي صفراء بكلام داكن)،
+/// والعدد شارة صغيرة بجانب الاسم بدل «(1)»
+class _SubChip extends StatelessWidget {
+  const _SubChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    this.count,
+    this.trailingArrow = false,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  final int? count;
+  final bool trailingArrow;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = AppColors.dark;
+    final fg = selected ? (dark ? const Color(0xFF131921) : Colors.white) : AppColors.text;
+    final badgeBg = selected
+        ? (dark ? const Color(0x26131921) : const Color(0xFFFFC107))
+        : (dark ? AppColors.page : AppColors.card);
+    final badgeFg = selected ? const Color(0xFF131921) : AppColors.muted;
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(18),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            curve: Curves.easeOut,
+            height: 36,
+            padding: EdgeInsetsDirectional.fromSTEB(14, 0, count == null && !trailingArrow ? 14 : 8, 0),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(18),
+              color: selected ? null : AppColors.soft,
+              gradient: selected
+                  ? LinearGradient(
+                      colors: dark
+                          ? const [Color(0xFFFFE066), Color(0xFFFFC107)]
+                          : const [Color(0xFF2A3442), Color(0xFF131921)],
+                    )
+                  : null,
+              border: Border.all(color: selected ? Colors.transparent : AppColors.border.withValues(alpha: 0.7)),
+              boxShadow: selected
+                  ? const [BoxShadow(color: Color(0x26000000), blurRadius: 8, offset: Offset(0, 3))]
+                  : null,
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  label,
+                  style: TextStyle(fontSize: 13.5, fontWeight: selected ? FontWeight.w800 : FontWeight.w600, color: fg),
+                ),
+                if (count != null) ...[
+                  const SizedBox(width: 6),
+                  Container(
+                    constraints: const BoxConstraints(minWidth: 20),
+                    height: 20,
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(color: badgeBg, borderRadius: BorderRadius.circular(10)),
+                    child: Text(
+                      '$count',
+                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: badgeFg, height: 1.1),
+                    ),
+                  ),
+                ],
+                if (trailingArrow) ...[
+                  const SizedBox(width: 4),
+                  Icon(Icons.chevron_right_rounded, size: 18, color: AppColors.muted),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
