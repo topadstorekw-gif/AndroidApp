@@ -24,6 +24,7 @@ import '../widgets/cart_popup.dart';
 import '../widgets/common.dart';
 import '../widgets/favorite_button.dart';
 import '../widgets/fly_to_cart.dart';
+import '../widgets/image_viewer.dart';
 import '../widgets/forms.dart';
 import '../widgets/product_card.dart';
 import '../widgets/questions.dart';
@@ -499,7 +500,7 @@ class _ProductScreenState extends State<ProductScreen> with SingleTickerProvider
                       Widget img = NetImage(images[i]);
                       if (i == 0 && widget.heroTag != null) img = Hero(tag: widget.heroTag!, child: img);
                       return GestureDetector(
-                        onTap: () => _zoom(images, i),
+                        onTap: () => _zoom(images, i, gallery: true),
                         child: Padding(padding: const EdgeInsets.fromLTRB(10, 10, 10, 10), child: img),
                       );
                     },
@@ -621,21 +622,11 @@ class _ProductScreenState extends State<ProductScreen> with SingleTickerProvider
     );
   }
 
-  void _zoom(List<String> images, int start) {
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        fullscreenDialog: true,
-        builder: (_) => Scaffold(
-          backgroundColor: Colors.black,
-          appBar: AppBar(backgroundColor: Colors.black),
-          body: PageView.builder(
-            controller: PageController(initialPage: start),
-            itemCount: images.length,
-            itemBuilder: (_, i) => InteractiveViewer(maxScale: 4, child: Center(child: NetImage(images[i]))),
-          ),
-        ),
-      ),
-    );
+  /// شاشة التكبير (0.11.48): عند الإغلاق يرجع المعرض لآخر صورة شوهدت (فقط لصور المعرض نفسه)
+  Future<void> _zoom(List<String> images, int start, {bool gallery = false}) async {
+    final last = await openImageViewer(context, images, start: start);
+    if (!mounted || !gallery || last == null || last == _image || !_pages.hasClients) return;
+    _pages.jumpToPage(last);
   }
 
   Widget _stockLine(ProductDetail p) {
