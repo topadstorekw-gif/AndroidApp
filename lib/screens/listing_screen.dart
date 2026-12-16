@@ -77,6 +77,7 @@ class _ListingScreenState extends State<ListingScreen> {
         ? toS(cat['name'])
         : (widget.title ?? (widget.kind == ListingKind.deals ? tr('التخفيضات') : ''));
     return Scaffold(
+      extendBody: true, // الشريط السفلي عائم فوق المنتجات بدون مستطيل رمادي تحته (0.11.42)
       appBar: AppBar(title: Text(title)),
       body: _data == null
           ? (_error == null
@@ -88,13 +89,17 @@ class _ListingScreenState extends State<ListingScreen> {
                       _load();
                     },
                   ))
-          : RefreshIndicator(color: AppColors.orange, onRefresh: _load, child: _body(cat)),
+          : Builder(
+              // Builder: مسافة الشريط السفلي من MediaQuery داخل الـ body
+              builder: (context) =>
+                  RefreshIndicator(color: AppColors.orange, onRefresh: _load, child: _body(context, cat)),
+            ),
       // الشريط السفلي يبقى ظاهراً لما تُفتح القائمة فوق التبويبات (وليس في تبويب التخفيضات نفسه — فيه شريط الشاشة الرئيسية)
       bottomNavigationBar: ModalRoute.of(context)?.isFirst == false ? const ShellNavBar() : null,
     );
   }
 
-  Widget _body(Map<String, dynamic>? cat) {
+  Widget _body(BuildContext context, Map<String, dynamic>? cat) {
     final children = toList(_data?['children']).map(Category.fromJson).toList();
     final all = _all();
     final products = _filter.apply(all);

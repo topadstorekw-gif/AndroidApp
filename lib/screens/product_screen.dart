@@ -142,6 +142,8 @@ class _ProductScreenState extends State<ProductScreen> with SingleTickerProvider
     final p = _p;
     return Scaffold(
       backgroundColor: AppColors.card,
+      // المحتوى يمر خلف أزرار الشراء والشريط السفلي العائمين: بدون مستطيل رمادي/أبيض تحتهما (0.11.42)
+      extendBody: true,
       appBar: AppBar(
         titleSpacing: 0,
         title: p == null
@@ -239,214 +241,217 @@ class _ProductScreenState extends State<ProductScreen> with SingleTickerProvider
   }
 
   Widget _content(ProductDetail p) {
-    return ListView(
-      padding: const EdgeInsets.only(bottom: 24),
-      // كل الأقسام تُبنى مسبقاً حتى يعمل الانتقال للتقييمات من النجوم أعلى الصفحة
-      scrollCacheExtent: const ScrollCacheExtent.pixels(50000),
-      children: [
-        _gallery(p),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (p.brandName != null && p.brandName!.isNotEmpty) _BrandRow(product: p),
-              Text(p.name, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800, height: 1.45)),
-              if (p.nameEn.isNotEmpty && !L.en) ...[
-                const SizedBox(height: 4),
-                Text(
-                  p.nameEn,
-                  textDirection: TextDirection.ltr,
-                  style: TextStyle(fontSize: 13, color: AppColors.muted),
-                ),
-              ],
-              if (p.hasReviews) ...[
-                const SizedBox(height: 4),
-                RatingLine(average: _rateAvg ?? p.ratingAvg!, count: _rateCount ?? p.ratingCount, onTap: _toReviews),
-              ],
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  if (p.onSale)
-                    Container(
-                      margin: const EdgeInsetsDirectional.only(end: 8),
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                      decoration: BoxDecoration(color: AppColors.sale, borderRadius: BorderRadius.circular(4)),
-                      child: Text(
-                        '-${p.discountPercent}%',
-                        textDirection: TextDirection.ltr,
-                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
-                      ),
-                    ),
-                  Expanded(
-                    child: PriceView(price: p.price, old: p.old, size: 24),
+    // Builder: مسافة الشريط السفلي تُقرأ من داخل الـ body (extendBody يضيفها لـ MediaQuery)
+    return Builder(
+      builder: (context) => ListView(
+        padding: EdgeInsets.only(bottom: 24 + MediaQuery.paddingOf(context).bottom),
+        // كل الأقسام تُبنى مسبقاً حتى يعمل الانتقال للتقييمات من النجوم أعلى الصفحة
+        scrollCacheExtent: const ScrollCacheExtent.pixels(50000),
+        children: [
+          _gallery(p),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (p.brandName != null && p.brandName!.isNotEmpty) _BrandRow(product: p),
+                Text(p.name, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800, height: 1.45)),
+                if (p.nameEn.isNotEmpty && !L.en) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    p.nameEn,
+                    textDirection: TextDirection.ltr,
+                    style: TextStyle(fontSize: 13, color: AppColors.muted),
                   ),
                 ],
-              ),
-              const SizedBox(height: 8),
-              _stockLine(p),
-              const SizedBox(height: 14),
-              _Perks(warranty: p.warrantyMonths != null),
-              if (p.warrantyMonths != null) ...[const SizedBox(height: 10), WarrantyCard(months: p.warrantyMonths!)],
-              if (_whatsapp != null) ...[const SizedBox(height: 12), _WhatsAppButton(number: _whatsapp!, product: p)],
-              if (p.shortDescription.isNotEmpty) ...[
+                if (p.hasReviews) ...[
+                  const SizedBox(height: 4),
+                  RatingLine(average: _rateAvg ?? p.ratingAvg!, count: _rateCount ?? p.ratingCount, onTap: _toReviews),
+                ],
                 const SizedBox(height: 12),
-                Text(p.shortDescription, style: const TextStyle(fontSize: 15, height: 1.5)),
-              ],
-              if (p.highlights.isNotEmpty) ...[
-                const SizedBox(height: 14),
-                for (final h in p.highlights)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 6),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Padding(
-                          padding: EdgeInsets.only(top: 3),
-                          child: Icon(Icons.check_circle, size: 17, color: AppColors.green),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(child: Text(h, style: const TextStyle(fontSize: 14.5, height: 1.4))),
-                      ],
-                    ),
-                  ),
-              ],
-              // الكمية ورمز المنتج في صف واحد متوازن (0.11.40): الكمية جهة البداية، والرمز شارة خفيفة جهة النهاية
-              if (p.canBuy || p.sku.isNotEmpty) ...[
-                const SizedBox(height: 14),
                 Row(
                   children: [
-                    if (p.canBuy) ...[
-                      Text(
-                        tr('الكمية'),
-                        style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5, color: AppColors.text),
-                      ),
-                      const SizedBox(width: 10),
-                      QtyStepper(
-                        value: _qty,
-                        max: p.isPreorder ? 10 : p.stock.clamp(1, 99),
-                        onChanged: (v) => setState(() => _qty = v),
-                      ),
-                      const SizedBox(width: 12),
-                    ],
-                    if (p.sku.isNotEmpty)
-                      Expanded(
-                        child: Align(
-                          alignment: p.canBuy ? AlignmentDirectional.centerEnd : AlignmentDirectional.centerStart,
-                          child: _SkuChip(sku: p.sku),
+                    if (p.onSale)
+                      Container(
+                        margin: const EdgeInsetsDirectional.only(end: 8),
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(color: AppColors.sale, borderRadius: BorderRadius.circular(4)),
+                        child: Text(
+                          '-${p.discountPercent}%',
+                          textDirection: TextDirection.ltr,
+                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
                         ),
                       ),
+                    Expanded(
+                      child: PriceView(price: p.price, old: p.old, size: 24),
+                    ),
                   ],
                 ),
-              ],
-            ],
-          ),
-        ),
-        // «المنتج الخارق»: بلوكات العرض الفخمة تحت معلومات المنتج (مثل الموقع)
-        if (p.superContent != null) ...[const SizedBox(height: 16), SuperProductView(data: p.superContent!)],
-        if (p.description.trim().isNotEmpty) ...[
-          const _Divider(),
-          Padding(
-            padding: EdgeInsets.fromLTRB(16, 4, 16, 0),
-            child: Text(tr('الوصف'), style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-            child: HtmlWidget(
-              p.description,
-              baseUrl: Uri.parse('${AppConfig.baseUrl}/'),
-              textStyle: const TextStyle(fontSize: 15, height: 1.6),
-              // ألوان الخلفية البيضاء المنسوخة من مواقع أخرى لا تلزم في التطبيق
-              customStylesBuilder: (e) =>
-                  e.attributes.containsKey('style') ? {'background-color': 'transparent'} : null,
-              // صور الوصف: بعرض الشاشة ومحفوظة في الجهاز، والضغط عليها يكبّرها
-              customWidgetBuilder: (e) {
-                if (e.localName != 'img') return null;
-                final src = e.attributes['src'] ?? '';
-                if (src.isEmpty) return null;
-                return Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  child: GestureDetector(
-                    onTap: () => _zoom([src], 0),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(10),
-                      child: NetImage(src, fit: BoxFit.fitWidth, width: double.infinity),
-                    ),
-                  ),
-                );
-              },
-              onTapUrl: (url) {
-                openLink(context, url);
-                return true;
-              },
-            ),
-          ),
-        ],
-        if (p.specs.isNotEmpty) ...[
-          const _Divider(),
-          Padding(
-            padding: EdgeInsets.fromLTRB(16, 4, 16, 8),
-            child: Text(tr('المواصفات'), style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Table(
-              border: TableBorder.all(color: AppColors.border),
-              columnWidths: const {0: FlexColumnWidth(2), 1: FlexColumnWidth(3)},
-              children: [
-                for (final s in p.specs)
-                  TableRow(
-                    children: [
-                      Container(
-                        color: AppColors.soft,
-                        padding: const EdgeInsets.all(10),
-                        child: Text(s.key, style: const TextStyle(fontWeight: FontWeight.w700)),
+                const SizedBox(height: 8),
+                _stockLine(p),
+                const SizedBox(height: 14),
+                _Perks(warranty: p.warrantyMonths != null),
+                if (p.warrantyMonths != null) ...[const SizedBox(height: 10), WarrantyCard(months: p.warrantyMonths!)],
+                if (_whatsapp != null) ...[const SizedBox(height: 12), _WhatsAppButton(number: _whatsapp!, product: p)],
+                if (p.shortDescription.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  Text(p.shortDescription, style: const TextStyle(fontSize: 15, height: 1.5)),
+                ],
+                if (p.highlights.isNotEmpty) ...[
+                  const SizedBox(height: 14),
+                  for (final h in p.highlights)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 6),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Padding(
+                            padding: EdgeInsets.only(top: 3),
+                            child: Icon(Icons.check_circle, size: 17, color: AppColors.green),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(child: Text(h, style: const TextStyle(fontSize: 14.5, height: 1.4))),
+                        ],
                       ),
-                      Padding(padding: const EdgeInsets.all(10), child: Text(s.value)),
+                    ),
+                ],
+                // الكمية ورمز المنتج في صف واحد متوازن (0.11.40): الكمية جهة البداية، والرمز شارة خفيفة جهة النهاية
+                if (p.canBuy || p.sku.isNotEmpty) ...[
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      if (p.canBuy) ...[
+                        Text(
+                          tr('الكمية'),
+                          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5, color: AppColors.text),
+                        ),
+                        const SizedBox(width: 10),
+                        QtyStepper(
+                          value: _qty,
+                          max: p.isPreorder ? 10 : p.stock.clamp(1, 99),
+                          onChanged: (v) => setState(() => _qty = v),
+                        ),
+                        const SizedBox(width: 12),
+                      ],
+                      if (p.sku.isNotEmpty)
+                        Expanded(
+                          child: Align(
+                            alignment: p.canBuy ? AlignmentDirectional.centerEnd : AlignmentDirectional.centerStart,
+                            child: _SkuChip(sku: p.sku),
+                          ),
+                        ),
                     ],
                   ),
+                ],
               ],
             ),
           ),
-        ],
-        if (p.hasReviews) ...[
-          const _Divider(),
-          ReviewsSection(
-            key: _reviewsKey,
-            productId: p.id,
-            openForm: widget.writeReview,
-            onSummary: (avg, count) {
-              if (widget.writeReview && !_scrolled) {
-                _scrolled = true;
-                WidgetsBinding.instance.addPostFrameCallback((_) => _toReviews());
-              }
-              if (mounted && (avg != _rateAvg || count != _rateCount)) {
-                setState(() {
-                  _rateAvg = avg;
-                  _rateCount = count;
-                });
-              }
-            },
-          ),
-        ],
-        QuestionsSection(productId: p.id),
-        for (final b in _blocks)
-          if (toList(b['products']).isNotEmpty)
-            Container(
-              // خلفية بيضاء لـ«من نفس القسم» و«الأكثر مبيعاً» و«يشترون أيضاً» (طلب المالك 0.11.19)
-              // مسافات أقل بين «يشترون أيضاً» و«الأكثر مبيعاً» و«من نفس القسم» (طلب المالك 0.11.29)
-              color: AppColors.card,
-              margin: const EdgeInsets.only(top: 2),
-              padding: EdgeInsets.zero,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+          // «المنتج الخارق»: بلوكات العرض الفخمة تحت معلومات المنتج (مثل الموقع)
+          if (p.superContent != null) ...[const SizedBox(height: 16), SuperProductView(data: p.superContent!)],
+          if (p.description.trim().isNotEmpty) ...[
+            const _Divider(),
+            Padding(
+              padding: EdgeInsets.fromLTRB(16, 4, 16, 0),
+              child: Text(tr('الوصف'), style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: HtmlWidget(
+                p.description,
+                baseUrl: Uri.parse('${AppConfig.baseUrl}/'),
+                textStyle: const TextStyle(fontSize: 15, height: 1.6),
+                // ألوان الخلفية البيضاء المنسوخة من مواقع أخرى لا تلزم في التطبيق
+                customStylesBuilder: (e) =>
+                    e.attributes.containsKey('style') ? {'background-color': 'transparent'} : null,
+                // صور الوصف: بعرض الشاشة ومحفوظة في الجهاز، والضغط عليها يكبّرها
+                customWidgetBuilder: (e) {
+                  if (e.localName != 'img') return null;
+                  final src = e.attributes['src'] ?? '';
+                  if (src.isEmpty) return null;
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: GestureDetector(
+                      onTap: () => _zoom([src], 0),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(10),
+                        child: NetImage(src, fit: BoxFit.fitWidth, width: double.infinity),
+                      ),
+                    ),
+                  );
+                },
+                onTapUrl: (url) {
+                  openLink(context, url);
+                  return true;
+                },
+              ),
+            ),
+          ],
+          if (p.specs.isNotEmpty) ...[
+            const _Divider(),
+            Padding(
+              padding: EdgeInsets.fromLTRB(16, 4, 16, 8),
+              child: Text(tr('المواصفات'), style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Table(
+                border: TableBorder.all(color: AppColors.border),
+                columnWidths: const {0: FlexColumnWidth(2), 1: FlexColumnWidth(3)},
                 children: [
-                  _BlockTitle(toS(b['title'])),
-                  ProductStrip(products: toList(b['products']).map(Product.fromJson).toList(), snap: true),
+                  for (final s in p.specs)
+                    TableRow(
+                      children: [
+                        Container(
+                          color: AppColors.soft,
+                          padding: const EdgeInsets.all(10),
+                          child: Text(s.key, style: const TextStyle(fontWeight: FontWeight.w700)),
+                        ),
+                        Padding(padding: const EdgeInsets.all(10), child: Text(s.value)),
+                      ],
+                    ),
                 ],
               ),
             ),
-      ],
+          ],
+          if (p.hasReviews) ...[
+            const _Divider(),
+            ReviewsSection(
+              key: _reviewsKey,
+              productId: p.id,
+              openForm: widget.writeReview,
+              onSummary: (avg, count) {
+                if (widget.writeReview && !_scrolled) {
+                  _scrolled = true;
+                  WidgetsBinding.instance.addPostFrameCallback((_) => _toReviews());
+                }
+                if (mounted && (avg != _rateAvg || count != _rateCount)) {
+                  setState(() {
+                    _rateAvg = avg;
+                    _rateCount = count;
+                  });
+                }
+              },
+            ),
+          ],
+          QuestionsSection(productId: p.id),
+          for (final b in _blocks)
+            if (toList(b['products']).isNotEmpty)
+              Container(
+                // خلفية بيضاء لـ«من نفس القسم» و«الأكثر مبيعاً» و«يشترون أيضاً» (طلب المالك 0.11.19)
+                // مسافات أقل بين «يشترون أيضاً» و«الأكثر مبيعاً» و«من نفس القسم» (طلب المالك 0.11.29)
+                color: AppColors.card,
+                margin: const EdgeInsets.only(top: 2),
+                padding: EdgeInsets.zero,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _BlockTitle(toS(b['title'])),
+                    ProductStrip(products: toList(b['products']).map(Product.fromJson).toList(), snap: true),
+                  ],
+                ),
+              ),
+        ],
+      ),
     );
   }
 

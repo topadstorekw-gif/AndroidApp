@@ -98,6 +98,7 @@ class _SearchScreenState extends State<SearchScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      extendBody: true, // الشريط السفلي عائم فوق النتائج بدون خلفية (0.11.42)؛ ListView يأخذ مسافته تلقائياً
       // مربع البحث بنفس تصميم الرئيسية: كبسولة بيضاء بظل فوق رأس فاتح متدرّج
       appBar: AppBar(
         titleSpacing: 0,
