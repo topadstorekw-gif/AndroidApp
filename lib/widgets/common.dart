@@ -699,3 +699,99 @@ class CopyButton extends StatelessWidget {
     },
   );
 }
+
+/// زر أمازون الأصفر الذهبي (0.11.46) — «تأكيد الطلب» و«تسجيل الدخول»: أصفر دافئ #FFD814 بتدرّج خفيف من الأعلى،
+/// حد ناعم #F2C200، الكلام والأيقونة داكنان جداً #0F1111، بدون توهج (ظل صغير جداً بالفاتح فقط). نفس الشكل بالفاتح والليلي.
+/// أثناء التعطيل يبقى أصفر لكن أخفّ، و`loading` يعرض دائرة تحميل داكنة.
+class AmazonButton extends StatefulWidget {
+  const AmazonButton({
+    super.key,
+    required this.label,
+    required this.onTap,
+    this.icon,
+    this.loading = false,
+    this.height = 50,
+  });
+
+  final String label;
+  final IconData? icon;
+  final VoidCallback? onTap;
+  final bool loading;
+  final double height;
+
+  static const ink = Color(0xFF0F1111);
+
+  @override
+  State<AmazonButton> createState() => _AmazonButtonState();
+}
+
+class _AmazonButtonState extends State<AmazonButton> {
+  bool _down = false;
+
+  void _set(bool v) {
+    if (_down != v) setState(() => _down = v);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final on = widget.onTap != null && !widget.loading;
+    final active = on || widget.loading;
+    final top = _down ? const Color(0xFFF7CA00) : const Color(0xFFFFE14D);
+    final bottom = _down ? const Color(0xFFF2C200) : const Color(0xFFFFD814);
+    Color fade(Color c) => active ? c : c.withValues(alpha: 0.5);
+    final fg = active ? AmazonButton.ink : AmazonButton.ink.withValues(alpha: 0.5);
+    return Semantics(
+      button: true,
+      enabled: on,
+      child: GestureDetector(
+        onTapDown: on ? (_) => _set(true) : null,
+        onTapUp: on ? (_) => _set(false) : null,
+        onTapCancel: on ? () => _set(false) : null,
+        onTap: on ? widget.onTap : null,
+        child: AnimatedScale(
+          scale: _down ? 0.98 : 1,
+          duration: const Duration(milliseconds: 110),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 140),
+            height: widget.height,
+            alignment: Alignment.center,
+            padding: const EdgeInsets.symmetric(horizontal: 18),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(widget.height / 2),
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [fade(top), fade(bottom)],
+              ),
+              border: Border.all(color: fade(const Color(0xFFF2C200))),
+              boxShadow: AppColors.dark || !active || _down
+                  ? null
+                  : const [BoxShadow(color: Color(0x33D5D9D9), blurRadius: 5, offset: Offset(0, 2))],
+            ),
+            child: widget.loading
+                ? const SizedBox(
+                    width: 22,
+                    height: 22,
+                    child: CircularProgressIndicator(strokeWidth: 2.5, color: AmazonButton.ink),
+                  )
+                : Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (widget.icon != null) ...[Icon(widget.icon, size: 20, color: fg), const SizedBox(width: 8)],
+                      Flexible(
+                        child: Text(
+                          widget.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.titleMedium
+                              ?.copyWith(fontSize: 15.5, fontWeight: FontWeight.w800, color: fg, height: 1.2),
+                        ),
+                      ),
+                    ],
+                  ),
+          ),
+        ),
+      ),
+    );
+  }
+}

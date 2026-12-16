@@ -143,13 +143,8 @@ class _GuestHeader extends StatelessWidget {
           style: TextStyle(color: Color(0xFFD5D9D9), height: 1.5),
         ),
         const SizedBox(height: 18),
-        // الزران من نفس الويدجت: نفس الخط والوزن والارتفاع وحجم الأيقونة (0.11.44)
-        _WelcomeButton(
-          primary: true,
-          icon: Icons.login_rounded,
-          label: tr('تسجيل الدخول'),
-          onTap: () => openAuth(context),
-        ),
+        // «تسجيل الدخول» زر أمازون الأصفر (0.11.46)، و«إنشاء حساب جديد» بنفس الخط والارتفاع وحجم الأيقونة
+        AmazonButton(icon: Icons.login_rounded, label: tr('تسجيل الدخول'), onTap: () => openAuth(context)),
         const SizedBox(height: 10),
         _WelcomeButton(
           icon: Icons.person_add_alt_rounded,
@@ -742,12 +737,11 @@ class _AccountOrdersScreenState extends State<AccountOrdersScreen> {
 /// زرّا بطاقة الترحيب: الرئيسي («تسجيل الدخول») كبسولة متدرّجة أصفر→برتقالي بكلام داكن، والثانوي («إنشاء حساب جديد»)
 /// شفاف بإطار أبيض خفيف؛ بدون توهج، ونفس الخط/الوزن/الحجم والأيقونة 20 للاثنين؛ يصغران قليلاً عند الضغط
 class _WelcomeButton extends StatefulWidget {
-  const _WelcomeButton({required this.icon, required this.label, required this.onTap, this.primary = false});
+  const _WelcomeButton({required this.icon, required this.label, required this.onTap});
 
   final IconData icon;
   final String label;
   final VoidCallback onTap;
-  final bool primary;
 
   @override
   State<_WelcomeButton> createState() => _WelcomeButtonState();
@@ -758,8 +752,7 @@ class _WelcomeButtonState extends State<_WelcomeButton> {
 
   @override
   Widget build(BuildContext context) {
-    final primary = widget.primary;
-    final fg = primary ? const Color(0xFF131921) : const Color(0xFFF1F3F5);
+    const fg = Color(0xFFF1F3F5);
     return Semantics(
       button: true,
       child: GestureDetector(
@@ -776,17 +769,8 @@ class _WelcomeButtonState extends State<_WelcomeButton> {
             alignment: Alignment.center,
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(25),
-              gradient: primary
-                  ? LinearGradient(
-                      begin: AlignmentDirectional.centerStart,
-                      end: AlignmentDirectional.centerEnd,
-                      colors: _down
-                          ? const [Color(0xFFF5B800), Color(0xFFF08C00)]
-                          : const [Color(0xFFFFD230), Color(0xFFFF9F0A)],
-                    )
-                  : null,
-              color: primary ? null : Colors.white.withValues(alpha: _down ? 0.12 : 0.06),
-              border: primary ? null : Border.all(color: Colors.white.withValues(alpha: 0.28)),
+              color: Colors.white.withValues(alpha: _down ? 0.12 : 0.06),
+              border: Border.all(color: Colors.white.withValues(alpha: 0.28)),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,

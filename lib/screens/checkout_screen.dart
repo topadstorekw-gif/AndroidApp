@@ -1005,7 +1005,7 @@ class _PillLink extends StatelessWidget {
 }
 
 /// الشريط السفلي لصفحة الدفع (0.11.45): لوحة منفصلة بزوايا علوية وظل للأعلى، الإجمالي جهة البداية وزر «تأكيد الطلب»
-/// كبسولة بتدرّج أصفر→برتقالي، ومسافة سفلية كافية فوق حافة الجوال
+/// زر أمازون الأصفر `AmazonButton` (0.11.46)، ومسافة سفلية كافية فوق حافة الجوال
 class _CheckoutBar extends StatelessWidget {
   const _CheckoutBar({required this.total, required this.placing, required this.onPlace});
   final String total;
@@ -1055,79 +1055,15 @@ class _CheckoutBar extends StatelessWidget {
           const SizedBox(width: 14),
           Expanded(
             flex: 3,
-            child: _PlaceButton(placing: placing, onTap: onPlace),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _PlaceButton extends StatefulWidget {
-  const _PlaceButton({required this.placing, required this.onTap});
-  final bool placing;
-  final VoidCallback? onTap;
-
-  @override
-  State<_PlaceButton> createState() => _PlaceButtonState();
-}
-
-class _PlaceButtonState extends State<_PlaceButton> {
-  bool _down = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final on = widget.onTap != null;
-    final busy = widget.placing;
-    final active = on || busy;
-    const fg = Color(0xFF131921);
-    return GestureDetector(
-      onTapDown: on ? (_) => setState(() => _down = true) : null,
-      onTapUp: on ? (_) => setState(() => _down = false) : null,
-      onTapCancel: on ? () => setState(() => _down = false) : null,
-      onTap: widget.onTap,
-      child: AnimatedScale(
-        scale: _down ? 0.97 : 1,
-        duration: const Duration(milliseconds: 120),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 160),
-          height: 52,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(26),
-            // أثناء حساب الخصم/التوصيل يبقى بنفس اللون لكن أخفّ (لا يتحول لرمادي ثم يرجع)
-            gradient: LinearGradient(
-              colors: [
-                for (final c
-                    in _down
-                        ? const [Color(0xFFF5B800), Color(0xFFF08C00)]
-                        : const [Color(0xFFFFD230), Color(0xFFFF9F0A)])
-                  active ? c : c.withValues(alpha: 0.45),
-              ],
+            child: AmazonButton(
+              height: 52,
+              icon: Icons.lock_outline_rounded,
+              label: tr('تأكيد الطلب'),
+              loading: placing,
+              onTap: onPlace,
             ),
           ),
-          child: busy
-              ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: fg))
-              : Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(Icons.lock_outline_rounded, size: 18, color: active ? fg : fg.withValues(alpha: 0.55)),
-                    const SizedBox(width: 7),
-                    Flexible(
-                      child: Text(
-                        tr('تأكيد الطلب'),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w800,
-                          color: active ? fg : fg.withValues(alpha: 0.55),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-        ),
+        ],
       ),
     );
   }
