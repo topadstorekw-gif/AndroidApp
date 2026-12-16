@@ -402,19 +402,80 @@ class ProductGrid extends StatelessWidget {
 
 /// صف منتجات أفقي
 class ProductStrip extends StatelessWidget {
-  const ProductStrip({super.key, required this.products});
+  const ProductStrip({super.key, required this.products, this.snap = false});
 
   final List<Product> products;
+
+  /// تمرير مضبوط: يقف على بداية بطاقة، والسحب السريع يتقدم بطاقتين كحد أقصى (صفوف صفحة المنتج)
+  final bool snap;
+
+  static const _card = 152.0, _gap = 10.0;
 
   @override
   Widget build(BuildContext context) => SizedBox(
     height: 250,
-    child: ListView.separated(
-      scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.fromLTRB(10, 2, 10, 6),
-      itemCount: products.length,
-      separatorBuilder: (_, _) => const SizedBox(width: 10),
-      itemBuilder: (_, i) => SizedBox(width: 152, child: ProductCard(product: products[i])),
-    ),
+    child: snap
+        // عرض ثابت لكل بطاقة (البطاقة + المسافة) حتى يعرف الصف طوله من البداية ويقف التمرير على البطاقات بدقة
+        ? ListView.builder(
+            scrollDirection: Axis.horizontal,
+            physics: const CardSnapPhysics(itemExtent: _card + _gap),
+            padding: const EdgeInsetsDirectional.fromSTEB(10, 2, 0, 6),
+            itemExtent: _card + _gap,
+            itemCount: products.length,
+            itemBuilder: (_, i) => Padding(
+              padding: const EdgeInsetsDirectional.only(end: _gap),
+              child: ProductCard(product: products[i]),
+            ),
+          )
+        : ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.fromLTRB(10, 2, 10, 6),
+            itemCount: products.length,
+            separatorBuilder: (_, _) => const SizedBox(width: _gap),
+            itemBuilder: (_, i) => SizedBox(
+              width: _card,
+              child: ProductCard(product: products[i]),
+            ),
+          ),
   );
+}
+
+/// فيزياء تمرير أفقي ثابتة: بعد ترك الإصبع يستقر الصف على أقرب بطاقة، والدفعة السريعة لا تتجاوز بطاقتين
+/// (بدل الانزلاق الطويل). تعمل مع اليمين لليسار لأن الإزاحة تُحسب من بداية الصف.
+class CardSnapPhysics extends ScrollPhysics {
+  const CardSnapPhysics({required this.itemExtent, super.parent});
+
+  final double itemExtent;
+
+  @override
+  CardSnapPhysics applyTo(ScrollPhysics? ancestor) =>
+      CardSnapPhysics(itemExtent: itemExtent, parent: buildParent(ancestor));
+
+  double _target(ScrollMetrics p, double velocity, Tolerance t) {
+    final now = p.pixels / itemExtent;
+    // الدفعة: كل 1800 بكسل/ث ≈ بطاقة، وبحد أقصى بطاقتين؛ السحب البطيء يكمل نصف بطاقة باتجاهه
+    var step = (velocity / 1800).clamp(-2.0, 2.0);
+    if (velocity.abs() > t.velocity && step.abs() < 0.5) step = velocity.sign * 0.5;
+    final target = (now + step).roundToDouble() * itemExtent;
+    return target.clamp(p.minScrollExtent, p.maxScrollExtent);
+  }
+
+  @override
+  Simulation? createBallisticSimulation(ScrollMetrics position, double velocity) {
+    if ((velocity <= 0 && position.pixels <= position.minScrollExtent) ||
+        (velocity >= 0 && position.pixels >= position.maxScrollExtent)) {
+      return super.createBallisticSimulation(position, velocity);
+    }
+    final t = toleranceFor(position);
+    final target = _target(position, velocity, t);
+    if ((target - position.pixels).abs() < t.distance) return null;
+    return ScrollSpringSimulation(spring, position.pixels, target, velocity, tolerance: t);
+  }
+
+  /// نابض أثبت من الافتراضي: يستقر بسرعة بدون ارتداد
+  @override
+  SpringDescription get spring => SpringDescription.withDampingRatio(mass: 0.5, stiffness: 120, ratio: 1.0);
+
+  @override
+  bool get allowImplicitScrolling => false;
 }

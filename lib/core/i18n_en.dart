@@ -219,6 +219,7 @@ const Map<String, String> enStrings = {
   'أرسل لي بريداً': 'Email me',
   'مرحباً، أستفسر عن هذا المنتج:\n{0}\n{1}': 'Hello, I\'m asking about this product:\n{0}\n{1}',
   'اسأل عن المنتج على واتساب': 'Ask about this product on WhatsApp',
+  'فريقنا يرد عليك بأسرع وقت': 'Our team will reply as soon as possible',
   'تصفّح كل منتجات العلامة': 'Browse all products from this brand',
   'زيادة': 'Increase',
   'إنقاص': 'Decrease',

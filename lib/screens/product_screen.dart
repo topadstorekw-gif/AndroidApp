@@ -424,14 +424,15 @@ class _ProductScreenState extends State<ProductScreen> with SingleTickerProvider
           if (toList(b['products']).isNotEmpty)
             Container(
               // خلفية بيضاء لـ«من نفس القسم» و«الأكثر مبيعاً» و«يشترون أيضاً» (طلب المالك 0.11.19)
+              // مسافات أقل بين «يشترون أيضاً» و«الأكثر مبيعاً» و«من نفس القسم» (طلب المالك 0.11.29)
               color: AppColors.card,
-              margin: const EdgeInsets.only(top: 14),
-              padding: const EdgeInsets.only(bottom: 14),
+              margin: const EdgeInsets.only(top: 8),
+              padding: const EdgeInsets.only(bottom: 4),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   _BlockTitle(toS(b['title'])),
-                  ProductStrip(products: toList(b['products']).map(Product.fromJson).toList()),
+                  ProductStrip(products: toList(b['products']).map(Product.fromJson).toList(), snap: true),
                 ],
               ),
             ),
@@ -790,28 +791,176 @@ Future<void> shareProduct(BuildContext context, Product p) async {
   );
 }
 
-/// «اسأل عن المنتج على واتساب» مع اسم المنتج ورابطه جاهزين في الرسالة
-class _WhatsAppButton extends StatelessWidget {
+/// «اسأل عن المنتج على واتساب» مع اسم المنتج ورابطه جاهزين في الرسالة (نفس الرابط والرسالة).
+/// التصميم (0.11.29): بطاقة خضراء فاتحة بزوايا 16، شعار واتساب في دائرة خضراء متدرّجة، عنوان + سطر صغير، وسهم؛
+/// عند الضغط تصغر قليلاً ويغمق لونها.
+class _WhatsAppButton extends StatefulWidget {
   const _WhatsAppButton({required this.number, required this.product});
   final String number;
   final ProductDetail product;
 
   @override
+  State<_WhatsAppButton> createState() => _WhatsAppButtonState();
+}
+
+class _WhatsAppButtonState extends State<_WhatsAppButton> {
+  static const _green = Color(0xFF25D366);
+  static const _teal = Color(0xFF128C7E);
+  bool _down = false;
+
+  void _open() {
+    final url = '${AppConfig.baseUrl}/p/${Uri.encodeComponent(widget.product.slug)}';
+    final text = tr('مرحباً، أستفسر عن هذا المنتج:\n{0}\n{1}', [widget.product.name, url]);
+    openExternal('https://wa.me/${widget.number}?text=${Uri.encodeComponent(text)}');
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final url = '${AppConfig.baseUrl}/p/${Uri.encodeComponent(product.slug)}';
-    final text = tr('مرحباً، أستفسر عن هذا المنتج:\n{0}\n{1}', [product.name, url]);
-    return OutlinedButton.icon(
-      style: OutlinedButton.styleFrom(
-        foregroundColor: const Color(0xFF128C7E),
-        side: const BorderSide(color: Color(0xFF25D366)),
-        minimumSize: const Size.fromHeight(44),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+    final dark = AppColors.dark;
+    final bg = dark
+        ? (_down ? const Color(0xFF123524) : const Color(0xFF0F2A1D))
+        : (_down ? const Color(0xFFD9F7E5) : const Color(0xFFEAFBF1));
+    return Semantics(
+      button: true,
+      label: tr('اسأل عن المنتج على واتساب'),
+      child: GestureDetector(
+        onTapDown: (_) => setState(() => _down = true),
+        onTapCancel: () => setState(() => _down = false),
+        onTapUp: (_) => setState(() => _down = false),
+        onTap: _open,
+        child: AnimatedScale(
+          scale: _down ? 0.97 : 1,
+          duration: const Duration(milliseconds: 120),
+          curve: Curves.easeOut,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 160),
+            padding: const EdgeInsetsDirectional.fromSTEB(10, 10, 12, 10),
+            decoration: BoxDecoration(
+              color: bg,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: dark ? const Color(0xFF1F5A3A) : const Color(0xFFBDEFD0)),
+              boxShadow: _down
+                  ? null
+                  : const [BoxShadow(color: Color(0x1A25D366), blurRadius: 12, offset: Offset(0, 4))],
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: const BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [Color(0xFF5FFC7B), _green],
+                    ),
+                    boxShadow: [BoxShadow(color: Color(0x5525D366), blurRadius: 10, offset: Offset(0, 4))],
+                  ),
+                  alignment: Alignment.center,
+                  child: const WhatsAppLogo(size: 26),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        tr('اسأل عن المنتج على واتساب'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                          color: dark ? const Color(0xFFE8F8EE) : const Color(0xFF0B3D2E),
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        tr('فريقنا يرد عليك بأسرع وقت'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 12, color: dark ? const Color(0xFF9FD8B5) : const Color(0xFF3B6B57)),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  width: 30,
+                  height: 30,
+                  decoration: BoxDecoration(
+                    color: dark ? const Color(0xFF1A4A31) : Colors.white,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(Icons.arrow_forward_rounded, size: 17, color: dark ? _green : _teal),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
-      onPressed: () => openExternal('https://wa.me/$number?text=${Uri.encodeComponent(text)}'),
-      icon: const Icon(Icons.chat_rounded, color: Color(0xFF25D366)),
-      label: Text(tr('اسأل عن المنتج على واتساب'), style: TextStyle(fontWeight: FontWeight.w700)),
     );
   }
+}
+
+/// شعار واتساب مرسوم (فقاعة بطرف وسماعة) — لا توجد أيقونة واتساب في Material
+class WhatsAppLogo extends StatelessWidget {
+  const WhatsAppLogo({super.key, this.size = 24, this.color = Colors.white});
+  final double size;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: size,
+    height: size,
+    child: CustomPaint(
+      painter: _WaPainter(color),
+      child: Center(
+        child: Padding(
+          padding: EdgeInsets.only(bottom: size * 0.02),
+          child: Icon(Icons.phone, size: size * 0.5, color: color),
+        ),
+      ),
+    ),
+  );
+}
+
+class _WaPainter extends CustomPainter {
+  _WaPainter(this.color);
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size s) {
+    final w = s.width;
+    final stroke = w * 0.085;
+    final c = Offset(w * 0.52, w * 0.48);
+    final r = w * 0.40;
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = stroke
+      ..strokeCap = StrokeCap.round;
+    // الدائرة مفتوحة من أسفل اليسار حيث يخرج طرف الفقاعة
+    canvas.drawArc(Rect.fromCircle(center: c, radius: r), 2.35, 5.6, false, paint);
+    final tail = Path()
+      ..moveTo(c.dx + r * math.cos(2.35), c.dy + r * math.sin(2.35))
+      ..lineTo(w * 0.06, w * 0.95)
+      ..lineTo(c.dx + r * math.cos(1.95), c.dy + r * math.sin(1.95));
+    canvas.drawPath(
+      tail,
+      Paint()
+        ..color = color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = stroke
+        ..strokeJoin = StrokeJoin.round
+        ..strokeCap = StrokeCap.round,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_WaPainter old) => old.color != color;
 }
 
 /// العلامة التجارية مع شعارها (تفتح منتجات العلامة)
@@ -884,7 +1033,7 @@ class _BlockTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
+    padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
     child: Row(
       children: [
         Container(
