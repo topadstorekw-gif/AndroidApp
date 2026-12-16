@@ -453,8 +453,8 @@ class CardSnapPhysics extends ScrollPhysics {
 
   double _target(ScrollMetrics p, double velocity, Tolerance t) {
     final now = p.pixels / itemExtent;
-    // الدفعة: كل 1800 بكسل/ث ≈ بطاقة، وبحد أقصى بطاقتين؛ السحب البطيء يكمل نصف بطاقة باتجاهه
-    var step = (velocity / 1800).clamp(-2.0, 2.0);
+    // الدفعة: كل 2600 بكسل/ث ≈ بطاقة (اندفاع أقل)، وبحد أقصى بطاقتين؛ السحب البطيء يكمل نصف بطاقة باتجاهه
+    var step = (velocity / 2600).clamp(-2.0, 2.0);
     if (velocity.abs() > t.velocity && step.abs() < 0.5) step = velocity.sign * 0.5;
     final target = (now + step).roundToDouble() * itemExtent;
     return target.clamp(p.minScrollExtent, p.maxScrollExtent);
@@ -474,7 +474,7 @@ class CardSnapPhysics extends ScrollPhysics {
 
   /// نابض أثبت من الافتراضي: يستقر بسرعة بدون ارتداد
   @override
-  SpringDescription get spring => SpringDescription.withDampingRatio(mass: 0.5, stiffness: 120, ratio: 1.0);
+  SpringDescription get spring => SpringDescription.withDampingRatio(mass: 0.5, stiffness: 140, ratio: 1.0);
 
   @override
   bool get allowImplicitScrolling => false;

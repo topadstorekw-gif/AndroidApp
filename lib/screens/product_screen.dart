@@ -426,8 +426,8 @@ class _ProductScreenState extends State<ProductScreen> with SingleTickerProvider
               // خلفية بيضاء لـ«من نفس القسم» و«الأكثر مبيعاً» و«يشترون أيضاً» (طلب المالك 0.11.19)
               // مسافات أقل بين «يشترون أيضاً» و«الأكثر مبيعاً» و«من نفس القسم» (طلب المالك 0.11.29)
               color: AppColors.card,
-              margin: const EdgeInsets.only(top: 8),
-              padding: const EdgeInsets.only(bottom: 4),
+              margin: const EdgeInsets.only(top: 2),
+              padding: EdgeInsets.zero,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -804,8 +804,6 @@ class _WhatsAppButton extends StatefulWidget {
 }
 
 class _WhatsAppButtonState extends State<_WhatsAppButton> {
-  static const _green = Color(0xFF25D366);
-  static const _teal = Color(0xFF128C7E);
   bool _down = false;
 
   void _open() {
@@ -814,87 +812,87 @@ class _WhatsAppButtonState extends State<_WhatsAppButton> {
     openExternal('https://wa.me/${widget.number}?text=${Uri.encodeComponent(text)}');
   }
 
+  void _press(bool v) {
+    if (_down != v) setState(() => _down = v);
+  }
+
   @override
   Widget build(BuildContext context) {
+    // زر تواصل أخضر ممتلئ (مختلف عن بطاقة الضمان): تدرّج واتساب، شعار داخل دائرة بيضاء، بدون سهم
     final dark = AppColors.dark;
-    final bg = dark
-        ? (_down ? const Color(0xFF123524) : const Color(0xFF0F2A1D))
-        : (_down ? const Color(0xFFD9F7E5) : const Color(0xFFEAFBF1));
+    final colors = dark
+        ? (_down ? const [Color(0xFF15995A), Color(0xFF0B6A5D)] : const [Color(0xFF1FB85F), Color(0xFF0F7F70)])
+        : (_down ? const [Color(0xFF1EBE5A), Color(0xFF0F7A6E)] : const [Color(0xFF2EDB6D), Color(0xFF128C7E)]);
     return Semantics(
       button: true,
       label: tr('اسأل عن المنتج على واتساب'),
       child: GestureDetector(
-        onTapDown: (_) => setState(() => _down = true),
-        onTapCancel: () => setState(() => _down = false),
-        onTapUp: (_) => setState(() => _down = false),
-        onTap: _open,
+        onTapDown: (_) => _press(true),
+        onTapCancel: () => _press(false),
+        onTapUp: (_) => _press(false),
+        onTap: () {
+          HapticFeedback.selectionClick();
+          _open();
+        },
         child: AnimatedScale(
           scale: _down ? 0.97 : 1,
-          duration: const Duration(milliseconds: 120),
+          duration: const Duration(milliseconds: 110),
           curve: Curves.easeOut,
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 160),
-            padding: const EdgeInsetsDirectional.fromSTEB(10, 10, 12, 10),
+            duration: const Duration(milliseconds: 140),
+            height: 60,
+            padding: const EdgeInsetsDirectional.fromSTEB(8, 8, 18, 8),
             decoration: BoxDecoration(
-              color: bg,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: dark ? const Color(0xFF1F5A3A) : const Color(0xFFBDEFD0)),
+              borderRadius: BorderRadius.circular(30),
+              gradient: LinearGradient(
+                begin: AlignmentDirectional.centerStart,
+                end: AlignmentDirectional.centerEnd,
+                colors: colors,
+              ),
               boxShadow: _down
-                  ? null
-                  : const [BoxShadow(color: Color(0x1A25D366), blurRadius: 12, offset: Offset(0, 4))],
+                  ? const [BoxShadow(color: Color(0x2625D366), blurRadius: 6, offset: Offset(0, 2))]
+                  : [
+                      BoxShadow(
+                        color: dark ? const Color(0x4025D366) : const Color(0x5525D366),
+                        blurRadius: 16,
+                        offset: const Offset(0, 6),
+                      ),
+                    ],
             ),
             child: Row(
               children: [
                 Container(
                   width: 44,
                   height: 44,
-                  decoration: const BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [Color(0xFF5FFC7B), _green],
-                    ),
-                    boxShadow: [BoxShadow(color: Color(0x5525D366), blurRadius: 10, offset: Offset(0, 4))],
-                  ),
+                  decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
                   alignment: Alignment.center,
-                  child: const WhatsAppLogo(size: 26),
+                  child: const WhatsAppLogo(size: 27, color: Color(0xFF25D366)),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Text(
                         tr('اسأل عن المنتج على واتساب'),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 15,
+                        style: const TextStyle(
+                          fontSize: 15.5,
+                          height: 1.25,
                           fontWeight: FontWeight.w800,
-                          color: dark ? const Color(0xFFE8F8EE) : const Color(0xFF0B3D2E),
+                          color: Colors.white,
                         ),
                       ),
-                      const SizedBox(height: 2),
                       Text(
                         tr('فريقنا يرد عليك بأسرع وقت'),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 12, color: dark ? const Color(0xFF9FD8B5) : const Color(0xFF3B6B57)),
+                        style: const TextStyle(fontSize: 12, height: 1.3, color: Color(0xE6FFFFFF)),
                       ),
                     ],
                   ),
-                ),
-                const SizedBox(width: 8),
-                Container(
-                  width: 30,
-                  height: 30,
-                  decoration: BoxDecoration(
-                    color: dark ? const Color(0xFF1A4A31) : Colors.white,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(Icons.arrow_forward_rounded, size: 17, color: dark ? _green : _teal),
                 ),
               ],
             ),
@@ -1033,7 +1031,7 @@ class _BlockTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
+    padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
     child: Row(
       children: [
         Container(
