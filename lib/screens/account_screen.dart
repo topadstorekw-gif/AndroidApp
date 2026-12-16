@@ -143,20 +143,18 @@ class _GuestHeader extends StatelessWidget {
           style: TextStyle(color: Color(0xFFD5D9D9), height: 1.5),
         ),
         const SizedBox(height: 18),
-        _LoginButton(onTap: () => openAuth(context)),
+        // الزران من نفس الويدجت: نفس الخط والوزن والارتفاع وحجم الأيقونة (0.11.44)
+        _WelcomeButton(
+          primary: true,
+          icon: Icons.login_rounded,
+          label: tr('تسجيل الدخول'),
+          onTap: () => openAuth(context),
+        ),
         const SizedBox(height: 10),
-        // زر ثانوي هادئ حتى يبرز «تسجيل الدخول» كإجراء رئيسي
-        OutlinedButton(
-          style: OutlinedButton.styleFrom(
-            foregroundColor: const Color(0xFFE8EAED),
-            backgroundColor: const Color(0x0DFFFFFF),
-            side: const BorderSide(color: Color(0x40FFFFFF)),
-            minimumSize: const Size.fromHeight(46),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-            textStyle: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600),
-          ),
-          onPressed: () => openAuth(context, register: true),
-          child: Text(tr('إنشاء حساب جديد')),
+        _WelcomeButton(
+          icon: Icons.person_add_alt_rounded,
+          label: tr('إنشاء حساب جديد'),
+          onTap: () => openAuth(context, register: true),
         ),
       ],
     ),
@@ -741,64 +739,70 @@ class _AccountOrdersScreenState extends State<AccountOrdersScreen> {
   );
 }
 
-/// «تسجيل الدخول» في بطاقة الترحيب الداكنة: كبسولة برتقالية متدرّجة بكلام داكن وظل، تصغر عند الضغط
-class _LoginButton extends StatefulWidget {
-  const _LoginButton({required this.onTap});
+/// زرّا بطاقة الترحيب: الرئيسي («تسجيل الدخول») كبسولة متدرّجة أصفر→برتقالي بكلام داكن، والثانوي («إنشاء حساب جديد»)
+/// شفاف بإطار أبيض خفيف؛ بدون توهج، ونفس الخط/الوزن/الحجم والأيقونة 20 للاثنين؛ يصغران قليلاً عند الضغط
+class _WelcomeButton extends StatefulWidget {
+  const _WelcomeButton({required this.icon, required this.label, required this.onTap, this.primary = false});
 
+  final IconData icon;
+  final String label;
   final VoidCallback onTap;
+  final bool primary;
 
   @override
-  State<_LoginButton> createState() => _LoginButtonState();
+  State<_WelcomeButton> createState() => _WelcomeButtonState();
 }
 
-class _LoginButtonState extends State<_LoginButton> {
+class _WelcomeButtonState extends State<_WelcomeButton> {
   bool _down = false;
 
   @override
-  Widget build(BuildContext context) => Semantics(
-    button: true,
-    child: GestureDetector(
-      onTapDown: (_) => setState(() => _down = true),
-      onTapCancel: () => setState(() => _down = false),
-      onTapUp: (_) => setState(() => _down = false),
-      onTap: widget.onTap,
-      child: AnimatedScale(
-        scale: _down ? 0.97 : 1,
-        duration: const Duration(milliseconds: 120),
-        child: AnimatedContainer(
+  Widget build(BuildContext context) {
+    final primary = widget.primary;
+    final fg = primary ? const Color(0xFF131921) : const Color(0xFFF1F3F5);
+    return Semantics(
+      button: true,
+      child: GestureDetector(
+        onTapDown: (_) => setState(() => _down = true),
+        onTapCancel: () => setState(() => _down = false),
+        onTapUp: (_) => setState(() => _down = false),
+        onTap: widget.onTap,
+        child: AnimatedScale(
+          scale: _down ? 0.97 : 1,
           duration: const Duration(milliseconds: 120),
-          height: 50,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(25),
-            gradient: LinearGradient(
-              begin: AlignmentDirectional.centerStart,
-              end: AlignmentDirectional.centerEnd,
-              colors: _down
-                  ? const [Color(0xFFF5B800), Color(0xFFF08C00)]
-                  : const [Color(0xFFFFD230), Color(0xFFFF9F0A)],
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 120),
+            height: 50,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(25),
+              gradient: primary
+                  ? LinearGradient(
+                      begin: AlignmentDirectional.centerStart,
+                      end: AlignmentDirectional.centerEnd,
+                      colors: _down
+                          ? const [Color(0xFFF5B800), Color(0xFFF08C00)]
+                          : const [Color(0xFFFFD230), Color(0xFFFF9F0A)],
+                    )
+                  : null,
+              color: primary ? null : Colors.white.withValues(alpha: _down ? 0.12 : 0.06),
+              border: primary ? null : Border.all(color: Colors.white.withValues(alpha: 0.28)),
             ),
-            boxShadow: [
-              BoxShadow(
-                color: const Color(0xFFFFA000).withValues(alpha: _down ? 0.2 : 0.4),
-                blurRadius: _down ? 6 : 16,
-                offset: Offset(0, _down ? 2 : 6),
-              ),
-            ],
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.login_rounded, size: 20, color: Color(0xFF131921)),
-              const SizedBox(width: 8),
-              Text(
-                tr('تسجيل الدخول'),
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Color(0xFF131921)),
-              ),
-            ],
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(widget.icon, size: 20, color: fg),
+                const SizedBox(width: 8),
+                Text(
+                  widget.label,
+                  style: Theme.of(context).textTheme.titleMedium
+                      ?.copyWith(fontSize: 15.5, fontWeight: FontWeight.w800, color: fg, height: 1.2),
+                ),
+              ],
+            ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
