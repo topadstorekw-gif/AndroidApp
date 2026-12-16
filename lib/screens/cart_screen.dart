@@ -335,8 +335,10 @@ class _CartRow extends StatelessWidget {
                         value: item.qty,
                         max: item.preorder ? 10 : (item.stock <= 0 ? 99 : item.stock.clamp(1, 99)),
                         onChanged: (v) => cart.setQty(item.id, v),
-                        onRemove: () => cart.remove(item.id),
                       ),
+                      const SizedBox(width: 6),
+                      // زر الحذف ظاهر دائماً مهما كانت الكمية (طلب المالك 0.11.36)
+                      _RemoveButton(onTap: () => cart.remove(item.id)),
                     ],
                   ),
                 ],
@@ -349,14 +351,13 @@ class _CartRow extends StatelessWidget {
   }
 }
 
-/// عدّاد كمية صغير للسلة (نفس منطق QtyStepper: عند الكمية 1 يصير زر «−» حذف)
+/// عدّاد كمية صغير للسلة: «+» و«−» فقط (لا يقل عن 1)، والحذف زر مستقل بجانبه `_RemoveButton`
 class _MiniStepper extends StatelessWidget {
-  const _MiniStepper({required this.value, required this.max, required this.onChanged, required this.onRemove});
+  const _MiniStepper({required this.value, required this.max, required this.onChanged});
 
   final int value;
   final int max;
   final ValueChanged<int> onChanged;
-  final VoidCallback onRemove;
 
   Widget _btn(IconData icon, String tip, VoidCallback? onTap, Color color) => Tooltip(
     message: tip,
@@ -373,7 +374,6 @@ class _MiniStepper extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final atMin = value <= 1;
     return Container(
       height: 32,
       decoration: BoxDecoration(
@@ -393,10 +393,32 @@ class _MiniStepper extends StatelessWidget {
               style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800),
             ),
           ),
-          atMin
-              ? _btn(Icons.delete_outline_rounded, tr('حذف'), onRemove, AppColors.sale)
-              : _btn(Icons.remove_rounded, tr('إنقاص'), () => onChanged(value - 1), AppColors.text),
+          _btn(Icons.remove_rounded, tr('إنقاص'), value > 1 ? () => onChanged(value - 1) : null, AppColors.text),
         ],
+      ),
+    );
+  }
+}
+
+/// زر حذف المنتج من السلة: دائرة 32 حمراء خفيفة بأيقونة سلة المهملات، ظاهر دائماً
+class _RemoveButton extends StatelessWidget {
+  const _RemoveButton({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.sale;
+    return Tooltip(
+      message: tr('حذف'),
+      child: Material(
+        color: c.withValues(alpha: AppColors.dark ? 0.16 : 0.07),
+        shape: CircleBorder(side: BorderSide(color: c.withValues(alpha: 0.28))),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: SizedBox(width: 32, height: 32, child: Icon(Icons.delete_outline_rounded, size: 18, color: c)),
+        ),
       ),
     );
   }
