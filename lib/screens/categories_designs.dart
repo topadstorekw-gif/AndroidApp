@@ -394,44 +394,13 @@ class _C2 extends StatelessWidget {
           child: _Head(tr('العلامات التجارية'), count: tr('{0} علامة', [brands.length])),
         ),
         SizedBox(
-          height: 118,
+          height: 122,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 14),
+            padding: const EdgeInsets.fromLTRB(14, 2, 14, 2),
             itemCount: brands.length,
             separatorBuilder: (_, _) => const SizedBox(width: 12),
-            itemBuilder: (context, i) {
-              final b = brands[i];
-              final c = _brandColor(b);
-              return GestureDetector(
-                onTap: () => _openBrand(context, b),
-                child: SizedBox(
-                  width: 82,
-                  child: Column(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(3),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(22),
-                          gradient: LinearGradient(colors: [c, c.withValues(alpha: 0.35)]),
-                          boxShadow: [
-                            BoxShadow(color: c.withValues(alpha: 0.25), blurRadius: 10, offset: const Offset(0, 4)),
-                          ],
-                        ),
-                        child: _logo(b, 74, radius: 19, border: Colors.white),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        _bName(b),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            },
+            itemBuilder: (context, i) => _BrandTile2(brands[i]),
           ),
         ),
       ],
@@ -1077,4 +1046,90 @@ class _C6 extends StatelessWidget {
       ],
     ],
   );
+}
+
+/// بطاقة علامة في الشكل 2 (0.11.31، طلب المالك): لون العلامة خفيف جداً كخلفية مع إطار رفيع هادئ وظل بالكاد يُرى،
+/// والشعار في مربع أبيض بزوايا داخل البطاقة بمسافة أمان من الأطراف (بدل التدرّج والتوهج الصاخب)
+class _BrandTile2 extends StatefulWidget {
+  const _BrandTile2(this.brand);
+  final Brand brand;
+
+  @override
+  State<_BrandTile2> createState() => _BrandTile2State();
+}
+
+class _BrandTile2State extends State<_BrandTile2> {
+  bool _down = false;
+
+  void _press(bool v) {
+    if (_down != v) setState(() => _down = v);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final b = widget.brand;
+    final dark = AppColors.dark;
+    final c = _brandColor(b, const Color(0xFF8A94A6));
+    final bg = Color.lerp(AppColors.card, c, dark ? 0.16 : 0.08)!;
+    return GestureDetector(
+      onTap: () => _openBrand(context, b),
+      onTapDown: (_) => _press(true),
+      onTapUp: (_) => _press(false),
+      onTapCancel: () => _press(false),
+      child: AnimatedScale(
+        scale: _down ? 0.96 : 1,
+        duration: const Duration(milliseconds: 110),
+        child: SizedBox(
+          width: 84,
+          child: Column(
+            children: [
+              Container(
+                width: 84,
+                height: 84,
+                padding: const EdgeInsets.all(11),
+                decoration: BoxDecoration(
+                  color: bg,
+                  borderRadius: BorderRadius.circular(22),
+                  border: Border.all(color: c.withValues(alpha: dark ? 0.30 : 0.16)),
+                  boxShadow: dark
+                      ? null
+                      : const [BoxShadow(color: Color(0x0D000000), blurRadius: 8, offset: Offset(0, 3))],
+                ),
+                child: Container(
+                  clipBehavior: Clip.antiAlias,
+                  decoration: BoxDecoration(
+                    color: Colors.white, // الشعارات مصممة على أبيض (حتى في الليلي)
+                    borderRadius: BorderRadius.circular(15),
+                    border: Border.all(color: dark ? const Color(0x00000000) : const Color(0xFFEDEFF1)),
+                  ),
+                  padding: const EdgeInsets.all(4),
+                  alignment: Alignment.center,
+                  child: b.logo.isEmpty
+                      ? Text(
+                          b.name,
+                          maxLines: 2,
+                          textAlign: TextAlign.center,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 11.5, color: _ink),
+                        )
+                      : ClipRRect(
+                          borderRadius: BorderRadius.circular(11),
+                          child: NetImage(b.logo, fit: BoxFit.contain, width: double.infinity, height: double.infinity),
+                        ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                _bName(b),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.text),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
