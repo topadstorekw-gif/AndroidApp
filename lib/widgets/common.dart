@@ -709,12 +709,16 @@ class AmazonButton extends StatefulWidget {
     required this.label,
     required this.onTap,
     this.icon,
+    this.trailingIcon,
     this.loading = false,
     this.height = 50,
   });
 
   final String label;
   final IconData? icon;
+
+  /// أيقونة بعد الكلام (مثل سهم «إتمام الطلب» في السلة، ينعكس تلقائياً بالعربي)
+  final IconData? trailingIcon;
   final VoidCallback? onTap;
   final bool loading;
   final double height;
@@ -787,6 +791,10 @@ class _AmazonButtonState extends State<AmazonButton> {
                               ?.copyWith(fontSize: 15.5, fontWeight: FontWeight.w800, color: fg, height: 1.2),
                         ),
                       ),
+                      if (widget.trailingIcon != null) ...[
+                        const SizedBox(width: 8),
+                        Icon(widget.trailingIcon, size: 19, color: fg),
+                      ],
                     ],
                   ),
           ),

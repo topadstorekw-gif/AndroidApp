@@ -227,22 +227,12 @@ class _CartScreenState extends State<CartScreen> {
                         ),
                       ),
                       const SizedBox(height: 10),
-                      FilledButton(
-                        style: FilledButton.styleFrom(
-                          minimumSize: const Size.fromHeight(50),
-                          shape: const StadiumBorder(),
-                          textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
-                        ),
-                        onPressed: () =>
+                      // زر أمازون الأصفر (0.11.47) — نفس «تأكيد الطلب» و«تسجيل الدخول»
+                      AmazonButton(
+                        label: tr('إتمام الطلب'),
+                        trailingIcon: Icons.arrow_forward_rounded,
+                        onTap: () =>
                             Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CheckoutScreen())),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text(tr('إتمام الطلب')),
-                            const SizedBox(width: 8),
-                            const Icon(Icons.arrow_forward_rounded, size: 19),
-                          ],
-                        ),
                       ),
                     ],
                   ),
