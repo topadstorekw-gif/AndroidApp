@@ -86,31 +86,34 @@ class SiteBorder extends OutlineInputBorder {
   }
 }
 
-InputDecoration siteDecoration({String? hint, String? error, Widget? suffix, BoxConstraints? suffixConstraints}) =>
-    InputDecoration(
-      hintText: hint,
-      hintStyle: const TextStyle(color: Color(0xFF9AA0A0), fontSize: 15),
-      errorText: error,
-      errorMaxLines: 2,
-      errorStyle: const TextStyle(color: _fieldError, fontSize: 12),
-      filled: true,
-      fillColor: AppColors.card,
-      isDense: true,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-      suffixIcon: suffix,
-      suffixIconConstraints: suffixConstraints,
-      border: const SiteBorder(borderSide: BorderSide(color: _fieldBorder)),
-      enabledBorder: const SiteBorder(borderSide: BorderSide(color: _fieldBorder)),
-      focusedBorder: const SiteBorder(
-        borderSide: BorderSide(color: _fieldFocus, width: 1.4),
-        glow: Color(0x38E47911),
-      ),
-      errorBorder: const SiteBorder(borderSide: BorderSide(color: _fieldError)),
-      focusedErrorBorder: const SiteBorder(
-        borderSide: BorderSide(color: _fieldError, width: 1.4),
-        glow: Color(0x2ECC0C39),
-      ),
-    );
+InputDecoration siteDecoration({String? hint, String? error, Widget? suffix, BoxConstraints? suffixConstraints}) {
+  // الليلي: إطار أهدأ (الرمادي الفاتح كان قوياً على الخلفية الداكنة)، والتلميح أوضح قليلاً للقراءة (0.11.45)
+  final edge = AppColors.dark ? const Color(0xFF3A434F) : _fieldBorder;
+  return InputDecoration(
+    hintText: hint,
+    hintStyle: TextStyle(color: AppColors.dark ? const Color(0xFF7D8590) : const Color(0xFF8A9091), fontSize: 15),
+    errorText: error,
+    errorMaxLines: 2,
+    errorStyle: const TextStyle(color: _fieldError, fontSize: 12),
+    filled: true,
+    fillColor: AppColors.card,
+    isDense: true,
+    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+    suffixIcon: suffix,
+    suffixIconConstraints: suffixConstraints,
+    border: SiteBorder(borderSide: BorderSide(color: edge)),
+    enabledBorder: SiteBorder(borderSide: BorderSide(color: edge)),
+    focusedBorder: const SiteBorder(
+      borderSide: BorderSide(color: _fieldFocus, width: 1.4),
+      glow: Color(0x38E47911),
+    ),
+    errorBorder: const SiteBorder(borderSide: BorderSide(color: _fieldError)),
+    focusedErrorBorder: const SiteBorder(
+      borderSide: BorderSide(color: _fieldError, width: 1.4),
+      glow: Color(0x2ECC0C39),
+    ),
+  );
+}
 
 /// عنوان الحقل فوقه (مثل الموقع)
 class FieldLabel extends StatelessWidget {

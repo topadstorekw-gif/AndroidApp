@@ -466,7 +466,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           : Form(
               key: _form,
               child: ListView(
-                padding: const EdgeInsets.all(12),
+                padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
                 children: [
                   DeliveryNotice(data: _notice, country: _country, cart: false, onExpired: _reloadNotice),
                   _accountBox(),
@@ -478,42 +478,17 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   _box(tr('طريقة الدفع'), _paymentOptions()),
                   const SizedBox(height: 12),
                   _box(tr('ملخص الطلب'), _summary(cart)),
-                  const SizedBox(height: 90),
+                  // مسافة بعد آخر بطاقة حتى لا تلتصق بالشريط السفلي
+                  const SizedBox(height: 20),
                 ],
               ),
             ),
       bottomNavigationBar: _loading || _fatal != null || cart.isEmpty
           ? null
-          : SafeArea(
-              child: Container(
-                color: AppColors.card,
-                padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
-                child: Row(
-                  children: [
-                    Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(tr('الإجمالي'), style: TextStyle(color: AppColors.muted)),
-                        Text(kwd(_totalOf(cart)), style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700)),
-                      ],
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: FilledButton(
-                        onPressed: _placing || _quoting || _discount.loading ? null : _place,
-                        child: _placing
-                            ? SizedBox(
-                                width: 22,
-                                height: 22,
-                                child: CircularProgressIndicator(strokeWidth: 2.5, color: AppColors.text),
-                              )
-                            : Text(tr('تأكيد الطلب')),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+          : _CheckoutBar(
+              total: kwd(_totalOf(cart)),
+              placing: _placing,
+              onPlace: _placing || _quoting || _discount.loading ? null : _place,
             ),
     );
   }
@@ -521,51 +496,88 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   Widget _accountBox() {
     final c = context.watch<Auth>().customer;
     if (c == null) {
-      return Card(
-        child: ListTile(
-          leading: Icon(Icons.person_outline, color: AppColors.icon),
-          title: Text(tr('عندك حساب؟'), style: TextStyle(fontWeight: FontWeight.w700)),
-          subtitle: Text(tr('سجّل دخولك لتعبئة بياناتك وحفظ الطلب في حسابك. أو أكمل كزائر.')),
-          trailing: TextButton(
-            style: TextButton.styleFrom(foregroundColor: AppColors.link),
-            onPressed: _login,
-            child: Text(tr('دخول')),
-          ),
+      return _Panel(
+        padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+        child: Row(
+          children: [
+            _RoundIcon(Icons.person_outline_rounded),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(tr('عندك حساب؟'), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 3),
+                  Text(
+                    tr('سجّل دخولك لتعبئة بياناتك وحفظ الطلب في حسابك. أو أكمل كزائر.'),
+                    style: TextStyle(fontSize: 12.5, height: 1.45, color: AppColors.muted),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 10),
+            _PillLink(icon: Icons.login_rounded, label: tr('دخول'), onTap: _login),
+          ],
         ),
       );
     }
-    return Card(
-      child: ListTile(
-        leading: CircleAvatar(
-          backgroundColor: AppColors.accent,
-          child: Text(
-            c.firstName.isEmpty ? tr('؟') : c.firstName.characters.first,
-            style: TextStyle(color: AppColors.text, fontWeight: FontWeight.w700),
+    return _Panel(
+      padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+      child: Row(
+        children: [
+          CircleAvatar(
+            radius: 20,
+            backgroundColor: AppColors.accent,
+            child: Text(
+              c.firstName.isEmpty ? tr('؟') : c.firstName.characters.first,
+              style: TextStyle(color: AppColors.onAccent, fontWeight: FontWeight.w800),
+            ),
           ),
-        ),
-        title: Text(tr('تطلب باسم {0}', [c.name]), style: const TextStyle(fontWeight: FontWeight.w700)),
-        subtitle: Text(tr('سيُحفظ الطلب في حسابك')),
-        trailing: TextButton.icon(
-          style: TextButton.styleFrom(foregroundColor: AppColors.link),
-          onPressed: _chooseAddress,
-          icon: const Icon(Icons.location_on_outlined, size: 18),
-          label: Text(tr('عناويني')),
-        ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  tr('تطلب باسم {0}', [c.name]),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 3),
+                Text(tr('سيُحفظ الطلب في حسابك'), style: TextStyle(fontSize: 12.5, color: AppColors.muted)),
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
+          _PillLink(icon: Icons.location_on_outlined, label: tr('عناويني'), onTap: _chooseAddress),
+        ],
       ),
     );
   }
 
-  Widget _box(String title, Widget child) => Card(
-    child: Padding(
-      padding: const EdgeInsets.all(14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
-          const SizedBox(height: 12),
-          child,
-        ],
-      ),
+  Widget _box(String title, Widget child) => _Panel(
+    padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Container(
+              width: 4,
+              height: 18,
+              decoration: BoxDecoration(color: const Color(0xFFFFC107), borderRadius: BorderRadius.circular(2)),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        child,
+        const SizedBox(height: 12),
+      ],
     ),
   );
 
@@ -726,7 +738,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 validator: (v) => _req(v, tr('اكتب القطعة')),
               ),
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: 12),
           ],
           Expanded(child: _field(_street, tr('الشارع'), validator: (v) => _req(v, tr('اكتب الشارع')))),
         ],
@@ -735,7 +747,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Expanded(child: _field(_avenue, tr('الجادة (اختياري)'))),
-          const SizedBox(width: 10),
+          const SizedBox(width: 12),
           Expanded(child: _field(_house, tr('المنزل / المبنى'), validator: (v) => _req(v, tr('اكتب رقم المنزل')))),
         ],
       ),
@@ -926,4 +938,197 @@ class _OptionTile extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// بطاقة أقسام صفحة الدفع (0.11.45): زوايا 18، إطار رفيع وظل خفيف بالفاتح
+class _Panel extends StatelessWidget {
+  const _Panel({required this.child, required this.padding});
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: padding,
+    decoration: BoxDecoration(
+      color: AppColors.card,
+      borderRadius: BorderRadius.circular(18),
+      border: Border.all(color: AppColors.dark ? AppColors.border : const Color(0xFFE9EBEC)),
+      boxShadow: AppColors.dark ? null : AppShadow.soft,
+    ),
+    child: child,
+  );
+}
+
+class _RoundIcon extends StatelessWidget {
+  const _RoundIcon(this.icon);
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 40,
+    height: 40,
+    decoration: BoxDecoration(color: AppColors.soft, shape: BoxShape.circle),
+    child: Icon(icon, size: 21, color: AppColors.link),
+  );
+}
+
+/// رابط صغير بشكل كبسولة («دخول» / «عناويني»)
+class _PillLink extends StatelessWidget {
+  const _PillLink({required this.icon, required this.label, required this.onTap});
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: AppColors.link.withValues(alpha: AppColors.dark ? 0.16 : 0.08),
+    shape: StadiumBorder(side: BorderSide(color: AppColors.link.withValues(alpha: 0.35))),
+    child: InkWell(
+      customBorder: const StadiumBorder(),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 17, color: AppColors.link),
+            const SizedBox(width: 5),
+            Text(
+              label,
+              style: TextStyle(color: AppColors.link, fontSize: 13.5, fontWeight: FontWeight.w700),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+/// الشريط السفلي لصفحة الدفع (0.11.45): لوحة منفصلة بزوايا علوية وظل للأعلى، الإجمالي جهة البداية وزر «تأكيد الطلب»
+/// كبسولة بتدرّج أصفر→برتقالي، ومسافة سفلية كافية فوق حافة الجوال
+class _CheckoutBar extends StatelessWidget {
+  const _CheckoutBar({required this.total, required this.placing, required this.onPlace});
+  final String total;
+  final bool placing;
+  final VoidCallback? onPlace;
+
+  @override
+  Widget build(BuildContext context) {
+    final inset = MediaQuery.paddingOf(context).bottom;
+    final dark = AppColors.dark;
+    return Container(
+      padding: EdgeInsets.fromLTRB(16, 14, 16, max(14.0, inset + 4)),
+      decoration: BoxDecoration(
+        color: AppColors.card,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
+        border: Border(top: BorderSide(color: dark ? AppColors.border : const Color(0xFFE6E8EA))),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: dark ? 0.35 : 0.08),
+            blurRadius: 18,
+            offset: const Offset(0, -4),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          Flexible(
+            flex: 2,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(tr('الإجمالي'), style: TextStyle(fontSize: 12.5, color: AppColors.muted, height: 1.2)),
+                const SizedBox(height: 2),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text(
+                    total,
+                    maxLines: 1,
+                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: AppColors.text, height: 1.25),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            flex: 3,
+            child: _PlaceButton(placing: placing, onTap: onPlace),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PlaceButton extends StatefulWidget {
+  const _PlaceButton({required this.placing, required this.onTap});
+  final bool placing;
+  final VoidCallback? onTap;
+
+  @override
+  State<_PlaceButton> createState() => _PlaceButtonState();
+}
+
+class _PlaceButtonState extends State<_PlaceButton> {
+  bool _down = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final on = widget.onTap != null;
+    final busy = widget.placing;
+    final active = on || busy;
+    const fg = Color(0xFF131921);
+    return GestureDetector(
+      onTapDown: on ? (_) => setState(() => _down = true) : null,
+      onTapUp: on ? (_) => setState(() => _down = false) : null,
+      onTapCancel: on ? () => setState(() => _down = false) : null,
+      onTap: widget.onTap,
+      child: AnimatedScale(
+        scale: _down ? 0.97 : 1,
+        duration: const Duration(milliseconds: 120),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          height: 52,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(26),
+            // أثناء حساب الخصم/التوصيل يبقى بنفس اللون لكن أخفّ (لا يتحول لرمادي ثم يرجع)
+            gradient: LinearGradient(
+              colors: [
+                for (final c
+                    in _down
+                        ? const [Color(0xFFF5B800), Color(0xFFF08C00)]
+                        : const [Color(0xFFFFD230), Color(0xFFFF9F0A)])
+                  active ? c : c.withValues(alpha: 0.45),
+              ],
+            ),
+          ),
+          child: busy
+              ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: fg))
+              : Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.lock_outline_rounded, size: 18, color: active ? fg : fg.withValues(alpha: 0.55)),
+                    const SizedBox(width: 7),
+                    Flexible(
+                      child: Text(
+                        tr('تأكيد الطلب'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
+                          color: active ? fg : fg.withValues(alpha: 0.55),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+        ),
+      ),
+    );
+  }
 }
