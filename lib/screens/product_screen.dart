@@ -19,6 +19,7 @@ import '../core/push.dart';
 import '../core/store_settings.dart';
 import '../core/theme.dart';
 import '../widgets/card_designs.dart';
+import '../widgets/bottom_bar.dart';
 import '../widgets/cart_popup.dart';
 import '../widgets/common.dart';
 import '../widgets/favorite_button.dart';
@@ -229,7 +230,11 @@ class _ProductScreenState extends State<ProductScreen> with SingleTickerProvider
               },
               child: RefreshIndicator(color: AppColors.orange, onRefresh: _load, child: _content(p)),
             ),
-      bottomNavigationBar: p == null ? null : _bottomBar(p),
+      // أزرار الشراء فوق الشريط السفلي (الشريط يبقى ظاهراً في صفحة المنتج — طلب المالك)
+      bottomNavigationBar: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [if (p != null) _bottomBar(p), const ShellNavBar()],
+      ),
     );
   }
 
@@ -575,8 +580,9 @@ class _ProductScreenState extends State<ProductScreen> with SingleTickerProvider
   Widget _bottomBar(ProductDetail p) {
     return SafeArea(
       top: false,
+      bottom: false, // مسافة أسفل الشاشة يأخذها الشريط السفلي تحته
       child: Container(
-        margin: const EdgeInsets.fromLTRB(12, 6, 12, 10),
+        margin: const EdgeInsets.fromLTRB(12, 6, 12, 4),
         padding: const EdgeInsets.all(6),
         decoration: BoxDecoration(
           color: AppColors.card,

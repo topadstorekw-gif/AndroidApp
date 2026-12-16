@@ -1,11 +1,14 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
+import '../core/cart.dart';
+import '../core/i18n.dart';
 import '../core/theme.dart';
 import 'fly_to_cart.dart';
 import 'nav_designs.dart';
 
 class BottomItem {
-  const BottomItem(this.icon, this.selectedIcon, this.label, {this.badge = 0, this.cart = false});
+  const BottomItem(this.icon, this.selectedIcon, this.label, {this.badge = 0, this.cart = false, this.flyKey});
 
   final IconData icon;
   final IconData selectedIcon;
@@ -14,6 +17,57 @@ class BottomItem {
 
   /// السلة: العدد يُكتب داخل أيقونة السلة (مثل أمازون)
   final bool cart;
+
+  /// مفتاح أيقونة السلة (هدف طيران المنتج). الافتراضي مفتاح شريط الشاشة الرئيسية؛ نسخة الشريط في صفحة المنتج لها مفتاح خاص
+  final GlobalKey? flyKey;
+}
+
+/// التبويب المختار في الشاشة الرئيسية — الشريط داخل صفحة المنتج يقرأه ويغيّره
+final shellTab = ValueNotifier<int>(0);
+
+/// تبويبات الشريط: الرئيسية، الأقسام، التخفيضات (بالوسط)، السلة، حسابي
+List<BottomItem> shellItems(int cartCount, {GlobalKey? flyKey}) => [
+  BottomItem(Icons.home_outlined, Icons.home_rounded, tr('الرئيسية')),
+  BottomItem(Icons.grid_view_outlined, Icons.grid_view_rounded, tr('الأقسام')),
+  BottomItem(Icons.local_offer_outlined, Icons.local_offer_rounded, tr('التخفيضات')),
+  BottomItem(
+    Icons.shopping_cart_outlined,
+    Icons.shopping_cart_rounded,
+    tr('السلة'),
+    badge: cartCount,
+    cart: true,
+    flyKey: flyKey,
+  ),
+  BottomItem(Icons.person_outline_rounded, Icons.person_rounded, tr('حسابي')),
+];
+
+/// الشريط السفلي داخل صفحة تُفتح فوق التبويبات (صفحة المنتج) حتى لا يختفي: نفس الشكل المختار من اللوحة،
+/// والضغط على أي تبويب يرجع للشاشة الرئيسية على هذا التبويب
+class ShellNavBar extends StatefulWidget {
+  const ShellNavBar({super.key});
+
+  @override
+  State<ShellNavBar> createState() => _ShellNavBarState();
+}
+
+class _ShellNavBarState extends State<ShellNavBar> {
+  final _flyKey = GlobalKey(debugLabel: 'cart-tab-inner');
+
+  @override
+  Widget build(BuildContext context) {
+    final count = context.select<Cart, int>((c) => c.count);
+    return ValueListenableBuilder<int>(
+      valueListenable: shellTab,
+      builder: (context, tab, _) => AppBottomBar(
+        index: tab,
+        items: shellItems(count, flyKey: _flyKey),
+        onTap: (i) {
+          Navigator.of(context).popUntil((r) => r.isFirst);
+          shellTab.value = i;
+        },
+      ),
+    );
+  }
 }
 
 /// الشريط السفلي العائم: كبسولة بظل ترتفع عن أسفل الشاشة، والتبويب المختار أيقونته داخل كبسولة صفراء متدرّجة
@@ -110,7 +164,7 @@ class _Tab extends StatelessWidget {
               alignment: Alignment.center,
               child: item.cart
                   ? KeyedSubtree(
-                      key: CartFly.tabKey,
+                      key: item.flyKey ?? CartFly.tabKey,
                       child: CartBump(
                         child: _CartIcon(icon: icon, count: item.badge),
                       ),
@@ -177,7 +231,7 @@ class _AmazonTab extends StatelessWidget {
                 children: [
                   if (item.cart)
                     KeyedSubtree(
-                      key: CartFly.tabKey,
+                      key: item.flyKey ?? CartFly.tabKey,
                       child: CartBump(
                         child: _AmazonCart(icon: icon, count: item.badge),
                       ),

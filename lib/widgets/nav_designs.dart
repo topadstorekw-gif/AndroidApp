@@ -53,7 +53,7 @@ Widget _icon(BottomItem it, bool sel, Color color, {double size = 23, Color ring
   final i = Icon(sel ? it.selectedIcon : it.icon, size: size, color: color, shadows: glow);
   if (!it.cart) return i;
   return KeyedSubtree(
-    key: CartFly.tabKey,
+    key: it.flyKey ?? CartFly.tabKey,
     child: CartBump(
       child: Stack(
         clipBehavior: Clip.none,

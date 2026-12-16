@@ -127,8 +127,13 @@ class Shell extends StatefulWidget {
 }
 
 class _ShellState extends State<Shell> {
-  int _tab = 0;
+  /// التبويب المختار مشترك (shellTab) حتى يغيّره الشريط داخل صفحة المنتج
+  int get _tab => shellTab.value;
   final _visited = <int>{0};
+
+  void _onTab() {
+    if (mounted) setState(() => _visited.add(shellTab.value));
+  }
 
   /// التبويبات: الرئيسية، الأقسام، التخفيضات (بالوسط)، السلة، حسابي
   static const _pages = [
@@ -146,16 +151,16 @@ class _ShellState extends State<Shell> {
     _initShortcuts();
     AppPrefs.instance.addListener(_initShortcuts); // تتغير أسماؤها مع اللغة
     homeTabRequests.addListener(_goHome);
+    shellTab.addListener(_onTab);
   }
 
-  void _goHome() {
-    if (mounted) setState(() => _tab = 0);
-  }
+  void _goHome() => shellTab.value = 0;
 
   @override
   void dispose() {
     AppPrefs.instance.removeListener(_initShortcuts);
     homeTabRequests.removeListener(_goHome);
+    shellTab.removeListener(_onTab);
     super.dispose();
   }
 
@@ -183,10 +188,7 @@ class _ShellState extends State<Shell> {
         case 'search':
           openSearch(ctx);
         case 'cart':
-          setState(() {
-            _tab = _cartTab;
-            _visited.add(_cartTab);
-          });
+          shellTab.value = _cartTab;
         case 'track':
           Navigator.of(ctx).push(MaterialPageRoute(builder: (_) => const TrackOrderScreen()));
         case 'favorites':
@@ -201,7 +203,7 @@ class _ShellState extends State<Shell> {
     return PopScope(
       canPop: _tab == 0,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) setState(() => _tab = 0);
+        if (!didPop) shellTab.value = 0;
       },
       child: Scaffold(
         extendBody: true, // الصفحات تمتد خلف الشريط العائم (بدون خلفية رمادية)
@@ -209,26 +211,7 @@ class _ShellState extends State<Shell> {
           index: _tab,
           children: [for (var i = 0; i < _pages.length; i++) _visited.contains(i) ? _pages[i] : const SizedBox()],
         ),
-        bottomNavigationBar: AppBottomBar(
-          index: _tab,
-          onTap: (i) => setState(() {
-            _tab = i;
-            _visited.add(i);
-          }),
-          items: [
-            BottomItem(Icons.home_outlined, Icons.home_rounded, tr('الرئيسية')),
-            BottomItem(Icons.grid_view_outlined, Icons.grid_view_rounded, tr('الأقسام')),
-            BottomItem(Icons.local_offer_outlined, Icons.local_offer_rounded, tr('التخفيضات')),
-            BottomItem(
-              Icons.shopping_cart_outlined,
-              Icons.shopping_cart_rounded,
-              tr('السلة'),
-              badge: count,
-              cart: true,
-            ),
-            BottomItem(Icons.person_outline_rounded, Icons.person_rounded, tr('حسابي')),
-          ],
-        ),
+        bottomNavigationBar: AppBottomBar(index: _tab, onTap: (i) => shellTab.value = i, items: shellItems(count)),
       ),
     );
   }
