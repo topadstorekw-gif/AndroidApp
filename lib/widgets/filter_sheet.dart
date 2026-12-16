@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/i18n.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
+import 'common.dart';
 
 enum SortBy { featured, newest, priceLow, priceHigh }
 
@@ -174,7 +175,8 @@ class _FilterSheetState extends State<_FilterSheet> {
                   _brands.clear();
                   _stock = false;
                 }),
-                child: Text(tr('مسح الكل')),
+                style: TextButton.styleFrom(foregroundColor: AppColors.link),
+                child: Text(tr('مسح الكل'), style: const TextStyle(fontWeight: FontWeight.w700)),
               ),
             ],
           ),
@@ -183,59 +185,82 @@ class _FilterSheetState extends State<_FilterSheet> {
               shrinkWrap: true,
               children: [
                 if (_max > _min) ...[
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 10),
                   Text(tr('السعر'), style: title),
-                  RangeSlider(
-                    values: RangeValues(_lo, _hi),
-                    min: _min,
-                    max: _max,
-                    divisions: (_max - _min).round().clamp(1, 200),
-                    activeColor: AppColors.orange,
-                    labels: RangeLabels(kwd(_lo), kwd(_hi)),
-                    onChanged: (v) => setState(() {
-                      _lo = v.start;
-                      _hi = v.end;
-                    }),
+                  const SizedBox(height: 4),
+                  SliderTheme(
+                    data: SliderTheme.of(context).copyWith(
+                      trackHeight: 5,
+                      activeTrackColor: AppColors.orange,
+                      inactiveTrackColor: AppColors.dark ? AppColors.border : const Color(0xFFE7E9EC),
+                      activeTickMarkColor: Colors.transparent,
+                      inactiveTickMarkColor: Colors.transparent,
+                      overlayColor: AppColors.orange.withValues(alpha: 0.14),
+                      rangeThumbShape: const _RingThumb(),
+                      valueIndicatorColor: AppColors.dark ? const Color(0xFFFFC107) : const Color(0xFF131921),
+                      valueIndicatorTextStyle: TextStyle(
+                        color: AppColors.dark ? const Color(0xFF131921) : Colors.white,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 12.5,
+                      ),
+                    ),
+                    child: RangeSlider(
+                      values: RangeValues(_lo, _hi),
+                      min: _min,
+                      max: _max,
+                      divisions: (_max - _min).round().clamp(1, 200),
+                      labels: RangeLabels(kwd(_lo), kwd(_hi)),
+                      onChanged: (v) => setState(() {
+                        _lo = v.start;
+                        _hi = v.end;
+                      }),
+                    ),
                   ),
                   Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(tr('من {0}', [kwd(_lo)]), style: TextStyle(color: AppColors.muted)),
-                      Text(tr('إلى {0}', [kwd(_hi)]), style: TextStyle(color: AppColors.muted)),
+                      Expanded(
+                        child: _PriceBox(label: tr('من'), value: kwd(_lo)),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        child: Container(width: 12, height: 2, color: AppColors.muted.withValues(alpha: 0.5)),
+                      ),
+                      Expanded(
+                        child: _PriceBox(label: tr('إلى'), value: kwd(_hi)),
+                      ),
                     ],
                   ),
                 ],
                 if (brands.length > 1) ...[
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 22),
                   Text(tr('العلامة التجارية'), style: title),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 10),
                   Wrap(
                     spacing: 8,
-                    runSpacing: 8,
+                    runSpacing: 10,
                     children: [
                       for (final b in brands)
-                        FilterChip(
-                          label: Text('$b (${brandCounts[b]})'),
+                        PillChip(
+                          label: b,
+                          count: brandCounts[b],
                           selected: _brands.contains(b),
-                          onSelected: (v) => setState(() => v ? _brands.add(b) : _brands.remove(b)),
+                          check: true,
+                          height: 40,
+                          onTap: () => setState(() => _brands.contains(b) ? _brands.remove(b) : _brands.add(b)),
                         ),
                     ],
                   ),
                 ],
-                const SizedBox(height: 12),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  activeThumbColor: AppColors.orange,
-                  title: Text(tr('المتوفر فقط'), style: title),
-                  value: _stock,
-                  onChanged: (v) => setState(() => _stock = v),
-                ),
+                const SizedBox(height: 22),
+                _StockRow(value: _stock, onChanged: (v) => setState(() => _stock = v)),
+                const SizedBox(height: 4),
               ],
             ),
           ),
-          const SizedBox(height: 8),
-          FilledButton(
-            onPressed: () {
+          const SizedBox(height: 14),
+          _ApplyButton(
+            label: tr('عرض {0} منتج', [_matching()]),
+            onTap: () {
               final f = widget.filter;
               f.min = _lo > _min ? _lo : null;
               f.max = _hi < _max ? _hi : null;
@@ -245,9 +270,220 @@ class _FilterSheetState extends State<_FilterSheet> {
                 ..addAll(_brands);
               Navigator.pop(context, true);
             },
-            child: Text(tr('عرض {0} منتج', [_matching()])),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// قيمة السعر: صندوق هادئ فيه «من/إلى» صغيرة والمبلغ عريض
+class _PriceBox extends StatelessWidget {
+  const _PriceBox({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+      decoration: BoxDecoration(
+        color: AppColors.soft,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.border.withValues(alpha: 0.7)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: TextStyle(fontSize: 11.5, color: AppColors.muted, height: 1.2)),
+          const SizedBox(height: 2),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: AlignmentDirectional.centerStart,
+            child: Text(
+              value,
+              maxLines: 1,
+              style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: AppColors.text, height: 1.3),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// نقطة سحب بيضاء بحلقة برتقالية وظل خفيف
+class _RingThumb extends RangeSliderThumbShape {
+  const _RingThumb();
+
+  static const double _r = 12;
+
+  @override
+  Size getPreferredSize(bool isEnabled, bool isDiscrete) => const Size.fromRadius(_r);
+
+  @override
+  void paint(
+    PaintingContext context,
+    Offset center, {
+    required Animation<double> activationAnimation,
+    required Animation<double> enableAnimation,
+    bool isDiscrete = false,
+    bool isEnabled = false,
+    bool? isOnTop,
+    TextDirection? textDirection,
+    required SliderThemeData sliderTheme,
+    Thumb? thumb,
+    bool? isPressed,
+  }) {
+    final c = context.canvas;
+    final r = _r + activationAnimation.value * 2;
+    c.drawCircle(
+      center.translate(0, 1.5),
+      r,
+      Paint()
+        ..color = const Color(0x33000000)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3),
+    );
+    c.drawCircle(center, r, Paint()..color = Colors.white);
+    c.drawCircle(
+      center,
+      r - 2.5,
+      Paint()
+        ..color = AppColors.orange
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 4,
+    );
+  }
+}
+
+/// «المتوفر فقط»: صندوق هادئ بأيقونة + مفتاح واضح بالحالتين
+class _StockRow extends StatelessWidget {
+  const _StockRow({required this.value, required this.onChanged});
+
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  static const _on = Color(0xFF12A150);
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = AppColors.dark;
+    return Material(
+      color: AppColors.soft,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: AppColors.border.withValues(alpha: 0.7)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => onChanged(!value),
+        child: Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(12, 10, 8, 10),
+          child: Row(
+            children: [
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: value ? _on.withValues(alpha: dark ? 0.22 : 0.12) : AppColors.card,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(Icons.inventory_2_outlined, size: 20, color: value ? _on : AppColors.muted),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  tr('المتوفر فقط'),
+                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: AppColors.text),
+                ),
+              ),
+              Switch(
+                value: value,
+                onChanged: onChanged,
+                thumbIcon: WidgetStateProperty.resolveWith(
+                  (s) =>
+                      s.contains(WidgetState.selected) ? const Icon(Icons.check_rounded, size: 16, color: _on) : null,
+                ),
+                thumbColor: WidgetStateProperty.resolveWith(
+                  (s) => s.contains(WidgetState.selected) || !dark ? Colors.white : AppColors.muted,
+                ),
+                trackColor: WidgetStateProperty.resolveWith(
+                  (s) => s.contains(WidgetState.selected) ? _on : (dark ? AppColors.page : const Color(0xFFDDE0E4)),
+                ),
+                trackOutlineColor: WidgetStateProperty.resolveWith(
+                  (s) => s.contains(WidgetState.selected) ? Colors.transparent : AppColors.border,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// زر التأكيد الرئيسي: كبسولة برتقالية متدرّجة بكلام داكن وظل، تصغر عند الضغط
+class _ApplyButton extends StatefulWidget {
+  const _ApplyButton({required this.label, required this.onTap});
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  State<_ApplyButton> createState() => _ApplyButtonState();
+}
+
+class _ApplyButtonState extends State<_ApplyButton> {
+  bool _down = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      child: GestureDetector(
+        onTapDown: (_) => setState(() => _down = true),
+        onTapCancel: () => setState(() => _down = false),
+        onTapUp: (_) => setState(() => _down = false),
+        onTap: widget.onTap,
+        child: AnimatedScale(
+          scale: _down ? 0.97 : 1,
+          duration: const Duration(milliseconds: 120),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 120),
+            height: 54,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(27),
+              gradient: LinearGradient(
+                begin: AlignmentDirectional.centerStart,
+                end: AlignmentDirectional.centerEnd,
+                colors: _down
+                    ? const [Color(0xFFF59E0B), Color(0xFFE77600)]
+                    : const [Color(0xFFFFB627), Color(0xFFFF8A00)],
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFFFF8A00).withValues(alpha: AppColors.dark ? 0.25 : 0.35),
+                  blurRadius: _down ? 6 : 14,
+                  offset: Offset(0, _down ? 2 : 5),
+                ),
+              ],
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.check_circle_rounded, size: 21, color: Color(0xFF131921)),
+                const SizedBox(width: 8),
+                Text(
+                  widget.label,
+                  style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800, color: Color(0xFF131921)),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

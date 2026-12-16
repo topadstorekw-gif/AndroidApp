@@ -501,3 +501,106 @@ class _RevealState extends State<Reveal> with SingleTickerProviderStateMixin {
     child: widget.child,
   );
 }
+
+/// كبسولة اختيار (شريط الأقسام في القوائم + العلامات في التصفية): المختار كحلي (أصفر بالليلي) والعدد شارة صغيرة
+class PillChip extends StatelessWidget {
+  const PillChip({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    this.count,
+    this.trailingArrow = false,
+    this.check = false,
+    this.height = 36,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  final int? count;
+  final bool trailingArrow;
+
+  /// علامة ✓ قبل الاسم عند الاختيار (اختيار متعدد)
+  final bool check;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = AppColors.dark;
+    final fg = selected ? (dark ? const Color(0xFF131921) : Colors.white) : AppColors.text;
+    final badgeBg = selected
+        ? (dark ? const Color(0x26131921) : const Color(0xFFFFC107))
+        : (dark ? AppColors.page : AppColors.card);
+    final badgeFg = selected ? const Color(0xFF131921) : AppColors.muted;
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(height / 2),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            curve: Curves.easeOut,
+            height: height,
+            padding: EdgeInsetsDirectional.fromSTEB(14, 0, count == null && !trailingArrow ? 14 : 8, 0),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(height / 2),
+              color: selected ? null : AppColors.soft,
+              gradient: selected
+                  ? LinearGradient(
+                      colors: dark
+                          ? const [Color(0xFFFFE066), Color(0xFFFFC107)]
+                          : const [Color(0xFF2A3442), Color(0xFF131921)],
+                    )
+                  : null,
+              border: Border.all(color: selected ? Colors.transparent : AppColors.border.withValues(alpha: 0.7)),
+              boxShadow: selected
+                  ? const [BoxShadow(color: Color(0x26000000), blurRadius: 8, offset: Offset(0, 3))]
+                  : null,
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (check)
+                  AnimatedSize(
+                    duration: const Duration(milliseconds: 180),
+                    child: selected
+                        ? Padding(
+                            padding: const EdgeInsetsDirectional.only(end: 5),
+                            child: Icon(Icons.check_rounded, size: 16, color: fg),
+                          )
+                        : const SizedBox.shrink(),
+                  ),
+                Text(
+                  label,
+                  style: TextStyle(fontSize: 13.5, fontWeight: selected ? FontWeight.w800 : FontWeight.w600, color: fg),
+                ),
+                if (count != null) ...[
+                  const SizedBox(width: 6),
+                  Container(
+                    constraints: const BoxConstraints(minWidth: 20),
+                    height: 20,
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(color: badgeBg, borderRadius: BorderRadius.circular(10)),
+                    child: Text(
+                      '$count',
+                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: badgeFg, height: 1.1),
+                    ),
+                  ),
+                ],
+                if (trailingArrow) ...[
+                  const SizedBox(width: 4),
+                  Icon(Icons.chevron_right_rounded, size: 18, color: AppColors.muted),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
