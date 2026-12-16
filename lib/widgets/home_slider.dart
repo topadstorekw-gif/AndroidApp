@@ -4,10 +4,10 @@ import 'dart:math' as math;
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/i18n.dart';
 import '../core/links.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
-import 'common.dart';
 
 /// سلايدر الصفحة الرئيسية من لوحة التحكم (GET /api/home → slider)
 /// بعرض الشاشة كاملاً، النقاط فوق الصورة، تشغيل تلقائي يتوقف عند اللمس، والضغط يفتح الرابط داخل التطبيق
@@ -264,40 +264,113 @@ class _Card extends StatelessWidget {
     final items = toList(card['items']).take(4).toList();
     final link = toS(card['link']);
     final perRow = wide ? 4 : 2;
+    // بطاقة أنعم (0.11.37): زوايا 20، إطار رفيع + ظل خفيف، العنوان بخط أصفر مثل عناوين الأقسام
     return Container(
-      padding: const EdgeInsets.all(10),
+      padding: const EdgeInsets.fromLTRB(12, 14, 12, 12),
       decoration: BoxDecoration(
         color: AppColors.card,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppColors.border.withValues(alpha: AppColors.dark ? 0.9 : 0.55)),
         boxShadow: AppShadow.soft,
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            toS(card['title']),
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: wide ? 18 : 15.5, fontWeight: FontWeight.w800, height: 1.35),
+          Row(
+            children: [
+              Container(
+                width: 4,
+                height: wide ? 20 : 18,
+                decoration: BoxDecoration(color: const Color(0xFFFFC107), borderRadius: BorderRadius.circular(2)),
+              ),
+              const SizedBox(width: 8),
+              // سطر واحد يصغر قليلاً لو طال، حتى تبقى البطاقتان المتجاورتان على نفس المستوى
+              Expanded(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text(
+                    toS(card['title']),
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontSize: wide ? 18 : 16,
+                      fontWeight: FontWeight.w800,
+                      height: 1.3,
+                      color: AppColors.text,
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 12),
           LayoutBuilder(
             builder: (context, c) {
-              const g = 8.0;
+              const g = 10.0;
               final tw = (c.maxWidth - g * (perRow - 1)) / perRow;
               return Wrap(
                 spacing: g,
-                runSpacing: g,
+                runSpacing: 12,
                 children: [for (final it in items) SizedBox(width: tw, child: tileBuilder(it))],
               );
             },
           ),
           if (link.isNotEmpty)
             Padding(
-              padding: const EdgeInsets.only(top: 10),
-              child: MoreButton(onTap: () => openLink(context, link), label: 'عرض المزيد'),
+              padding: const EdgeInsets.only(top: 12),
+              child: _CardMore(onTap: () => openLink(context, link)),
             ),
         ],
+      ),
+    );
+  }
+}
+
+/// «عرض المزيد» داخل بطاقة الأقسام: شريط هادئ بعرض البطاقة، الكلام في الوسط وسهم داخل دائرة برتقالية صغيرة
+class _CardMore extends StatelessWidget {
+  const _CardMore({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = AppColors.dark;
+    return Material(
+      color: dark ? AppColors.soft : const Color(0xFFF6F7F8),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(color: AppColors.border.withValues(alpha: 0.6)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: SizedBox(
+          height: 38,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(
+                tr('عرض المزيد'),
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.text, height: 1.2),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                width: 22,
+                height: 22,
+                decoration: BoxDecoration(
+                  color: AppColors.orange.withValues(alpha: dark ? 0.22 : 0.14),
+                  shape: BoxShape.circle,
+                ),
+                // arrow_forward ينعكس تلقائياً: يشير لليسار بالعربي
+                child: Icon(
+                  Icons.arrow_forward_rounded,
+                  size: 14,
+                  color: dark ? AppColors.orange : const Color(0xFFE47911),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

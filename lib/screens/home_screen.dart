@@ -356,33 +356,41 @@ class _CardTile extends StatelessWidget {
   final Map<String, dynamic> item;
 
   @override
-  Widget build(BuildContext context) => InkWell(
-    onTap: () => openLink(context, toS(item['link'])),
-    borderRadius: BorderRadius.circular(4),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        AspectRatio(
-          aspectRatio: 1,
-          child: Container(
-            decoration: BoxDecoration(
-              color: Colors.white,
-              border: Border.all(color: AppColors.border),
-              borderRadius: BorderRadius.circular(4),
+  Widget build(BuildContext context) {
+    // الاسم بارتفاع ثابت سطرين وفي الوسط، حتى تبقى الصفوف متوازنة لو اسم طويل التف (0.11.37)
+    const fs = 12.5, lh = 1.3;
+    final nameH = MediaQuery.textScalerOf(context).scale(fs) * lh * 2 + 2;
+    return InkWell(
+      onTap: () => openLink(context, toS(item['link'])),
+      borderRadius: BorderRadius.circular(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          AspectRatio(
+            aspectRatio: 1,
+            child: Container(
+              decoration: BoxDecoration(
+                color: Colors.white, // صور الأقسام على أبيض حتى في الليلي
+                border: Border.all(color: AppColors.dark ? Colors.transparent : const Color(0xFFECEEF0)),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              padding: const EdgeInsets.all(8),
+              child: ClipRRect(borderRadius: BorderRadius.circular(8), child: NetImage(toS(item['image']))),
             ),
-            padding: const EdgeInsets.all(6),
-            child: NetImage(toS(item['image'])),
           ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          toS(item['name']),
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          // أكبر شوي (طلب المالك 0.11.19)
-          style: const TextStyle(fontSize: 13, height: 1.35, fontWeight: FontWeight.w600),
-        ),
-      ],
-    ),
-  );
+          const SizedBox(height: 6),
+          SizedBox(
+            height: nameH,
+            child: Text(
+              toS(item['name']),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: fs, height: lh, fontWeight: FontWeight.w700, color: AppColors.text),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
