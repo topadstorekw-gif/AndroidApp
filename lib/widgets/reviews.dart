@@ -50,7 +50,11 @@ class Stars extends StatelessWidget {
           for (var i = 0; i < 5; i++)
             Stack(
               children: [
-                Icon(Icons.star_rounded, size: size, color: const Color(0xFFDDDDDD)),
+                Icon(
+                  Icons.star_rounded,
+                  size: size,
+                  color: AppColors.dark ? const Color(0xFF3A434F) : const Color(0xFFDDDDDD),
+                ),
                 ClipRect(
                   clipper: _Part((v - i).clamp(0, 1).toDouble()),
                   child: Icon(Icons.star_rounded, size: size, color: _starColor),
@@ -223,8 +227,8 @@ class _ReviewsSectionState extends State<ReviewsSection> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(tr('تقييمات العملاء'), style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
-          const SizedBox(height: 10),
+          Text(tr('تقييمات العملاء'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 12),
           if (_loading && _reviews.isEmpty && _summary.isEmpty)
             Padding(
               padding: EdgeInsets.all(20),
@@ -234,18 +238,10 @@ class _ReviewsSectionState extends State<ReviewsSection> {
             Text(_error!, style: TextStyle(color: AppColors.sale))
           else ...[
             _summaryView(),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
             _meBox(),
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
             if (_total > 1) _sortBar(),
-            if (_total == 0)
-              Padding(
-                padding: EdgeInsets.symmetric(vertical: 8),
-                child: Text(
-                  tr('لا توجد تقييمات بعد. كن أول من يقيّم هذا المنتج بعد شرائه.'),
-                  style: TextStyle(color: AppColors.muted, height: 1.5),
-                ),
-              ),
             for (final r in _reviews) _item(r),
             if (_page < _pages)
               Padding(
@@ -267,74 +263,100 @@ class _ReviewsSectionState extends State<ReviewsSection> {
     final count = toI(_summary['count']);
     final avg = toD(_summary['average']);
     final dist = _summary['distribution'] is Map ? Map<String, dynamic>.from(_summary['distribution'] as Map) : {};
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        SizedBox(
-          width: 108,
-          child: Column(
-            children: [
-              Text(
-                count > 0 ? ratingNum(avg) : '–',
-                style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w800, height: 1.1),
+    final empty = count == 0;
+    final track = AppColors.dark ? AppColors.border : const Color(0xFFEDEFF1);
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.card,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.border.withValues(alpha: 0.8)),
+      ),
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // المتوسط: صندوق هادئ بالرقم والنجوم (أو حالة فارغة واحدة واضحة)
+            Container(
+              width: 112,
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+              decoration: BoxDecoration(
+                color: empty ? AppColors.soft : _starColor.withValues(alpha: AppColors.dark ? 0.12 : 0.08),
+                borderRadius: BorderRadius.circular(14),
               ),
-              const SizedBox(height: 4),
-              Stars(count > 0 ? avg : 0, size: 17),
-              const SizedBox(height: 4),
-              Text(
-                count > 0 ? reviewsWord(count) : tr('لا توجد تقييمات'),
-                textAlign: TextAlign.center,
-                style: TextStyle(color: AppColors.muted, fontSize: 12),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            children: [
-              for (final n in [5, 4, 3, 2, 1])
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 2.5),
-                  child: Row(
-                    children: [
-                      SizedBox(
-                        width: 50,
-                        child: Text(
-                          '$n ${n == 1
-                              ? tr('نجمة')
-                              : n == 2
-                              ? tr('نجمتان')
-                              : tr('نجوم')}',
-                          style: TextStyle(fontSize: 12, color: AppColors.link),
-                        ),
-                      ),
-                      Expanded(
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(4),
-                          child: LinearProgressIndicator(
-                            value: count > 0 ? toI(dist['$n']) / count : 0,
-                            minHeight: 12,
-                            color: _starColor,
-                            backgroundColor: AppColors.soft,
-                          ),
-                        ),
-                      ),
-                      SizedBox(
-                        width: 40,
-                        child: Text(
-                          '${count > 0 ? (toI(dist['$n']) / count * 100).round() : 0}%',
-                          textAlign: TextAlign.end,
-                          style: TextStyle(fontSize: 12, color: AppColors.muted),
-                        ),
-                      ),
-                    ],
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  if (empty)
+                    Icon(Icons.star_outline_rounded, size: 34, color: AppColors.muted.withValues(alpha: 0.6))
+                  else
+                    Text(
+                      ratingNum(avg),
+                      style: TextStyle(fontSize: 34, fontWeight: FontWeight.w800, height: 1.1, color: AppColors.text),
+                    ),
+                  const SizedBox(height: 6),
+                  Stars(empty ? 0 : avg, size: 16),
+                  const SizedBox(height: 8),
+                  Text(
+                    empty ? tr('لا توجد تقييمات بعد') : reviewsWord(count),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: AppColors.muted, fontSize: 12, height: 1.3, fontWeight: FontWeight.w600),
                   ),
-                ),
-            ],
-          ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  for (final n in [5, 4, 3, 2, 1])
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Row(
+                        children: [
+                          SizedBox(
+                            width: 30,
+                            child: Row(
+                              children: [
+                                Text(
+                                  '$n',
+                                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppColors.text),
+                                ),
+                                const SizedBox(width: 2),
+                                const Icon(Icons.star_rounded, size: 14, color: _starColor),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(4),
+                              child: LinearProgressIndicator(
+                                value: count > 0 ? toI(dist['$n']) / count : 0,
+                                minHeight: 8,
+                                color: _starColor,
+                                backgroundColor: track,
+                              ),
+                            ),
+                          ),
+                          SizedBox(
+                            width: 40,
+                            child: Text(
+                              '${count > 0 ? (toI(dist['$n']) / count * 100).round() : 0}%',
+                              textAlign: TextAlign.end,
+                              style: TextStyle(fontSize: 12, color: AppColors.muted, fontWeight: FontWeight.w600),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
         ),
-      ],
+      ),
     );
   }
 
@@ -349,13 +371,44 @@ class _ReviewsSectionState extends State<ReviewsSection> {
       'not_purchased' => (tr('قيّم هذا المنتج'), tr('التقييم متاح فقط للعملاء الذين اشتروا هذا المنتج من متجرنا.')),
       _ => (tr('قيّم هذا المنتج'), tr('هل اشتريت هذا المنتج؟ سجّل دخولك لتكتب تقييمك.')),
     };
+    final icon = switch (_me['can_review'] == true ? 'can' : reason) {
+      'can' => Icons.rate_review_outlined,
+      'not_delivered' => Icons.local_shipping_outlined,
+      'not_purchased' => Icons.verified_user_outlined,
+      _ => Icons.login_rounded,
+    };
     return _box(
       Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
-          const SizedBox(height: 4),
-          Text(text, style: TextStyle(color: AppColors.muted, height: 1.5)),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: _starColor.withValues(alpha: AppColors.dark ? 0.18 : 0.14),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(icon, size: 21, color: AppColors.dark ? _starColor : const Color(0xFFB26B00)),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: AppColors.text),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(text, style: TextStyle(color: AppColors.muted, height: 1.5, fontSize: 13)),
+                  ],
+                ),
+              ),
+            ],
+          ),
           if (_me['can_review'] == true) ...[
             const SizedBox(height: 10),
             FilledButton(
@@ -457,8 +510,8 @@ class _ReviewsSectionState extends State<ReviewsSection> {
     padding: const EdgeInsets.all(14),
     decoration: BoxDecoration(
       color: AppColors.soft,
-      borderRadius: BorderRadius.circular(12),
-      border: Border.all(color: AppColors.border),
+      borderRadius: BorderRadius.circular(18),
+      border: Border.all(color: AppColors.border.withValues(alpha: 0.6)),
     ),
     child: child,
   );

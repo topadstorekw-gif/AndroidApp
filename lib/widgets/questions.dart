@@ -73,33 +73,49 @@ class _QuestionsSectionState extends State<QuestionsSection> {
     if (!_enabled) return const SizedBox.shrink();
     return Container(
       color: AppColors.card,
-      margin: const EdgeInsets.only(top: 14),
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          // فاصل رمادي مثل باقي أقسام صفحة المنتج (بدل مسافة فاضية كبيرة)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: Divider(thickness: 6, color: AppColors.page),
+          ),
           Row(
             children: [
               Expanded(
                 child: Text(
                   _total > 0 ? tr('أسئلة عن المنتج ({0})', [_total]) : tr('أسئلة عن المنتج'),
-                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.text),
                 ),
               ),
-              TextButton.icon(
-                style: TextButton.styleFrom(foregroundColor: AppColors.link),
-                onPressed: _ask,
-                icon: const Icon(Icons.help_outline, size: 18),
-                label: Text(tr('اسأل سؤالاً')),
-              ),
+              _AskButton(onTap: _ask),
             ],
           ),
           for (final q in _mine) _QuestionTile(q: q, pending: true),
           for (final q in _list) _QuestionTile(q: q),
           if (_list.isEmpty && _mine.isEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Text(tr('لا توجد أسئلة بعد. كن أول من يسأل!'), style: TextStyle(color: AppColors.muted)),
+            Container(
+              margin: const EdgeInsets.only(top: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+              decoration: BoxDecoration(
+                color: AppColors.soft,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: AppColors.border.withValues(alpha: 0.6)),
+              ),
+              child: Row(
+                children: [
+                  Icon(Icons.forum_outlined, size: 22, color: AppColors.muted),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      tr('لا توجد أسئلة بعد. كن أول من يسأل!'),
+                      style: TextStyle(color: AppColors.muted, height: 1.5, fontSize: 13.5),
+                    ),
+                  ),
+                ],
+              ),
             ),
           if (_page < _pages)
             TextButton(
@@ -130,8 +146,8 @@ class _QuestionTile extends StatelessWidget {
       margin: const EdgeInsets.only(top: 10),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        border: Border.all(color: AppColors.border),
-        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.border.withValues(alpha: 0.8)),
+        borderRadius: BorderRadius.circular(16),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -226,4 +242,38 @@ class _AskSheetState extends State<_AskSheet> {
       ],
     ),
   );
+}
+
+/// «اسأل سؤالاً»: كبسولة خفيفة بلون الروابط وأيقونة واضحة
+class _AskButton extends StatelessWidget {
+  const _AskButton({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.link;
+    return Material(
+      color: c.withValues(alpha: AppColors.dark ? 0.14 : 0.08),
+      shape: StadiumBorder(side: BorderSide(color: c.withValues(alpha: 0.35))),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 14, 8),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.add_comment_outlined, size: 18, color: c),
+              const SizedBox(width: 6),
+              Text(
+                tr('اسأل سؤالاً'),
+                style: TextStyle(color: c, fontWeight: FontWeight.w800, fontSize: 13.5),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
