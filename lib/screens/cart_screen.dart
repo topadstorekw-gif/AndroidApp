@@ -8,6 +8,7 @@ import '../core/local_store.dart';
 import '../core/models.dart';
 import '../core/store_settings.dart';
 import '../core/theme.dart';
+import '../widgets/share_list.dart';
 import '../widgets/common.dart';
 import '../widgets/discount_widgets.dart';
 import 'checkout_screen.dart';
@@ -100,6 +101,9 @@ class _CartScreenState extends State<CartScreen> {
       appBar: AppBar(
         automaticallyImplyLeading: !inTab,
         title: Text(cart.isEmpty ? tr('سلة المشتريات') : tr('سلة المشتريات ({0})', [cart.count])),
+        actions: [
+          if (!cart.isEmpty) ShareListButton(tooltip: tr('شارك السلة'), onShare: (c) => shareCart(c, cart.items)),
+        ],
       ),
       body: cart.isEmpty
           ? EmptyState(

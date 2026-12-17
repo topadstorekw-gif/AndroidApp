@@ -77,8 +77,9 @@ void openLink(BuildContext context, String? link) {
         return;
       }
     case 'account':
-      // إشعار تحديث حالة الطلب: /account/orders/رقم ← طلباتي
-      Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AccountOrdersScreen()));
+      // إشعار حالة الطلب أو «قيّم طلبك»: /account/orders/رقم ← طلباتي ثم تفاصيل الطلب نفسه
+      final n = seg.length > 2 && seg[1] == 'orders' ? Uri.decodeComponent(seg[2]) : null;
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => AccountOrdersScreen(open: n)));
       return;
   }
   openExternal(l.startsWith('http') ? l : Api.page(l));

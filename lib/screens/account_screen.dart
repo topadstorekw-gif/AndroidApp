@@ -584,7 +584,10 @@ class _Support extends StatelessWidget {
 
 /// طلبات الحساب (من الخادم)
 class AccountOrdersScreen extends StatefulWidget {
-  const AccountOrdersScreen({super.key});
+  const AccountOrdersScreen({super.key, this.open});
+
+  /// رقم طلب يُفتح مباشرة (من الإشعار: حالة الطلب أو «قيّم طلبك»)
+  final String? open;
 
   @override
   State<AccountOrdersScreen> createState() => _AccountOrdersScreenState();
@@ -592,6 +595,13 @@ class AccountOrdersScreen extends StatefulWidget {
 
 class _AccountOrdersScreenState extends State<AccountOrdersScreen> {
   String? _opening;
+
+  @override
+  void initState() {
+    super.initState();
+    final n = widget.open;
+    if (n != null && n.isNotEmpty) WidgetsBinding.instance.addPostFrameCallback((_) => _open(n));
+  }
 
   Future<void> _open(String number) async {
     setState(() => _opening = number);

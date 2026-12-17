@@ -5,6 +5,7 @@ import '../core/i18n.dart';
 import '../core/library.dart';
 import '../widgets/common.dart';
 import '../widgets/product_card.dart';
+import '../widgets/share_list.dart';
 
 /// المفضلة ❤️ (محفوظة في هذا الجهاز)
 class FavoritesScreen extends StatelessWidget {
@@ -14,7 +15,12 @@ class FavoritesScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final list = context.watch<Library>().favorites;
     return Scaffold(
-      appBar: AppBar(title: Text(list.isEmpty ? tr('المفضلة') : tr('المفضلة ({0})', [list.length]))),
+      appBar: AppBar(
+        title: Text(list.isEmpty ? tr('المفضلة') : tr('المفضلة ({0})', [list.length])),
+        actions: [
+          if (list.isNotEmpty) ShareListButton(tooltip: tr('شارك المفضلة'), onShare: (c) => shareFavorites(c, list)),
+        ],
+      ),
       body: list.isEmpty
           ? EmptyState(
               icon: Icons.favorite_border_rounded,

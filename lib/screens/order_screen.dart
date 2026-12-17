@@ -231,6 +231,11 @@ class _OrderScreenState extends State<OrderScreen> {
               },
             ),
           if (justPlaced) const SizedBox(height: 12),
+          // «قيّم طلبك»: بعد التوصيل، إذا بقي منتج لم يقيّمه العميل (الإشعار يفتح هذه الصفحة)
+          if (_toRate(items) case final left? when left.isNotEmpty) ...[
+            _RateOrderCard(count: left.length, onTap: () => openProduct(context, left.first, writeReview: true)),
+            const SizedBox(height: 12),
+          ],
           Card(
             key: _statusKey,
             child: Padding(
@@ -371,6 +376,15 @@ class _OrderScreenState extends State<OrderScreen> {
         ],
       ),
     );
+  }
+
+  /// منتجات الطلب المكتمل التي لم يقيّمها العميل بعد (بدون تكرار)
+  List<String>? _toRate(List<Map<String, dynamic>> items) {
+    if (reviews.isEmpty) return null;
+    return {
+      for (final i in items)
+        if (reviews[toS(i['slug'])] == 'can') toS(i['slug']),
+    }.toList();
   }
 
   /// «قيّم المنتج» أو حالة تقييم العميل له (مثل صفحة طلباتي في الموقع)
@@ -710,6 +724,74 @@ class _PlacedHeaderState extends State<_PlacedHeader> with SingleTickerProviderS
               ],
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// بطاقة «قيّم طلبك ⭐» أعلى تفاصيل الطلب المكتمل: الضغط يفتح نموذج التقييم لأول منتج لم يُقيَّم
+class _RateOrderCard extends StatelessWidget {
+  const _RateOrderCard({required this.count, required this.onTap});
+
+  final int count;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = AppColors.dark;
+    return Material(
+      color: dark ? const Color(0xFF2B2410) : const Color(0xFFFFF8E1),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: BorderSide(color: dark ? const Color(0xFF5C4A12) : const Color(0xFFFFE08A)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+          child: Row(
+            children: [
+              Container(
+                width: 46,
+                height: 46,
+                decoration: const BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: LinearGradient(colors: [Color(0xFFFFE14D), Color(0xFFFFB300)]),
+                ),
+                child: const Icon(Icons.star_rounded, color: Color(0xFF0F1111), size: 28),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      tr('كيف كان طلبك؟ قيّمه ⭐'),
+                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.text),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      count == 1
+                          ? tr('قيّم المنتج بضغطة وساعد غيرك يختار.')
+                          : tr('{0} منتجات بانتظار تقييمك — ساعد غيرك يختار.', [count]),
+                      style: TextStyle(fontSize: 12.5, color: AppColors.muted),
+                    ),
+                    const SizedBox(height: 6),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        for (var i = 0; i < 5; i++)
+                          const Icon(Icons.star_outline_rounded, size: 22, color: Color(0xFFFFA41C)),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              Icon(Icons.chevron_right_rounded, color: AppColors.muted),
+            ],
+          ),
         ),
       ),
     );
