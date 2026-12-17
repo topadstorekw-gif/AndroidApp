@@ -557,4 +557,7 @@ const Map<String, String> enStrings = {
   'قيّمت تجربة التوصيل: {0} — شكراً لك!': 'You rated the delivery: {0} — thank you!',
   'كيف كانت تجربة التوصيل؟': 'How was the delivery?',
   'وش اللي ما عجبك؟ (اختياري)': 'What went wrong? (optional)',
+  'منتج الأسبوع': 'Product of the week',
+  'تسوّق الآن': 'Shop now',
+  '{0} يوم': '{0} d',
 };

@@ -11,6 +11,7 @@ import '../core/theme.dart';
 import '../widgets/common.dart';
 import '../widgets/deals_box.dart';
 import '../widgets/home_slider.dart';
+import '../widgets/product_week.dart';
 import '../widgets/product_card.dart';
 import '../widgets/tiles.dart';
 import '../widgets/voice_search.dart';
@@ -66,6 +67,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     final sections = toList(data.home['sections']);
                     final hero = data.home['hero'] is Map ? Map<String, dynamic>.from(data.home['hero'] as Map) : null;
                     final slider = HomeSlider.maybe(data.home['slider']);
+                    final week = ProductWeekCard.maybe(data.home['product_week']); // «منتج الأسبوع» من اللوحة
                     // بلوكات «بطاقات الأقسام» المتتالية تُدمج في صف واحد (مثل الموقع)
                     final blocks = <Map<String, dynamic>>[];
                     for (final s in sections) {
@@ -84,6 +86,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         padding: EdgeInsets.only(bottom: 24 + MediaQuery.paddingOf(context).bottom),
                         children: [
                           if (slider != null) ...[const SizedBox(height: 10), slider],
+                          ?week,
                           // الأقسام تظهر بحركة ناعمة من تحت
                           for (final s in blocks)
                             Reveal(delay: 60 * (n++).clamp(0, 4), child: _section(context, s, hero, data.brands)),

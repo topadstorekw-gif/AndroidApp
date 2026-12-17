@@ -7,6 +7,7 @@ import 'core/api.dart';
 import 'core/auth.dart';
 import 'core/cart.dart';
 import 'core/config.dart';
+import 'core/crash_report.dart';
 import 'core/deep_links.dart';
 import 'core/i18n.dart';
 import 'core/library.dart';
@@ -32,6 +33,7 @@ import 'widgets/splash.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Api.instance.init();
+  CrashReport.init(); // أعطال التطبيق تُرسل للوحة التحكم
   await AppPrefs.instance.load(); // الوضع الليلي واللغة
   await CardDesigns.load(); // شكل بطاقة المنتج الذي اختاره المالك (آخر نسخة محفوظة)
   await AppFont.load(); // خط التطبيق الذي اختاره المالك
