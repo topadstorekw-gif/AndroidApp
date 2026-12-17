@@ -111,7 +111,7 @@ class _TrackOrderScreenState extends State<TrackOrderScreen> {
     return Scaffold(
       appBar: AppBar(title: Text(tr('تتبع طلبك'))),
       body: ListView(
-        padding: const EdgeInsets.all(12),
+        padding: EdgeInsets.symmetric(horizontal: wideSide(context, 720, 12), vertical: 12),
         children: [
           if (orders != null) ...[
             Row(

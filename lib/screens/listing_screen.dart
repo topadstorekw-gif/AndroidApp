@@ -172,7 +172,7 @@ class _ListingScreenState extends State<ListingScreen> {
             padding: EdgeInsets.fromLTRB(10, 10, 10, 10 + MediaQuery.paddingOf(context).bottom),
             sliver: SliverGrid(
               gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: MediaQuery.sizeOf(context).width >= 600 ? 3 : 2,
+                crossAxisCount: productColumns(MediaQuery.sizeOf(context).width),
                 mainAxisSpacing: 10,
                 crossAxisSpacing: 10,
                 childAspectRatio: 0.66,

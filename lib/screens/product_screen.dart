@@ -244,7 +244,7 @@ class _ProductScreenState extends State<ProductScreen> with SingleTickerProvider
           : NotificationListener<ScrollNotification>(
               onNotification: (n) {
                 if (n.depth == 0) {
-                  final c = n.metrics.pixels > MediaQuery.sizeOf(context).width / _ratio * 0.85;
+                  final c = n.metrics.pixels > _galleryHeight() * 0.85;
                   if (c != _compact) setState(() => _compact = c);
                 }
                 return false;
@@ -263,7 +263,13 @@ class _ProductScreenState extends State<ProductScreen> with SingleTickerProvider
     // Builder: مسافة الشريط السفلي تُقرأ من داخل الـ body (extendBody يضيفها لـ MediaQuery)
     return Builder(
       builder: (context) => ListView(
-        padding: EdgeInsets.only(bottom: 24 + MediaQuery.paddingOf(context).bottom),
+        // الآيباد: الصفحة بعرض 820 في الوسط (على الجوال كما هي)
+        padding: EdgeInsets.fromLTRB(
+          wideSide(context, 820),
+          0,
+          wideSide(context, 820),
+          24 + MediaQuery.paddingOf(context).bottom,
+        ),
         // كل الأقسام تُبنى مسبقاً حتى يعمل الانتقال للتقييمات من النجوم أعلى الصفحة
         scrollCacheExtent: const ScrollCacheExtent.pixels(50000),
         children: [
@@ -475,6 +481,14 @@ class _ProductScreenState extends State<ProductScreen> with SingleTickerProvider
   }
 
   /// المعرض بعرض الشاشة على أبيض (حتى في الليلي)، وعدّاد «1/5» بدل النقاط؛ أول صورة تستقبل صورة البطاقة (Hero)
+  /// ارتفاع المعرض حسب نسبة الصورة الأولى؛ على الشاشات الكبيرة (الآيباد) لا يتجاوز 55% من ارتفاع الشاشة
+  double _galleryHeight() {
+    final size = MediaQuery.sizeOf(context);
+    final w = size.width - 2 * wideSide(context, 820);
+    final h = w / _ratio;
+    return size.width >= 600 ? math.min(h, size.height * 0.55) : h;
+  }
+
   Widget _gallery(ProductDetail p) {
     final images = p.images.isEmpty ? [''] : p.images;
     final cur = _image.clamp(0, images.length - 1);
@@ -485,8 +499,8 @@ class _ProductScreenState extends State<ProductScreen> with SingleTickerProvider
         children: [
           Container(
             color: Colors.white,
-            child: AspectRatio(
-              aspectRatio: _ratio,
+            height: _galleryHeight(),
+            child: SizedBox.expand(
               child: Stack(
                 children: [
                   PageView.builder(
@@ -672,7 +686,7 @@ class _ProductScreenState extends State<ProductScreen> with SingleTickerProvider
       top: false,
       bottom: false, // مسافة أسفل الشاشة يأخذها الشريط السفلي تحته
       child: Container(
-        margin: const EdgeInsets.fromLTRB(12, 6, 12, 4),
+        margin: EdgeInsets.fromLTRB(wideSide(context, 820, 12), 6, wideSide(context, 820, 12), 4),
         padding: const EdgeInsets.all(6),
         decoration: BoxDecoration(
           color: AppColors.card,

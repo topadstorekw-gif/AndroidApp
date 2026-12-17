@@ -1,7 +1,7 @@
 name: topad
 description: "تطبيق متجر توباد"
 publish_to: 'none'
-version: 0.11.48+60
+version: 0.11.49+61
 
 environment:
   sdk: ^3.14.0

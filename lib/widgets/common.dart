@@ -158,7 +158,7 @@ class SkeletonGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final w = MediaQuery.sizeOf(context).width;
-    final cols = w >= 900 ? 4 : (w >= 600 ? 3 : 2);
+    final cols = productColumns(w);
     // الكرت أبيض، واللمعة على المربعات الرمادية داخله فقط
     Widget card() => Container(
       padding: const EdgeInsets.all(8),
@@ -802,4 +802,21 @@ class _AmazonButtonState extends State<AmazonButton> {
       ),
     );
   }
+}
+
+/// الآيباد والشاشات الكبيرة (0.11.49): عدد أعمدة شبكة المنتجات حسب العرض — جوال 2، آيباد 11 عمودي 4، آيباد 13 عمودي 5، الأفقي 5–6
+int productColumns(double width) => width >= 1250
+    ? 6
+    : width >= 1000
+    ? 5
+    : width >= 760
+    ? 4
+    : width >= 560
+    ? 3
+    : 2;
+
+/// حشوة جانبية تجعل المحتوى بعرض أقصاه [max] في وسط الشاشة الكبيرة (على الجوال ترجع [min])
+double wideSide(BuildContext context, double max, [double min = 0]) {
+  final extra = (MediaQuery.sizeOf(context).width - max) / 2;
+  return extra > min ? extra : min;
 }

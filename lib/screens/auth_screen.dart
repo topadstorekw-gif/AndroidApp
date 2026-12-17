@@ -47,7 +47,7 @@ class _AuthScreenState extends State<AuthScreen> {
       ),
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
+          padding: EdgeInsets.fromLTRB(wideSide(context, 560, 20), 20, wideSide(context, 560, 20), 32),
           children: [
             Center(
               child: ClipRRect(

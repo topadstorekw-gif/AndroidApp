@@ -383,7 +383,7 @@ class ProductGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final w = MediaQuery.sizeOf(context).width;
-    final cols = w >= 900 ? 4 : (w >= 600 ? 3 : 2);
+    final cols = productColumns(w);
     return GridView.builder(
       shrinkWrap: shrink,
       physics: shrink ? const NeverScrollableScrollPhysics() : null,

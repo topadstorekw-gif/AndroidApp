@@ -23,7 +23,7 @@ class Push {
   Push._();
 
   static final navigatorKey = GlobalKey<NavigatorState>();
-  static const version = '0.11.48';
+  static const version = '0.11.49';
   static const _prefsKey = 'push_config';
 
   static bool _started = false;

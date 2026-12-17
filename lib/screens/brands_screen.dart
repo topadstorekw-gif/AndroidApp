@@ -24,7 +24,7 @@ class BrandsScreen extends StatelessWidget {
           children: [
             LayoutBuilder(
               builder: (context, c) {
-                final cols = c.maxWidth >= 560 ? 4 : 3;
+                final cols = c.maxWidth >= 1000 ? 6 : (c.maxWidth >= 760 ? 5 : (c.maxWidth >= 560 ? 4 : 3));
                 const gap = 12.0;
                 final w = ((c.maxWidth - gap * (cols - 1)) / cols).floorToDouble();
                 return Wrap(

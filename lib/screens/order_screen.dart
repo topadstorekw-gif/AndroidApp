@@ -218,7 +218,7 @@ class _OrderScreenState extends State<OrderScreen> {
         ),
       ),
       body: ListView(
-        padding: const EdgeInsets.all(12),
+        padding: EdgeInsets.symmetric(horizontal: wideSide(context, 760, 12), vertical: 12),
         children: [
           if (justPlaced)
             _PlacedHeader(
@@ -505,7 +505,7 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
               child: Text(tr('لا توجد طلبات من هذا الجهاز بعد.'), style: TextStyle(color: AppColors.muted)),
             )
           : ListView.separated(
-              padding: const EdgeInsets.all(12),
+              padding: EdgeInsets.symmetric(horizontal: wideSide(context, 760, 12), vertical: 12),
               itemCount: orders.length,
               separatorBuilder: (_, _) => const SizedBox(height: 8),
               itemBuilder: (_, i) {

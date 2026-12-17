@@ -466,7 +466,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           : Form(
               key: _form,
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+                // الآيباد: المحتوى بعرض 720 في الوسط
+                padding: EdgeInsets.symmetric(horizontal: wideSide(context, 720, 12), vertical: 12),
                 children: [
                   DeliveryNotice(data: _notice, country: _country, cart: false, onExpired: _reloadNotice),
                   _accountBox(),
@@ -1017,7 +1018,12 @@ class _CheckoutBar extends StatelessWidget {
     final inset = MediaQuery.paddingOf(context).bottom;
     final dark = AppColors.dark;
     return Container(
-      padding: EdgeInsets.fromLTRB(16, 14, 16, max(14.0, inset + 4)),
+      padding: EdgeInsetsDirectional.fromSTEB(
+        wideSide(context, 720, 16),
+        14,
+        wideSide(context, 720, 16),
+        max(14.0, inset + 4),
+      ),
       decoration: BoxDecoration(
         color: AppColors.card,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),

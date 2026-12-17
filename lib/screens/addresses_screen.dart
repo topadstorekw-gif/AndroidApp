@@ -288,7 +288,7 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
       body: Form(
         key: _form,
         child: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: EdgeInsets.symmetric(horizontal: wideSide(context, 720, 16), vertical: 16),
           children: [
             Card(
               child: Padding(

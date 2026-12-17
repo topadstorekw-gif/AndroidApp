@@ -17,7 +17,7 @@ class FourGrid extends StatelessWidget {
   Widget build(BuildContext context) {
     final w = MediaQuery.sizeOf(context).width;
     return GridView.count(
-      crossAxisCount: w >= 700 ? 6 : 4,
+      crossAxisCount: w >= 1100 ? 8 : (w >= 700 ? 6 : 4), // الآيباد الأفقي 8 (0.11.49)
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
       padding: padding ?? const EdgeInsets.symmetric(horizontal: 12),

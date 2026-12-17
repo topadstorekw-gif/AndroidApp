@@ -110,7 +110,12 @@ class _CartScreenState extends State<CartScreen> {
               onAction: () => inTab ? openHomeTab(context) : Navigator.of(context).popUntil((r) => r.isFirst),
             )
           : ListView(
-              padding: EdgeInsets.fromLTRB(10, 10, 10, 10 + MediaQuery.paddingOf(context).bottom),
+              padding: EdgeInsets.fromLTRB(
+                wideSide(context, 760, 10),
+                10,
+                wideSide(context, 760, 10),
+                10 + MediaQuery.paddingOf(context).bottom,
+              ),
               children: [
                 notice,
                 for (final item in cart.items)
@@ -144,7 +149,7 @@ class _CartScreenState extends State<CartScreen> {
               ),
               child: SafeArea(
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
+                  padding: EdgeInsets.fromLTRB(wideSide(context, 760, 14), 12, wideSide(context, 760, 14), 10),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
