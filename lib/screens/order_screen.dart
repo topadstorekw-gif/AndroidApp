@@ -7,6 +7,8 @@ import '../core/local_store.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
 import '../widgets/common.dart';
+import '../widgets/confetti.dart';
+import '../widgets/delivery_feedback.dart';
 import '../widgets/order_extras.dart';
 import '../widgets/warranty.dart';
 import '../widgets/order_requests.dart';
@@ -236,6 +238,17 @@ class _OrderScreenState extends State<OrderScreen> {
             _RateOrderCard(count: left.length, onTap: () => openProduct(context, left.first, writeReview: true)),
             const SizedBox(height: 12),
           ],
+          // «كيف كانت تجربة التوصيل؟» 😊 😐 😞 (مرة واحدة بعد اكتمال الطلب، النتيجة في لوحة التحكم)
+          if (keys != null && o['delivery_feedback'] is Map)
+            if (DeliveryFeedbackCard.wanted(o['delivery_feedback'] as Map, status)) ...[
+              DeliveryFeedbackCard(
+                data: Map<String, dynamic>.from(o['delivery_feedback'] as Map),
+                n: keys.n,
+                k: keys.k,
+                onSaved: (x) => setState(() => _order = x),
+              ),
+              const SizedBox(height: 12),
+            ],
           Card(
             key: _statusKey,
             child: Padding(
@@ -571,6 +584,12 @@ class _PlacedHeaderState extends State<_PlacedHeader> with SingleTickerProviderS
   void initState() {
     super.initState();
     HapticFeedback.mediumImpact();
+    // احتفال 🎉 قصاصات ملوّنة مع ظهور ✓، واهتزاز ثانٍ خفيف (0.11.51)
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      showConfetti(context);
+      Future.delayed(const Duration(milliseconds: 260), HapticFeedback.lightImpact);
+    });
   }
 
   @override

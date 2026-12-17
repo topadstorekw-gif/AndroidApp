@@ -550,4 +550,11 @@ const Map<String, String> enStrings = {
   'كيف كان طلبك؟ قيّمه ⭐': 'How was your order? Rate it ⭐',
   'قيّم المنتج بضغطة وساعد غيرك يختار.': 'Rate the product in one tap and help others choose.',
   '{0} منتجات بانتظار تقييمك — ساعد غيرك يختار.': '{0} products waiting for your rating — help others choose.',
+  'ممتازة': 'Excellent',
+  'عادية': 'Okay',
+  'سيئة': 'Bad',
+  'شكراً لك! وصلنا تقييمك.': 'Thank you! We got your rating.',
+  'قيّمت تجربة التوصيل: {0} — شكراً لك!': 'You rated the delivery: {0} — thank you!',
+  'كيف كانت تجربة التوصيل؟': 'How was the delivery?',
+  'وش اللي ما عجبك؟ (اختياري)': 'What went wrong? (optional)',
 };
