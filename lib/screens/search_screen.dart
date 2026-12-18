@@ -13,6 +13,7 @@ import '../widgets/common.dart';
 import '../widgets/filter_sheet.dart';
 import '../widgets/listing_toolbar.dart';
 import '../widgets/product_card.dart';
+import '../widgets/search_suggest.dart';
 import '../widgets/voice_search.dart';
 import 'listing_screen.dart';
 import 'product_screen.dart';
@@ -48,6 +49,7 @@ class _SearchScreenState extends State<SearchScreen> {
   String _sugFor = '';
   List<Product> _sugProducts = [];
   List<Map<String, dynamic>> _sugCategories = [];
+  int _sugTotal = 0;
   List<String> _history = [];
 
   @override
@@ -55,6 +57,7 @@ class _SearchScreenState extends State<SearchScreen> {
     super.initState();
     ListingView.load();
     ListingView.list.addListener(_viewChanged);
+    SuggestDesigns.style.addListener(_viewChanged);
     SearchHistory.load().then((h) {
       if (mounted) setState(() => _history = h);
     });
@@ -68,6 +71,7 @@ class _SearchScreenState extends State<SearchScreen> {
   @override
   void dispose() {
     ListingView.list.removeListener(_viewChanged);
+    SuggestDesigns.style.removeListener(_viewChanged);
     _debounce?.cancel();
     _controller.dispose();
     _focus.dispose();
@@ -95,6 +99,7 @@ class _SearchScreenState extends State<SearchScreen> {
         _sugFor = q;
         _sugProducts = toList(r['products']).map(Product.fromJson).toList();
         _sugCategories = toList(r['categories']).take(3).toList();
+        _sugTotal = toI(r['total']);
       });
     } catch (_) {}
   }
@@ -403,6 +408,33 @@ class _SearchScreenState extends State<SearchScreen> {
     final low = text.toLowerCase();
     final past = _history.where((h) => h.toLowerCase().contains(low) && h.toLowerCase() != low).take(3).toList();
     final fresh = _sugFor.toLowerCase() == low;
+    final style = SuggestDesigns.style.value;
+    if (style > 0) {
+      // أشكال الاقتراحات من لوحة التحكم (0.11.60)
+      return SearchSuggestions(
+        style: style,
+        listMode: ListingView.list.value,
+        onView: ListingView.toggle,
+        d: SuggestData(
+          text: text,
+          past: past,
+          categories: fresh ? _sugCategories : const [],
+          products: fresh ? _sugProducts : const [],
+          total: fresh ? _sugTotal : 0,
+          loading: !fresh,
+          onSubmit: _submit,
+          onFill: _fill,
+          onCategory: (c) {
+            _remember(text);
+            openListing(context, ListingKind.category, toS(c['slug']), title: toS(c['name']));
+          },
+          onProduct: (p) {
+            _remember(text);
+            openProduct(context, p.slug, preview: p);
+          },
+        ),
+      );
+    }
     return ListView(
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       padding: EdgeInsets.only(top: 10, bottom: MediaQuery.paddingOf(context).bottom + 16),

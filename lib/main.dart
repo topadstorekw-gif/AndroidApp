@@ -29,6 +29,7 @@ import 'widgets/bottom_bar.dart';
 import 'widgets/listing_toolbar.dart';
 import 'widgets/card_designs.dart';
 import 'widgets/nav_designs.dart';
+import 'widgets/search_suggest.dart';
 import 'widgets/splash.dart';
 
 Future<void> main() async {
@@ -41,6 +42,7 @@ Future<void> main() async {
   await NavDesigns.load(); // شكل الشريط السفلي
   await CategoryDesigns.load(); // شكل صفحة الأقسام
   await ToolbarDesigns.load(); // شكل شريط البحث والتصفية في صفحات الأقسام
+  await SuggestDesigns.load(); // شكل اقتراحات البحث أثناء الكتابة
   await CardDesigns.loadGallery(); // تقليب صور المنتج داخل البطاقة (تشغيل/إيقاف من لوحة التحكم)
   await CardDesigns.loadLowStock(); // «آخر قطعة» شغّالة أو موقفة من إعدادات المتجر
   final cart = Cart();

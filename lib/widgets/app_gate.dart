@@ -13,6 +13,7 @@ import 'card_designs.dart';
 import '../screens/categories_designs.dart';
 import 'listing_toolbar.dart';
 import 'nav_designs.dart';
+import 'search_suggest.dart';
 import 'common.dart';
 
 /// بوابة التطبيق: تُفحص عند الفتح وعند الرجوع للتطبيق
@@ -76,6 +77,7 @@ class _AppGateState extends State<AppGate> with WidgetsBindingObserver {
       if (_app.containsKey('nav_style')) NavDesigns.set(toI(_app['nav_style']));
       if (_app.containsKey('cats_style')) CategoryDesigns.set(toI(_app['cats_style']));
       if (_app.containsKey('bar_style')) ToolbarDesigns.set(toI(_app['bar_style'])); // شريط البحث في الأقسام
+      if (_app.containsKey('suggest_style')) SuggestDesigns.set(toI(_app['suggest_style'])); // اقتراحات البحث
       // «آخر قطعة / آخر N قطع»: تظهر فقط إذا كانت شغّالة في إعدادات المتجر
       if (s.containsKey('low_stock')) CardDesigns.setLowStock(s['low_stock'] == true, toI(s['low_stock_max']));
       final v = Push.version;

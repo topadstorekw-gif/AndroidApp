@@ -606,4 +606,17 @@ const Map<String, String> enStrings = {
   'قائمة': 'List',
   'شبكة': 'Grid',
   'منتج': 'products',
+  // اقتراحات البحث (0.11.60)
+  'ابحث عن «{0}»': 'Search for “{0}”',
+  'احجز': 'Pre-order',
+  'اقتراحات سريعة': 'Quick suggestions',
+  'النتائج المقترحة': 'Suggested results',
+  'تصفح القسم': 'Browse category',
+  'عرض كل النتائج': 'See all results',
+  'عرض كل النتائج ({0})': 'See all results ({0})',
+  'غير متوفر': 'Unavailable',
+  'غير متوفر حالياً': 'Currently unavailable',
+  'متوفر في المخزون': 'In stock',
+  'منتجات مطابقة': 'Matching products',
+  'نفدت': 'Sold out',
 };
