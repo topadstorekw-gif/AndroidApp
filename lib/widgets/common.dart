@@ -214,7 +214,21 @@ class EmptyState extends StatelessWidget {
     this.action,
     this.onAction,
     this.color,
+    this.inline = false,
   });
+
+  /// بدون توسيط في الشاشة (فوق محتوى آخر، مثل «الأكثر مبيعاً» في السلة الفارغة)
+  final bool inline;
+
+  EmptyState compact() => EmptyState(
+    icon: icon,
+    title: title,
+    message: message,
+    action: action,
+    onAction: onAction,
+    color: color,
+    inline: true,
+  );
 
   final IconData icon;
   final String title;
@@ -226,63 +240,60 @@ class EmptyState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = color ?? AppColors.orange;
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(28),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 132,
-              height: 132,
+    final content = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 132,
+          height: 132,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [c.withValues(alpha: 0.18), c.withValues(alpha: 0.06)],
+            ),
+          ),
+          child: Center(
+            child: Container(
+              width: 84,
+              height: 84,
               decoration: BoxDecoration(
+                color: AppColors.card,
                 shape: BoxShape.circle,
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [c.withValues(alpha: 0.18), c.withValues(alpha: 0.06)],
-                ),
+                boxShadow: [BoxShadow(color: c.withValues(alpha: 0.18), blurRadius: 18, offset: const Offset(0, 6))],
               ),
-              child: Center(
-                child: Container(
-                  width: 84,
-                  height: 84,
-                  decoration: BoxDecoration(
-                    color: AppColors.card,
-                    shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(color: c.withValues(alpha: 0.18), blurRadius: 18, offset: const Offset(0, 6)),
-                    ],
-                  ),
-                  child: Icon(icon, size: 40, color: c),
-                ),
-              ),
+              child: Icon(icon, size: 40, color: c),
             ),
-            const SizedBox(height: 18),
-            Text(
-              title,
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
-            ),
-            if (message != null) ...[
-              const SizedBox(height: 6),
-              Text(
-                message!,
-                textAlign: TextAlign.center,
-                style: TextStyle(color: AppColors.muted, height: 1.5),
-              ),
-            ],
-            if (action != null && onAction != null) ...[
-              const SizedBox(height: 20),
-              FilledButton(
-                style: FilledButton.styleFrom(minimumSize: const Size(190, 48), shape: const StadiumBorder()),
-                onPressed: onAction,
-                child: Text(action!, style: const TextStyle(fontWeight: FontWeight.w700)),
-              ),
-            ],
-          ],
+          ),
         ),
-      ),
+        const SizedBox(height: 18),
+        Text(
+          title,
+          textAlign: TextAlign.center,
+          style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
+        ),
+        if (message != null) ...[
+          const SizedBox(height: 6),
+          Text(
+            message!,
+            textAlign: TextAlign.center,
+            style: TextStyle(color: AppColors.muted, height: 1.5),
+          ),
+        ],
+        if (action != null && onAction != null) ...[
+          const SizedBox(height: 20),
+          FilledButton(
+            style: FilledButton.styleFrom(minimumSize: const Size(190, 48), shape: const StadiumBorder()),
+            onPressed: onAction,
+            child: Text(action!, style: const TextStyle(fontWeight: FontWeight.w700)),
+          ),
+        ],
+      ],
+    );
+    if (inline) return Padding(padding: const EdgeInsets.fromLTRB(28, 28, 28, 8), child: content);
+    return Center(
+      child: SingleChildScrollView(padding: const EdgeInsets.all(28), child: content),
     );
   }
 }

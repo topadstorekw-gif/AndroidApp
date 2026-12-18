@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/cart.dart';
 import '../core/i18n.dart';
@@ -370,6 +371,194 @@ class _AddButtonState extends State<_AddButton> with SingleTickerProviderStateMi
         ),
       ),
     );
+  }
+}
+
+/// عرض «قائمة» في صفحات الأقسام (0.11.56): صف لكل منتج — الصورة جهة البداية، والاسم أطول (3 أسطر) والعلامة والسعر وزر السلة بجانبها
+class ProductRow extends StatefulWidget {
+  const ProductRow({super.key, required this.product});
+
+  final Product product;
+
+  @override
+  State<ProductRow> createState() => _ProductRowState();
+}
+
+class _ProductRowState extends State<ProductRow> {
+  final _tag = Object();
+  bool _down = false;
+
+  void _press(bool v) {
+    if (_down != v) setState(() => _down = v);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = widget.product;
+    return CardScope(
+      tag: _tag,
+      child: Listener(
+        onPointerDown: (_) => _press(true),
+        onPointerUp: (_) => _press(false),
+        onPointerCancel: (_) => _press(false),
+        child: AnimatedScale(
+          scale: _down ? 0.985 : 1,
+          duration: const Duration(milliseconds: 120),
+          child: Material(
+            color: AppColors.card,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+              side: BorderSide(color: AppColors.dark ? const Color(0xFF2D3540) : const Color(0xFFE3E6E6)),
+            ),
+            elevation: 1,
+            shadowColor: const Color(0x1A000000),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () => openProduct(context, p.slug, preview: p, heroTag: _tag),
+              child: Padding(
+                padding: const EdgeInsets.all(8),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SizedBox(
+                      width: 112,
+                      height: 112,
+                      child: Stack(
+                        children: [
+                          Positioned.fill(child: CardImage(p, pad: 6)),
+                          if (p.onSale)
+                            PositionedDirectional(
+                              top: 5,
+                              start: 5,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: AppColors.sale,
+                                  borderRadius: BorderRadius.circular(20),
+                                ),
+                                child: Text(
+                                  tr('خصم {0}%', ['${p.discountPercent}']),
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w700,
+                                    height: 1.2,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          if (p.isPreorder)
+                            PositionedDirectional(
+                              bottom: 5,
+                              start: 5,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: AppColors.warn,
+                                  borderRadius: BorderRadius.circular(20),
+                                ),
+                                child: Text(
+                                  tr('حجز مسبق'),
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          PositionedDirectional(top: 2, end: 2, child: FavoriteButton(product: p, size: 28)),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 112),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  p.name,
+                                  maxLines: 3,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, height: 1.4),
+                                ),
+                                if (p.brand.isNotEmpty)
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 2),
+                                    child: Text(
+                                      p.brand,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 11.5,
+                                        color: AppColors.muted,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                            const SizedBox(height: 6),
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                Expanded(child: _CardPrice(product: p)),
+                                if (p.canBuy)
+                                  _AddButton(product: p)
+                                else
+                                  Text(
+                                    tr('نفدت الكمية'),
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                      color: Color(0xFFCC0C39),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// طريقة عرض صفحات الأقسام: شبكة أو قائمة — يختارها العميل وتُحفظ في الجهاز (0.11.56)
+class ListingView {
+  ListingView._();
+
+  static final list = ValueNotifier<bool>(false);
+  static bool _loaded = false;
+
+  static Future<void> load() async {
+    if (_loaded) return;
+    _loaded = true;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      list.value = prefs.getBool('listing_list_v1') ?? false;
+    } catch (_) {}
+  }
+
+  static Future<void> toggle() async {
+    list.value = !list.value;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool('listing_list_v1', list.value);
+    } catch (_) {}
   }
 }
 

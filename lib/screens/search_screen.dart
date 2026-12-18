@@ -241,7 +241,14 @@ class _SearchScreenState extends State<SearchScreen> {
         ),
         actions: const [SizedBox(width: 14)],
       ),
-      body: _body(),
+      // الشريط السفلي يختفي أثناء النزول (0.11.56)
+      body: NotificationListener<ScrollNotification>(
+        onNotification: (n) {
+          NavAutoHide.onScroll(n);
+          return false;
+        },
+        child: _body(),
+      ),
       bottomNavigationBar: const ShellNavBar(), // الشريط السفلي يبقى ظاهراً (طلب المالك)
     );
   }

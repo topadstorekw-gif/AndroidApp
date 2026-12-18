@@ -44,7 +44,10 @@ List<BottomItem> shellItems(int cartCount, {GlobalKey? flyKey}) => [
 /// الشريط السفلي داخل صفحة تُفتح فوق التبويبات (صفحة المنتج) حتى لا يختفي: نفس الشكل المختار من اللوحة،
 /// والضغط على أي تبويب يرجع للشاشة الرئيسية على هذا التبويب
 class ShellNavBar extends StatefulWidget {
-  const ShellNavBar({super.key});
+  const ShellNavBar({super.key, this.collapse = false});
+
+  /// صفحة المنتج: عند الإخفاء تنزل أزرار الشراء مكان الشريط
+  final bool collapse;
 
   @override
   State<ShellNavBar> createState() => _ShellNavBarState();
@@ -54,20 +57,98 @@ class _ShellNavBarState extends State<ShellNavBar> {
   final _flyKey = GlobalKey(debugLabel: 'cart-tab-inner');
 
   @override
+  void initState() {
+    super.initState();
+    NavAutoHide.showLater(); // كل صفحة جديدة تبدأ والشريط ظاهر
+  }
+
+  @override
+  void dispose() {
+    NavAutoHide.showLater(); // والرجوع للصفحة السابقة كذلك
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final count = context.select<Cart, int>((c) => c.count);
-    return ValueListenableBuilder<int>(
-      valueListenable: shellTab,
-      builder: (context, tab, _) => AppBottomBar(
-        index: tab,
-        items: shellItems(count, flyKey: _flyKey),
-        onTap: (i) {
-          Navigator.of(context).popUntil((r) => r.isFirst);
-          shellTab.value = i;
-        },
+    return AutoHideNav(
+      collapse: widget.collapse,
+      child: ValueListenableBuilder<int>(
+        valueListenable: shellTab,
+        builder: (context, tab, _) => AppBottomBar(
+          index: tab,
+          items: shellItems(count, flyKey: _flyKey),
+          onTap: (i) {
+            Navigator.of(context).popUntil((r) => r.isFirst);
+            shellTab.value = i;
+          },
+        ),
       ),
     );
   }
+}
+
+/// الشريط السفلي يختفي أثناء النزول في الصفحة ويرجع أول ما يطلع العميل لفوق أو يوصل لأول الصفحة (0.11.56)
+class NavAutoHide {
+  NavAutoHide._();
+
+  static final hidden = ValueNotifier<bool>(false);
+  static double _acc = 0;
+
+  static void show() {
+    _acc = 0;
+    hidden.value = false;
+  }
+
+  /// بعد انتهاء الإطار الحالي (من initState/dispose لا يجوز تغيير القيمة مباشرة)
+  static void showLater() => WidgetsBinding.instance.addPostFrameCallback((_) => show());
+
+  /// يُستدعى من NotificationListener للقائمة الرئيسية في الصفحة (التمرير العمودي فقط)
+  static void onScroll(ScrollNotification n) {
+    if (n is! ScrollUpdateNotification || n.depth != 0 || n.metrics.axis != Axis.vertical) return;
+    final m = n.metrics;
+    if (m.pixels <= m.minScrollExtent + 4) return show();
+    // الارتداد بعد آخر الصفحة لا يحسب، والصفحات القصيرة لا يختفي فيها الشريط
+    if (m.pixels > m.maxScrollExtent || m.maxScrollExtent - m.minScrollExtent < 120) return;
+    final d = n.scrollDelta ?? 0;
+    if (d == 0) return;
+    if ((d > 0) != (_acc > 0)) _acc = 0;
+    _acc += d;
+    if (_acc > 24) {
+      hidden.value = true;
+    } else if (_acc < -24) {
+      hidden.value = false;
+    }
+  }
+}
+
+/// ينزّل الشريط لتحت عند الإخفاء. `collapse`: يأخذ مكانه معه (صفحة المنتج: أزرار الشراء تنزل مكانه)،
+/// وبدونه ينزل فقط والمحتوى خلفه كما هو
+class AutoHideNav extends StatelessWidget {
+  const AutoHideNav({super.key, required this.child, this.collapse = false});
+
+  final Widget child;
+  final bool collapse;
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<bool>(
+    valueListenable: NavAutoHide.hidden,
+    builder: (context, hidden, child) => TweenAnimationBuilder<double>(
+      tween: Tween(end: hidden ? 1 : 0),
+      duration: const Duration(milliseconds: 240),
+      curve: Curves.easeOutCubic,
+      child: child,
+      builder: (context, t, child) => IgnorePointer(
+        ignoring: t > 0.5,
+        child: collapse
+            ? ClipRect(
+                child: Align(alignment: Alignment.topCenter, heightFactor: 1 - t, child: child),
+              )
+            : FractionalTranslation(translation: Offset(0, t * 1.15), child: child),
+      ),
+    ),
+    child: child,
+  );
 }
 
 /// الشريط السفلي العائم: كبسولة بظل ترتفع عن أسفل الشاشة، والتبويب المختار أيقونته داخل كبسولة صفراء متدرّجة

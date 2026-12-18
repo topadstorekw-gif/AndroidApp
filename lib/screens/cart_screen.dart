@@ -11,6 +11,7 @@ import '../core/theme.dart';
 import '../widgets/share_list.dart';
 import '../widgets/common.dart';
 import '../widgets/discount_widgets.dart';
+import '../widgets/empty_picks.dart';
 import 'checkout_screen.dart';
 import 'product_screen.dart';
 
@@ -106,12 +107,15 @@ class _CartScreenState extends State<CartScreen> {
         ],
       ),
       body: cart.isEmpty
-          ? EmptyState(
-              icon: Icons.shopping_cart_outlined,
-              title: tr('سلتك فارغة'),
-              message: tr('تصفّح المنتجات وأضف ما يعجبك.'),
-              action: tr('تسوق الآن'),
-              onAction: () => inTab ? openHomeTab(context) : Navigator.of(context).popUntil((r) => r.isFirst),
+          // السلة الفارغة: الرسالة و«الأكثر مبيعاً» تحتها (0.11.56)
+          ? EmptyWithBestSellers(
+              empty: EmptyState(
+                icon: Icons.shopping_cart_outlined,
+                title: tr('سلتك فارغة'),
+                message: tr('تصفّح المنتجات وأضف ما يعجبك.'),
+                action: tr('تسوق الآن'),
+                onAction: () => inTab ? openHomeTab(context) : Navigator.of(context).popUntil((r) => r.isFirst),
+              ),
             )
           : ListView(
               padding: EdgeInsets.fromLTRB(

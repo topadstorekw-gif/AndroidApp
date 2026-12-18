@@ -592,4 +592,11 @@ const Map<String, String> enStrings = {
   'لا يوجد حساب بهذا الرقم. افتح حسابك الآن.': 'No account with this number. Create your account now.',
   'تقييماتك للمنتجات ورد المتجر': 'Your product reviews and store replies',
   'أسئلتك عن المنتجات وجواب المتجر': 'Your product questions and store answers',
+  'عرض شبكة': 'Grid view',
+  'عرض قائمة': 'List view',
+  'ابحث في هذه الصفحة': 'Search this page',
+  'ابحث في {0}': 'Search in {0}',
+  'جرّب كلمة ثانية أو امسح البحث.': 'Try another word or clear the search.',
+  'مسح البحث': 'Clear search',
+  'الأكثر مبيعاً': 'Best sellers',
 };

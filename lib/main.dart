@@ -134,6 +134,7 @@ class _ShellState extends State<Shell> {
   final _visited = <int>{0};
 
   void _onTab() {
+    NavAutoHide.show(); // تغيير التبويب يرجع الشريط السفلي
     if (mounted) setState(() => _visited.add(shellTab.value));
   }
 
@@ -209,15 +210,24 @@ class _ShellState extends State<Shell> {
       },
       child: Scaffold(
         extendBody: true, // الصفحات تمتد خلف الشريط العائم (بدون خلفية رمادية)
-        body: IndexedStack(
-          index: _tab,
-          // HeroMode: صورة المنتج (Hero) لا تطير لتبويب مخفي عند الرجوع/تغيير التبويب (كانت تومض فوق الصفحة)
-          children: [
-            for (var i = 0; i < _pages.length; i++)
-              HeroMode(enabled: i == _tab, child: _visited.contains(i) ? _pages[i] : const SizedBox()),
-          ],
+        // الشريط السفلي يختفي أثناء النزول (ما عدا السلة: ملخصها ملتصق بالشريط)
+        body: NotificationListener<ScrollNotification>(
+          onNotification: (n) {
+            if (_tab != _cartTab) NavAutoHide.onScroll(n);
+            return false;
+          },
+          child: IndexedStack(
+            index: _tab,
+            // HeroMode: صورة المنتج (Hero) لا تطير لتبويب مخفي عند الرجوع/تغيير التبويب (كانت تومض فوق الصفحة)
+            children: [
+              for (var i = 0; i < _pages.length; i++)
+                HeroMode(enabled: i == _tab, child: _visited.contains(i) ? _pages[i] : const SizedBox()),
+            ],
+          ),
         ),
-        bottomNavigationBar: AppBottomBar(index: _tab, onTap: (i) => shellTab.value = i, items: shellItems(count)),
+        bottomNavigationBar: AutoHideNav(
+          child: AppBottomBar(index: _tab, onTap: (i) => shellTab.value = i, items: shellItems(count)),
+        ),
       ),
     );
   }

@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/i18n.dart';
@@ -54,7 +55,19 @@ class ProductFilter {
 
 /// شريط: عدد المنتجات + زر «تصفية» + الترتيب
 class FilterBar extends StatelessWidget {
-  const FilterBar({super.key, required this.count, required this.filter, required this.all, required this.onChanged});
+  const FilterBar({
+    super.key,
+    required this.count,
+    required this.filter,
+    required this.all,
+    required this.onChanged,
+    this.listMode,
+    this.onView,
+  });
+
+  /// شبكة أو قائمة (صفحات الأقسام فقط، 0.11.56): null = بدون زر
+  final bool? listMode;
+  final VoidCallback? onView;
 
   final int count;
   final ProductFilter filter;
@@ -96,10 +109,52 @@ class FilterBar extends StatelessWidget {
               child: Row(children: [const Icon(Icons.sort, size: 20), const SizedBox(width: 4), Text(tr('ترتيب'))]),
             ),
           ),
+          if (listMode != null && onView != null) ...[
+            const SizedBox(width: 4),
+            _ViewToggle(list: listMode!, onTap: onView!),
+          ],
         ],
       ),
     );
   }
+}
+
+/// زر تبديل العرض: يظهر شكل العرض الثاني (القائمة وهو شبكة، والشبكة وهو قائمة)
+class _ViewToggle extends StatelessWidget {
+  const _ViewToggle({required this.list, required this.onTap});
+
+  final bool list;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+    message: list ? tr('عرض شبكة') : tr('عرض قائمة'),
+    child: Material(
+      color: AppColors.soft,
+      shape: CircleBorder(side: BorderSide(color: AppColors.border)),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () {
+          HapticFeedback.selectionClick();
+          onTap();
+        },
+        child: SizedBox(
+          width: 38,
+          height: 38,
+          child: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 200),
+            transitionBuilder: (c, a) => ScaleTransition(scale: a, child: c),
+            child: Icon(
+              list ? Icons.grid_view_rounded : Icons.view_agenda_outlined,
+              key: ValueKey(list),
+              size: 19,
+              color: AppColors.text,
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 /// يرجع true إذا طُبّقت التصفية

@@ -243,6 +243,7 @@ class _ProductScreenState extends State<ProductScreen> with SingleTickerProvider
                   ))
           : NotificationListener<ScrollNotification>(
               onNotification: (n) {
+                NavAutoHide.onScroll(n); // الشريط السفلي يختفي أثناء النزول (0.11.56)
                 if (n.depth == 0) {
                   final c = n.metrics.pixels > _galleryHeight() * 0.85;
                   if (c != _compact) setState(() => _compact = c);
@@ -254,7 +255,21 @@ class _ProductScreenState extends State<ProductScreen> with SingleTickerProvider
       // أزرار الشراء فوق الشريط السفلي (الشريط يبقى ظاهراً في صفحة المنتج — طلب المالك)
       bottomNavigationBar: Column(
         mainAxisSize: MainAxisSize.min,
-        children: [if (p != null) _bottomBar(p), const ShellNavBar()],
+        children: [
+          if (p != null)
+            // لما ينزل الشريط السفلي (0.11.56) تنزل أزرار الشراء مكانه وتبتعد عن حافة الجوال السفلية
+            ValueListenableBuilder<bool>(
+              valueListenable: NavAutoHide.hidden,
+              builder: (context, hidden, child) => AnimatedPadding(
+                duration: const Duration(milliseconds: 240),
+                curve: Curves.easeOutCubic,
+                padding: EdgeInsets.only(bottom: hidden ? MediaQuery.paddingOf(context).bottom + 8 : 0),
+                child: child,
+              ),
+              child: _bottomBar(p),
+            ),
+          const ShellNavBar(collapse: true),
+        ],
       ),
     );
   }
