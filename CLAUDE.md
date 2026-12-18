@@ -557,6 +557,8 @@
   (يصل المالك بريد «null null has revoked your certificate» مع كل رفع — طبيعي)؛ p12 لازم بتشفير 3DES/SHA1 (security في ماك يرفض AES).
   **أول رفع ناجح على TestFlight: 1.0.0 (76)، 18 ديسمبر، run 50354120896 على macos-15-intel.** Firebase: المشروع king-future-e2f06 (الملفات الثلاثة في اللوحة، APNs dev+prod).
   المالك طلب: إذا فشل رفع TestFlight لا تُعِد المحاولة حتى يقول.
+  **إشعارات الآيفون تعمل (18 ديسمبر، جُرّبت على جوال المالك من TestFlight).** خطأ «Invalid APNs credential» كان لأن مفتاح APNs الأول Environment = Sandbox فقط؛
+  الحل مفتاح جديد «Sandbox & Production» مرفوع في Firebase (development + production). مجموعة TestFlight الداخلية بتوزيع تلقائي (كل رفع يصل للمالك).
 
 ## تصاميم مرفوضة (لا تقترحها مرة ثانية)
 - «جيمنج» داكن بنفسجي (رفضه: «غير مناسب»).
