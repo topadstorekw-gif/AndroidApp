@@ -31,13 +31,14 @@ class ToolbarDesigns {
   }
 }
 
-/// الشريط نفسه: مربع البحث داخل القسم + عدد المنتجات + التصفية + الترتيب + شبكة/قائمة
+/// الشريط نفسه: مربع البحث داخل القسم + عدد المنتجات + التصفية + الترتيب + شبكة/قائمة.
+/// في صفحة البحث (0.11.59) بدون مربع البحث (`controller: null`) لأن البحث في الأعلى، ونفس الشكل المختار للباقي.
 class ListingToolbar extends StatelessWidget {
   const ListingToolbar({
     super.key,
     required this.style,
-    required this.controller,
-    required this.hint,
+    this.controller,
+    this.hint = '',
     required this.count,
     required this.filter,
     required this.all,
@@ -47,7 +48,7 @@ class ListingToolbar extends StatelessWidget {
   });
 
   final int style;
-  final TextEditingController controller;
+  final TextEditingController? controller;
   final String hint;
   final int count;
   final ProductFilter filter;
@@ -61,6 +62,8 @@ class ListingToolbar extends StatelessWidget {
   }
 
   void _sort(BuildContext context) => showSortSheet(context, filter, onChanged);
+
+  bool get _search => controller != null;
 
   @override
   Widget build(BuildContext context) {
@@ -83,29 +86,30 @@ class ListingToolbar extends StatelessWidget {
   // ───────── 0) الأساسي (0.11.56): مربع بحث كبسولة، وتحته العدد + «تصفية» + «ترتيب» + زر العرض
   Widget _classic(BuildContext context) => Column(
     children: [
-      Padding(
-        padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
-        child: Container(
-          height: 44,
-          decoration: BoxDecoration(
-            color: AppColors.card,
-            borderRadius: BorderRadius.circular(22),
-            border: Border.all(color: AppColors.dark ? AppColors.border : const Color(0xFFE6E8EB)),
-            boxShadow: AppColors.dark
-                ? null
-                : const [BoxShadow(color: Color(0x0F000000), blurRadius: 10, offset: Offset(0, 3))],
-          ),
-          child: Row(
-            children: [
-              const SizedBox(width: 14),
-              Icon(Icons.search_rounded, size: 21, color: AppColors.muted),
-              const SizedBox(width: 8),
-              Expanded(child: _field(hint)),
-              _clear(),
-            ],
+      if (_search)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+          child: Container(
+            height: 44,
+            decoration: BoxDecoration(
+              color: AppColors.card,
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(color: AppColors.dark ? AppColors.border : const Color(0xFFE6E8EB)),
+              boxShadow: AppColors.dark
+                  ? null
+                  : const [BoxShadow(color: Color(0x0F000000), blurRadius: 10, offset: Offset(0, 3))],
+            ),
+            child: Row(
+              children: [
+                const SizedBox(width: 14),
+                Icon(Icons.search_rounded, size: 21, color: AppColors.muted),
+                const SizedBox(width: 8),
+                Expanded(child: _field(hint)),
+                _clear(),
+              ],
+            ),
           ),
         ),
-      ),
       FilterBar(count: count, filter: filter, all: all, onChanged: onChanged, listMode: listMode, onView: onView),
     ],
   );
@@ -115,48 +119,28 @@ class ListingToolbar extends StatelessWidget {
     padding: const EdgeInsets.fromLTRB(12, 12, 12, 2),
     child: Column(
       children: [
-        Container(
-          height: 52,
-          decoration: BoxDecoration(
-            color: AppColors.card,
-            borderRadius: BorderRadius.circular(26),
-            border: Border.all(color: AppColors.dark ? AppColors.border : const Color(0xFFE6E8EB)),
-            boxShadow: AppShadow.soft,
+        if (_search) ...[
+          Container(
+            height: 52,
+            decoration: BoxDecoration(
+              color: AppColors.card,
+              borderRadius: BorderRadius.circular(26),
+              border: Border.all(color: AppColors.dark ? AppColors.border : const Color(0xFFE6E8EB)),
+              boxShadow: AppShadow.soft,
+            ),
+            child: Row(
+              children: [
+                const SizedBox(width: 16),
+                Icon(Icons.search_rounded, size: 22, color: AppColors.muted),
+                const SizedBox(width: 8),
+                Expanded(child: _field(hint)),
+                _clear(),
+                Padding(padding: const EdgeInsetsDirectional.only(end: 6), child: _yellowFilter(context, 40)),
+              ],
+            ),
           ),
-          child: Row(
-            children: [
-              const SizedBox(width: 16),
-              Icon(Icons.search_rounded, size: 22, color: AppColors.muted),
-              const SizedBox(width: 8),
-              Expanded(child: _field(hint)),
-              _clear(),
-              Padding(
-                padding: const EdgeInsetsDirectional.only(end: 6),
-                child: _Badge(
-                  n: filter.activeCount,
-                  child: _Tap(
-                    onTap: () => _filter(context),
-                    child: Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        gradient: const LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [Color(0xFFFFE14D), Color(0xFFFFD814)],
-                        ),
-                        border: Border.all(color: const Color(0xFFF2C200)),
-                      ),
-                      child: const Icon(Icons.tune_rounded, size: 20, color: Color(0xFF0F1111)),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
+          const SizedBox(height: 12),
+        ],
         Row(
           children: [
             const SizedBox(width: 4),
@@ -183,11 +167,34 @@ class ListingToolbar extends StatelessWidget {
                 ),
               ),
             ),
+            if (!_search) ...[const SizedBox(width: 8), _yellowFilter(context, 38)],
             const SizedBox(width: 8),
             _Segmented(list: listMode, onView: onView),
           ],
         ),
       ],
+    ),
+  );
+
+  /// زر التصفية الأصفر الدائري (بشارة العدد)
+  Widget _yellowFilter(BuildContext context, double size) => _Badge(
+    n: filter.activeCount,
+    child: _Tap(
+      onTap: () => _filter(context),
+      child: Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFFFFE14D), Color(0xFFFFD814)],
+          ),
+          border: Border.all(color: const Color(0xFFF2C200)),
+        ),
+        child: const Icon(Icons.tune_rounded, size: 20, color: Color(0xFF0F1111)),
+      ),
     ),
   );
 
@@ -210,23 +217,25 @@ class ListingToolbar extends StatelessWidget {
             ),
             child: Column(
               children: [
-                Container(
-                  height: 46,
-                  decoration: BoxDecoration(
-                    color: AppColors.dark ? AppColors.soft : const Color(0xFFF2F3F5),
-                    borderRadius: BorderRadius.circular(14),
+                if (_search) ...[
+                  Container(
+                    height: 46,
+                    decoration: BoxDecoration(
+                      color: AppColors.dark ? AppColors.soft : const Color(0xFFF2F3F5),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Row(
+                      children: [
+                        const SizedBox(width: 12),
+                        Icon(Icons.search_rounded, size: 21, color: AppColors.muted),
+                        const SizedBox(width: 8),
+                        Expanded(child: _field(hint)),
+                        _clear(),
+                      ],
+                    ),
                   ),
-                  child: Row(
-                    children: [
-                      const SizedBox(width: 12),
-                      Icon(Icons.search_rounded, size: 21, color: AppColors.muted),
-                      const SizedBox(width: 8),
-                      Expanded(child: _field(hint)),
-                      _clear(),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 4),
+                  const SizedBox(height: 4),
+                ],
                 SizedBox(
                   height: 44,
                   child: Row(
@@ -286,61 +295,46 @@ class ListingToolbar extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Container(
-                    height: 48,
-                    decoration: BoxDecoration(
-                      color: AppColors.card,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: dark ? AppColors.border : const Color(0xFFE3E6E8), width: 1.2),
-                    ),
-                    child: Row(
-                      children: [
-                        const SizedBox(width: 12),
-                        Icon(Icons.search_rounded, size: 21, color: AppColors.muted),
-                        const SizedBox(width: 8),
-                        Expanded(child: _field(hint)),
-                        _clear(),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                _Badge(
-                  n: filter.activeCount,
-                  child: _Tap(
-                    onTap: () => _filter(context),
+          if (_search) ...[
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Row(
+                children: [
+                  Expanded(
                     child: Container(
-                      width: 48,
                       height: 48,
                       decoration: BoxDecoration(
+                        color: AppColors.card,
                         borderRadius: BorderRadius.circular(14),
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: dark
-                              ? const [Color(0xFFFFE066), Color(0xFFFFC107)]
-                              : const [Color(0xFF2A3442), Color(0xFF131921)],
-                        ),
+                        border: Border.all(color: dark ? AppColors.border : const Color(0xFFE3E6E8), width: 1.2),
                       ),
-                      child: Icon(Icons.tune_rounded, size: 21, color: dark ? const Color(0xFF131921) : Colors.white),
+                      child: Row(
+                        children: [
+                          const SizedBox(width: 12),
+                          Icon(Icons.search_rounded, size: 21, color: AppColors.muted),
+                          const SizedBox(width: 8),
+                          Expanded(child: _field(hint)),
+                          _clear(),
+                        ],
+                      ),
                     ),
                   ),
-                ),
-              ],
+                  const SizedBox(width: 8),
+                  _darkFilter(context, 48),
+                ],
+              ),
             ),
-          ),
-          const SizedBox(height: 10),
+            const SizedBox(height: 10),
+          ],
           SizedBox(
             height: 36,
             child: ListView(
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 12),
               children: [
+                // صفحة البحث: زر التصفية أول الرقائق (لا يوجد صف بحث)
+                if (!_search)
+                  Padding(padding: const EdgeInsetsDirectional.only(end: 6), child: _darkFilter(context, 36)),
                 for (final s in SortBy.values)
                   Padding(
                     padding: const EdgeInsetsDirectional.only(end: 6),
@@ -409,6 +403,36 @@ class ListingToolbar extends StatelessWidget {
     );
   }
 
+  /// زر التصفية المربع الداكن (الأصفر بالليلي) بشارة العدد
+  Widget _darkFilter(BuildContext context, double size) {
+    final dark = AppColors.dark;
+    return _Badge(
+      n: filter.activeCount,
+      child: _Tap(
+        onTap: () => _filter(context),
+        child: Container(
+          width: size,
+          height: size,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(size * 0.29),
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: dark
+                  ? const [Color(0xFFFFE066), Color(0xFFFFC107)]
+                  : const [Color(0xFF2A3442), Color(0xFF131921)],
+            ),
+          ),
+          child: Icon(
+            Icons.tune_rounded,
+            size: size < 40 ? 18 : 21,
+            color: dark ? const Color(0xFF131921) : Colors.white,
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _countText() => Text.rich(
     TextSpan(
       children: [
@@ -425,7 +449,7 @@ class ListingToolbar extends StatelessWidget {
   );
 
   Widget _field(String hint) => TextField(
-    controller: controller,
+    controller: controller!,
     textInputAction: TextInputAction.search,
     style: TextStyle(fontSize: 14.5, color: AppColors.text),
     decoration: InputDecoration(
@@ -441,14 +465,14 @@ class ListingToolbar extends StatelessWidget {
   );
 
   Widget _clear() => ValueListenableBuilder<TextEditingValue>(
-    valueListenable: controller,
+    valueListenable: controller!,
     builder: (context, v, _) => v.text.isEmpty
         ? const SizedBox(width: 8)
         : IconButton(
             tooltip: tr('مسح'),
             visualDensity: VisualDensity.compact,
             icon: Icon(Icons.cancel_rounded, size: 19, color: AppColors.muted),
-            onPressed: controller.clear,
+            onPressed: controller!.clear,
           ),
   );
 }

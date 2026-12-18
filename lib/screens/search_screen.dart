@@ -11,6 +11,7 @@ import '../core/theme.dart';
 import '../widgets/bottom_bar.dart';
 import '../widgets/common.dart';
 import '../widgets/filter_sheet.dart';
+import '../widgets/listing_toolbar.dart';
 import '../widgets/product_card.dart';
 import '../widgets/voice_search.dart';
 import 'listing_screen.dart';
@@ -52,6 +53,8 @@ class _SearchScreenState extends State<SearchScreen> {
   @override
   void initState() {
     super.initState();
+    ListingView.load();
+    ListingView.list.addListener(_viewChanged);
     SearchHistory.load().then((h) {
       if (mounted) setState(() => _history = h);
     });
@@ -64,10 +67,15 @@ class _SearchScreenState extends State<SearchScreen> {
 
   @override
   void dispose() {
+    ListingView.list.removeListener(_viewChanged);
     _debounce?.cancel();
     _controller.dispose();
     _focus.dispose();
     super.dispose();
+  }
+
+  void _viewChanged() {
+    if (mounted) setState(() {});
   }
 
   void _onChanged(String v) {
@@ -268,7 +276,11 @@ class _SearchScreenState extends State<SearchScreen> {
         color: AppColors.link,
       );
     }
+    final shown = _filter.apply(_products);
+    final listMode = ListingView.list.value;
+    final side = wideSide(context, 760, 10);
     return ListView(
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       children: [
         if (_loading) LinearProgressIndicator(color: AppColors.orange, minHeight: 2),
         if (_categories.isNotEmpty)
@@ -287,13 +299,33 @@ class _SearchScreenState extends State<SearchScreen> {
               ],
             ),
           ),
-        FilterBar(
-          count: _filter.apply(_products).length,
-          filter: _filter,
-          all: _products,
-          onChanged: () => setState(() {}),
+        // نفس شكل شريط التصفية/الترتيب/العرض الذي اختاره المالك لصفحات الأقسام (0.11.59)، بدون مربع البحث
+        ValueListenableBuilder<int>(
+          valueListenable: ToolbarDesigns.style,
+          builder: (context, style, _) => ListingToolbar(
+            style: style,
+            count: shown.length,
+            filter: _filter,
+            all: _products,
+            onChanged: () => setState(() {}),
+            listMode: listMode,
+            onView: ListingView.toggle,
+          ),
         ),
-        ProductGrid(products: _filter.apply(_products), shrink: true),
+        if (listMode)
+          Padding(
+            padding: EdgeInsets.fromLTRB(side, 10, side, 10),
+            child: Column(
+              children: [
+                for (var i = 0; i < shown.length; i++) ...[
+                  if (i > 0) const SizedBox(height: 10),
+                  ProductRow(product: shown[i]),
+                ],
+              ],
+            ),
+          )
+        else
+          ProductGrid(products: shown, shrink: true),
       ],
     );
   }
