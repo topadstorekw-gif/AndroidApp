@@ -170,24 +170,21 @@ class CardImage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (p.images.length > 1) {
-      // في الصفوف الأفقية (الرئيسية، أسفل صفحة المنتج) لا تقليب: السحب لتمرير الصف نفسه
-      final s = Scrollable.maybeOf(context);
-      if (s == null || axisDirectionToAxis(s.axisDirection) == Axis.vertical) {
-        return ValueListenableBuilder<bool>(
-          valueListenable: CardDesigns.gallery,
-          builder: (context, on, _) => on
-              ? Container(
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(radius),
-                    border: border,
-                  ),
-                  clipBehavior: Clip.antiAlias,
-                  child: CardGallery(p, pad: pad, key: ValueKey(p.id)),
-                )
-              : _single(context),
-        );
-      }
+      // في كل مكان، ومنها الصفوف الأفقية (0.11.61): السحب على الصورة يقلّب الصور، وبعد آخر صورة يكمل تمرير الصف (CardGallery)
+      return ValueListenableBuilder<bool>(
+        valueListenable: CardDesigns.gallery,
+        builder: (context, on, _) => on
+            ? Container(
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(radius),
+                  border: border,
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: CardGallery(p, pad: pad, key: ValueKey(p.id)),
+              )
+            : _single(context),
+      );
     }
     return _single(context);
   }
@@ -1303,6 +1300,26 @@ class _CardGalleryState extends State<CardGallery> {
   final _pages = PageController();
   int _i = 0;
 
+  /// السحب انتقل لتمرير الصف الأفقي (وصل لأول/آخر صورة)
+  bool _handed = false;
+
+  /// داخل صف أفقي: عند أول/آخر صورة يكمل السحب تمرير الصف، وعند الإفلات يقف الصف على بطاقة (فيزياء الصف نفسه)
+  bool _onScroll(ScrollNotification n, ScrollableState row) {
+    if (n.depth != 0) return false;
+    final pos = row.position;
+    if (n is ScrollStartNotification) {
+      _handed = false;
+    } else if (n is OverscrollNotification && n.dragDetails != null) {
+      _handed = true;
+      pos.jumpTo((pos.pixels + n.overscroll).clamp(pos.minScrollExtent, pos.maxScrollExtent));
+    } else if (n is ScrollEndNotification && _handed) {
+      _handed = false;
+      final v = n.dragDetails?.primaryVelocity ?? 0;
+      if (pos is ScrollPositionWithSingleContext) pos.goBallistic(axisDirectionIsReversed(pos.axisDirection) ? v : -v);
+    }
+    return false;
+  }
+
   @override
   void dispose() {
     _pages.dispose();
@@ -1313,20 +1330,26 @@ class _CardGalleryState extends State<CardGallery> {
   Widget build(BuildContext context) {
     final g = widget.p.images;
     final tag = CardScope.tagOf(context);
+    final row = Scrollable.maybeOf(context);
+    final inRow = row != null && axisDirectionToAxis(row.axisDirection) == Axis.horizontal;
+    Widget pages = PageView.builder(
+      controller: _pages,
+      itemCount: g.length,
+      // في الصف الأفقي بلا ارتداد حتى يصل السحب الزائد للصف
+      physics: inRow ? const PageScrollPhysics(parent: ClampingScrollPhysics()) : null,
+      onPageChanged: (v) => setState(() => _i = v),
+      itemBuilder: (_, k) {
+        Widget img = NetImage(g[k]);
+        // طيران الصورة لصفحة المنتج من الصورة الظاهرة فقط
+        if (k == _i && tag != null) img = Hero(tag: tag, child: img);
+        return Padding(padding: EdgeInsets.all(widget.pad), child: img);
+      },
+    );
+    if (inRow) pages = NotificationListener<ScrollNotification>(onNotification: (n) => _onScroll(n, row), child: pages);
     return Stack(
       fit: StackFit.expand,
       children: [
-        PageView.builder(
-          controller: _pages,
-          itemCount: g.length,
-          onPageChanged: (v) => setState(() => _i = v),
-          itemBuilder: (_, k) {
-            Widget img = NetImage(g[k]);
-            // طيران الصورة لصفحة المنتج من الصورة الظاهرة فقط
-            if (k == _i && tag != null) img = Hero(tag: tag, child: img);
-            return Padding(padding: EdgeInsets.all(widget.pad), child: img);
-          },
-        ),
+        pages,
         PositionedDirectional(bottom: 22, start: widget.pad, child: CardBadge(widget.p)),
         Positioned(
           left: 0,
