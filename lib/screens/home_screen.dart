@@ -182,7 +182,7 @@ class _Header extends StatelessWidget {
   String _greeting(Customer? c) {
     final h = DateTime.now().hour;
     final first = (c?.name ?? '').trim().split(RegExp(r'\s+')).first;
-    if (first.isEmpty) return tr('أهلاً بك في توباد 👋');
+    if (first.isEmpty) return tr('أهلاً بك في ملك المستقبل 👋');
     return h >= 4 && h < 12 ? tr('صباح الخير يا {0} 👋', [first]) : tr('مساء الخير يا {0} 👋', [first]);
   }
 

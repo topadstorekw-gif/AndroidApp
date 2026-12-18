@@ -662,7 +662,7 @@ class _PlacedHeaderState extends State<_PlacedHeader> with SingleTickerProviderS
             const SizedBox(height: 10),
             Text(tr('تم استلام طلبك بنجاح!'), style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800)),
             const SizedBox(height: 4),
-            Text(tr('شكراً لتسوقك من توباد'), style: TextStyle(color: AppColors.muted)),
+            Text(tr('شكراً لتسوقك من ملك المستقبل'), style: TextStyle(color: AppColors.muted)),
             const SizedBox(height: 16),
             // رقم الطلب كبير: الضغط ينسخه ويظهر ✓ «تم النسخ» لمدة ثانيتين (0.11.41)
             Copyable(

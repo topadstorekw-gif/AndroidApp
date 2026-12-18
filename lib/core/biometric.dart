@@ -65,11 +65,11 @@ class Biometric {
   static Future<Map<String, dynamic>?> unlock() async {
     try {
       final ok = await _auth.authenticate(
-        localizedReason: tr('سجّل دخولك إلى توباد'),
+        localizedReason: tr('سجّل دخولك إلى ملك المستقبل'),
         biometricOnly: true,
         authMessages: [
           AndroidAuthMessages(
-            signInTitle: 'الدخول إلى توباد',
+            signInTitle: 'الدخول إلى ملك المستقبل',
             signInHint: tr('ضع إصبعك على مستشعر البصمة'),
             cancelButton: tr('إلغاء'),
           ),

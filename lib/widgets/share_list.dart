@@ -18,7 +18,7 @@ Future<void> _share(BuildContext context, String title, String text) async {
 /// «شارك سلتك»: كل منتج بالكمية والسعر ورابطه، ثم المجموع (بدون خصم العميل)
 Future<void> shareCart(BuildContext context, List<CartItem> items) {
   final total = items.fold<double>(0, (a, i) => a + i.total);
-  final title = tr('🛒 سلتي من توباد');
+  final title = tr('🛒 سلتي من ملك المستقبل');
   final b = StringBuffer('$title\n');
   var i = 0;
   for (final it in items) {
@@ -34,7 +34,7 @@ Future<void> shareCart(BuildContext context, List<CartItem> items) {
 
 /// «شارك مفضلتك»: اسم كل منتج وسعره ورابطه
 Future<void> shareFavorites(BuildContext context, List<Product> list) {
-  final title = tr('❤️ مفضلتي من توباد');
+  final title = tr('❤️ مفضلتي من ملك المستقبل');
   final b = StringBuffer('$title\n');
   var i = 0;
   for (final p in list) {

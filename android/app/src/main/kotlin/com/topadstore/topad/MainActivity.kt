@@ -13,7 +13,7 @@ class MainActivity : FlutterFragmentActivity() {
         // قناة الإشعارات (أندرويد 8+): تظهر في إعدادات الجوال باسم «العروض والإشعارات» وتنبثق أعلى الشاشة
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel("topad_default", "العروض والإشعارات", NotificationManager.IMPORTANCE_HIGH)
-            channel.description = "العروض والخصومات وتحديثات طلباتك من توباد"
+            channel.description = "العروض والخصومات وتحديثات طلباتك من ملك المستقبل"
             getSystemService(NotificationManager::class.java)?.createNotificationChannel(channel)
         }
     }
