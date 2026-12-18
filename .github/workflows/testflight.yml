@@ -1,0 +1,78 @@
+# يبني نسخة الآيفون الموقّعة ويرفعها على TestFlight (حساب Apple Developer، الفريق 9FXY974VSP)
+# يشتغل يدوياً فقط: Actions ← iOS TestFlight ← Run workflow
+# يحتاج 3 أسرار في Settings ← Secrets and variables ← Actions:
+#   ASC_KEY_ID (Key ID لمفتاح App Store Connect API)، ASC_ISSUER_ID (Issuer ID)، ASC_KEY (محتوى ملف AuthKey_xxx.p8 كاملاً)
+# التوقيع تلقائي (Xcode يسوي الشهادة والـ profile بنفسه بالمفتاح — صلاحية Admin)، ورقم البناء من pubspec (+N) لازم يزيد كل مرة
+name: iOS TestFlight
+
+on:
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: 'نوع جهاز الماك'
+        type: choice
+        default: macos-15-intel
+        options: [macos-15-intel, macos-15, macos-26, macos-latest]
+
+jobs:
+  build:
+    runs-on: ${{ inputs.runner || 'macos-15-intel' }}
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check secrets
+        run: |
+          if [ -z "$ASC_KEY_ID" ] || [ -z "$ASC_ISSUER_ID" ] || [ "${{ secrets.ASC_KEY != '' }}" != "true" ]; then
+            echo "::error::أضف الأسرار ASC_KEY_ID و ASC_ISSUER_ID و ASC_KEY أولاً"; exit 1
+          fi
+      - name: Select newest Xcode
+        run: |
+          X=$(ls -d /Applications/Xcode_*.app 2>/dev/null | grep -vi beta | sort -V | tail -1)
+          if [ -n "$X" ]; then sudo xcode-select -s "$X/Contents/Developer"; fi
+          xcodebuild -version
+      - name: App Store Connect API key
+        env:
+          ASC_KEY: ${{ secrets.ASC_KEY }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/keys"
+          printf '%s\n' "$ASC_KEY" > "$RUNNER_TEMP/keys/AuthKey_$ASC_KEY_ID.p8"
+          echo "ASC_KEY_PATH=$RUNNER_TEMP/keys/AuthKey_$ASC_KEY_ID.p8" >> "$GITHUB_ENV"
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.50.1'
+          cache: true
+      - run: flutter pub get
+      - run: flutter build ios --release --config-only
+      - name: Archive
+        run: |
+          xcodebuild -workspace ios/Runner.xcworkspace -scheme Runner -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Runner.xcarchive" \
+            -allowProvisioningUpdates -authenticationKeyPath "$ASC_KEY_PATH" \
+            -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            archive
+      - name: Upload to TestFlight
+        run: |
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>9FXY974VSP</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>uploadSymbols</key><true/>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict>
+          </plist>
+          PLIST
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Runner.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" -exportPath "$RUNNER_TEMP/export" \
+            -allowProvisioningUpdates -authenticationKeyPath "$ASC_KEY_PATH" \
+            -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+      - name: Remove key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/keys/"*.p8
