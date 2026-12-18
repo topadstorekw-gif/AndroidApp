@@ -560,6 +560,7 @@
   **1.0.1 صور الإشعارات:** هدف `ImageNotification` (ios/ImageNotification، app-extension، com.topadstore.topad.ImageNotification، إعداداته E1A7…) ينزّل
   `fcm_options.image` ويحوّلها JPEG (WebP غير مقبول كمرفق) — Swift بدون Firebase. مضمّن عبر «Embed Foundation Extensions» (أول مرحلة في Runner).
   asc_signing.py يسجّل معرّف الإضافة تلقائياً ويسوي profile لكل هدف (PROFILE_NAME / PROFILE_NAME_EXT في ExportOptions).
+  **1.0.1 (77) رُفع على TestFlight (18 ديسمبر، run 50362026168 من أول محاولة).**
   **إشعارات الآيفون تعمل (18 ديسمبر، جُرّبت على جوال المالك من TestFlight).** خطأ «Invalid APNs credential» كان لأن مفتاح APNs الأول Environment = Sandbox فقط؛
   الحل مفتاح جديد «Sandbox & Production» مرفوع في Firebase (development + production). مجموعة TestFlight الداخلية بتوزيع تلقائي (كل رفع يصل للمالك).
 
