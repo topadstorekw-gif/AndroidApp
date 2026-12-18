@@ -211,7 +211,11 @@ class _ShellState extends State<Shell> {
         extendBody: true, // الصفحات تمتد خلف الشريط العائم (بدون خلفية رمادية)
         body: IndexedStack(
           index: _tab,
-          children: [for (var i = 0; i < _pages.length; i++) _visited.contains(i) ? _pages[i] : const SizedBox()],
+          // HeroMode: صورة المنتج (Hero) لا تطير لتبويب مخفي عند الرجوع/تغيير التبويب (كانت تومض فوق الصفحة)
+          children: [
+            for (var i = 0; i < _pages.length; i++)
+              HeroMode(enabled: i == _tab, child: _visited.contains(i) ? _pages[i] : const SizedBox()),
+          ],
         ),
         bottomNavigationBar: AppBottomBar(index: _tab, onTap: (i) => shellTab.value = i, items: shellItems(count)),
       ),
