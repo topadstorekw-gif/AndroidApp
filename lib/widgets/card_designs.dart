@@ -1320,6 +1320,23 @@ class _CardGalleryState extends State<CardGallery> {
     return false;
   }
 
+  bool _warm = false;
+
+  /// الصورة التالية تتحمل في الخلفية، فلما يسحب العميل تطلع فوراً (0.11.62)
+  void _preloadNext(int i) {
+    final g = widget.p.images;
+    if (i + 1 < g.length) preloadImage(context, g[i + 1]);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_warm) {
+      _warm = true;
+      _preloadNext(0);
+    }
+  }
+
   @override
   void dispose() {
     _pages.dispose();
@@ -1337,7 +1354,10 @@ class _CardGalleryState extends State<CardGallery> {
       itemCount: g.length,
       // في الصف الأفقي بلا ارتداد حتى يصل السحب الزائد للصف
       physics: inRow ? const PageScrollPhysics(parent: ClampingScrollPhysics()) : null,
-      onPageChanged: (v) => setState(() => _i = v),
+      onPageChanged: (v) {
+        setState(() => _i = v);
+        _preloadNext(v);
+      },
       itemBuilder: (_, k) {
         Widget img = NetImage(g[k]);
         // طيران الصورة لصفحة المنتج من الصورة الظاهرة فقط

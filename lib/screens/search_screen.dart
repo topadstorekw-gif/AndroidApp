@@ -285,6 +285,7 @@ class _SearchScreenState extends State<SearchScreen> {
     final listMode = ListingView.list.value;
     final side = wideSide(context, 760, 10);
     return ListView(
+      scrollCacheExtent: const ScrollCacheExtent.pixels(900),
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       children: [
         if (_loading) LinearProgressIndicator(color: AppColors.orange, minHeight: 2),

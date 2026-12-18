@@ -48,6 +48,7 @@ class _EmptyWithBestSellersState extends State<EmptyWithBestSellers> {
     if (items == null || items.isEmpty) return widget.empty;
     final w = MediaQuery.sizeOf(context).width;
     return CustomScrollView(
+      scrollCacheExtent: const ScrollCacheExtent.pixels(900),
       slivers: [
         SliverToBoxAdapter(child: widget.empty.compact()),
         SliverToBoxAdapter(child: SectionHeader(title: tr('الأكثر مبيعاً'))),

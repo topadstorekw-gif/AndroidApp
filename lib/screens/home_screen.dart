@@ -83,6 +83,9 @@ class _HomeScreenState extends State<HomeScreen> {
                       color: AppColors.orange,
                       onRefresh: reload,
                       child: ListView(
+                        scrollCacheExtent: const ScrollCacheExtent.pixels(
+                          900,
+                        ), // الأقسام اللي تحت تتحمل صورها قبل ما توصلها الشاشة
                         padding: EdgeInsets.only(bottom: 24 + MediaQuery.paddingOf(context).bottom),
                         children: [
                           if (slider != null) ...[const SizedBox(height: 10), slider],

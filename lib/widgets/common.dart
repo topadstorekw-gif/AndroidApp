@@ -53,6 +53,21 @@ class NetImage extends StatelessWidget {
   }
 }
 
+/// تحميل صورة في الخلفية قبل ما تظهر (نفس مفتاح NetImage في الذاكرة، فتطلع فوراً بدون دائرة تحميل) — 0.11.62
+void preloadImage(BuildContext context, String? path) {
+  final url = Api.img(path);
+  if (url.isEmpty) return;
+  precacheImage(CachedNetworkImageProvider(url), context, onError: (_, _) {}).ignore();
+}
+
+/// أول ما يلمس العميل بطاقة المنتج: صور المنتج تبدأ تتحمل قبل ما تفتح صفحته
+void preloadProduct(BuildContext context, Product p) {
+  final g = p.images.isNotEmpty ? p.images : [p.image];
+  for (final u in g.take(3)) {
+    preloadImage(context, u);
+  }
+}
+
 /// السعر الحالي والسعر قبل الخصم
 class PriceView extends StatelessWidget {
   const PriceView({super.key, required this.price, this.old, this.size = 17});

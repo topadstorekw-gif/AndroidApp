@@ -38,7 +38,10 @@ class _ProductCardState extends State<ProductCard> {
   Widget build(BuildContext context) => CardScope(
     tag: _tag,
     child: Listener(
-      onPointerDown: (_) => _press(true),
+      onPointerDown: (_) {
+        _press(true);
+        preloadProduct(context, widget.product);
+      },
       onPointerUp: (_) => _press(false),
       onPointerCancel: (_) => _press(false),
       child: AnimatedScale(
@@ -398,7 +401,10 @@ class _ProductRowState extends State<ProductRow> {
     return CardScope(
       tag: _tag,
       child: Listener(
-        onPointerDown: (_) => _press(true),
+        onPointerDown: (_) {
+          _press(true);
+          preloadProduct(context, p);
+        },
         onPointerUp: (_) => _press(false),
         onPointerCancel: (_) => _press(false),
         child: AnimatedScale(
@@ -574,6 +580,7 @@ class ProductGrid extends StatelessWidget {
     final w = MediaQuery.sizeOf(context).width;
     final cols = productColumns(w);
     return GridView.builder(
+      scrollCacheExtent: const ScrollCacheExtent.pixels(900),
       shrinkWrap: shrink,
       physics: shrink ? const NeverScrollableScrollPhysics() : null,
       padding: const EdgeInsets.all(10),
@@ -607,6 +614,7 @@ class ProductStrip extends StatelessWidget {
         // عرض ثابت لكل بطاقة (البطاقة + المسافة) حتى يعرف الصف طوله من البداية ويقف التمرير على البطاقات بدقة
         ? ListView.builder(
             scrollDirection: Axis.horizontal,
+            scrollCacheExtent: const ScrollCacheExtent.pixels(500), // البطاقات اللي بعدها تتحمل صورها مسبقاً
             physics: const CardSnapPhysics(itemExtent: _card + _gap),
             padding: const EdgeInsetsDirectional.fromSTEB(10, 2, 0, 6),
             itemExtent: _card + _gap,
@@ -618,6 +626,7 @@ class ProductStrip extends StatelessWidget {
           )
         : ListView.separated(
             scrollDirection: Axis.horizontal,
+            scrollCacheExtent: const ScrollCacheExtent.pixels(500),
             padding: const EdgeInsets.fromLTRB(10, 2, 10, 6),
             itemCount: products.length,
             separatorBuilder: (_, _) => const SizedBox(width: _gap),

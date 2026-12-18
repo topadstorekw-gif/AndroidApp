@@ -150,6 +150,7 @@ class _ListingScreenState extends State<ListingScreen> {
     final description = toS(cat?['description']);
     final isCategory = widget.kind == ListingKind.category;
     return CustomScrollView(
+      scrollCacheExtent: const ScrollCacheExtent.pixels(900), // صور البطاقات اللي تحت تتحمل قبل ما توصلها الشاشة
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       slivers: [
         if (description.isNotEmpty)
