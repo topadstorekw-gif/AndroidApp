@@ -78,6 +78,10 @@ void _openCat(BuildContext c, Category x) => openListing(c, ListingKind.category
 void _openBrand(BuildContext c, Brand b) => openListing(c, ListingKind.brand, b.slug);
 String _bName(Brand b) => L.en || b.nameAr.isEmpty ? b.name : b.nameAr;
 
+/// الآيباد/التابلت: عدد الأعمدة يزيد مع العرض حتى تبقى البطاقات بنفس حجمها على الجوال (base أعمدة في عرض phone)
+int _fit(double width, int base, double phone) => (width / (phone / base)).floor().clamp(base, base * 3);
+double _w(BuildContext c) => MediaQuery.sizeOf(c).width;
+
 /// صورة القسم فوق لون: نضرب بكسلات الصورة باللون حتى تختفي خلفيتها البيضاء وتندمج مع البطاقة.
 /// لا تستخدم ColorFiltered هنا: على الآيفون (Impeller) طبقته بلا حدود فيغطي اللون الشاشة كلها.
 Widget _tinted(String img, Color bg, {BoxFit fit = BoxFit.contain}) => ClipRect(
@@ -216,60 +220,66 @@ class _C1State extends State<_C1> {
           child: ListView(
             padding: EdgeInsets.fromLTRB(12, 12, 12, bottom + 16),
             children: [
-              // بطاقة القسم المختار
-              GestureDetector(
-                onTap: () => _openCat(context, c),
-                child: Container(
-                  constraints: const BoxConstraints(minHeight: 170),
-                  decoration: BoxDecoration(color: _pastel(_sel), borderRadius: BorderRadius.circular(20)),
-                  padding: const EdgeInsetsDirectional.fromSTEB(16, 16, 8, 16),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text(
-                              c.name,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: _ink),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              tr('أحدث المنتجات بأفضل الأسعار'),
-                              style: const TextStyle(fontSize: 12, color: _mutedC),
-                            ),
-                            const SizedBox(height: 12),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                              decoration: BoxDecoration(color: _navy, borderRadius: BorderRadius.circular(20)),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Flexible(
-                                    child: Text(
-                                      tr('تسوق الكل'),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 12.5,
-                                        fontWeight: FontWeight.w700,
+              // بطاقة القسم المختار (على الآيباد لا تتمدد أكثر من 620)
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 620),
+                  child: GestureDetector(
+                    onTap: () => _openCat(context, c),
+                    child: Container(
+                      constraints: const BoxConstraints(minHeight: 170),
+                      decoration: BoxDecoration(color: _pastel(_sel), borderRadius: BorderRadius.circular(20)),
+                      padding: const EdgeInsetsDirectional.fromSTEB(16, 16, 8, 16),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Text(
+                                  c.name,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: _ink),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  tr('أحدث المنتجات بأفضل الأسعار'),
+                                  style: const TextStyle(fontSize: 12, color: _mutedC),
+                                ),
+                                const SizedBox(height: 12),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                                  decoration: BoxDecoration(color: _navy, borderRadius: BorderRadius.circular(20)),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Flexible(
+                                        child: Text(
+                                          tr('تسوق الكل'),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 12.5,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
                                       ),
-                                    ),
+                                      const SizedBox(width: 4),
+                                      const Icon(Icons.arrow_forward_rounded, color: _amber, size: 16),
+                                    ],
                                   ),
-                                  const SizedBox(width: 4),
-                                  const Icon(Icons.arrow_forward_rounded, color: _amber, size: 16),
-                                ],
-                              ),
+                                ),
+                              ],
                             ),
-                          ],
-                        ),
+                          ),
+                          SizedBox(width: 104, height: 120, child: _tinted(c.image, _pastel(_sel))),
+                        ],
                       ),
-                      SizedBox(width: 104, height: 120, child: _tinted(c.image, _pastel(_sel))),
-                    ],
+                    ),
                   ),
                 ),
               ),
@@ -278,7 +288,7 @@ class _C1State extends State<_C1> {
                 _Head(tr('العلامات التجارية'), count: '${widget.brands.length}'),
                 GridView.count(
                   padding: EdgeInsets.zero,
-                  crossAxisCount: 3,
+                  crossAxisCount: _fit(_w(context) - 98, 3, 292),
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
                   mainAxisSpacing: 12,
@@ -332,7 +342,7 @@ class _C2 extends StatelessWidget {
         child: _Head(tr('أقسام المتجر'), count: tr('{0} قسم', [cats.length])),
       ),
       GridView.count(
-        crossAxisCount: 2,
+        crossAxisCount: _fit(_w(context), 2, 390),
         shrinkWrap: true,
         physics: const NeverScrollableScrollPhysics(),
         padding: const EdgeInsets.symmetric(horizontal: 14),
@@ -416,7 +426,13 @@ class _C3 extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListView(
-    padding: EdgeInsets.fromLTRB(14, 16, 14, 16 + MediaQuery.paddingOf(context).bottom),
+    // الآيباد: بعرض 760 في الوسط
+    padding: EdgeInsets.fromLTRB(
+      wideSide(context, 760, 14),
+      16,
+      wideSide(context, 760, 14),
+      16 + MediaQuery.paddingOf(context).bottom,
+    ),
     children: [
       _Head(tr('أقسام المتجر'), count: tr('{0} قسم', [cats.length])),
       for (var i = 0; i < cats.length; i++)
@@ -478,7 +494,7 @@ class _C3 extends StatelessWidget {
         _Head(tr('العلامات التجارية'), count: tr('{0} علامة', [brands.length])),
         GridView.count(
           padding: EdgeInsets.zero,
-          crossAxisCount: 3,
+          crossAxisCount: _fit(_w(context) - 2 * wideSide(context, 760, 14), 3, 362),
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           mainAxisSpacing: 10,
@@ -662,7 +678,13 @@ class _C4 extends StatelessWidget {
       pattern++;
     }
     return ListView(
-      padding: EdgeInsets.fromLTRB(14, 16, 14, 16 + MediaQuery.paddingOf(context).bottom),
+      // الآيباد: بعرض 760 في الوسط
+      padding: EdgeInsets.fromLTRB(
+        wideSide(context, 760, 14),
+        16,
+        wideSide(context, 760, 14),
+        16 + MediaQuery.paddingOf(context).bottom,
+      ),
       children: [
         _Head(tr('أقسام المتجر'), count: tr('{0} قسم', [cats.length])),
         ...rows,
@@ -833,7 +855,7 @@ class _C5State extends State<_C5> {
               ? GridView.count(
                   padding: EdgeInsets.zero,
                   key: const ValueKey('c'),
-                  crossAxisCount: 3,
+                  crossAxisCount: _fit(_w(context), 3, 390),
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
                   mainAxisSpacing: 14,
@@ -872,7 +894,7 @@ class _C5State extends State<_C5> {
               : GridView.count(
                   padding: EdgeInsets.zero,
                   key: const ValueKey('b'),
-                  crossAxisCount: 2,
+                  crossAxisCount: _fit(_w(context), 2, 390),
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
                   mainAxisSpacing: 12,
@@ -931,12 +953,18 @@ class _C6 extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListView(
-    padding: EdgeInsets.fromLTRB(14, 16, 14, 16 + MediaQuery.paddingOf(context).bottom),
+    // الآيباد: بعرض 760 في الوسط
+    padding: EdgeInsets.fromLTRB(
+      wideSide(context, 760, 14),
+      16,
+      wideSide(context, 760, 14),
+      16 + MediaQuery.paddingOf(context).bottom,
+    ),
     children: [
       _Head(tr('أقسام المتجر'), count: tr('{0} قسم', [cats.length])),
       GridView.count(
         padding: EdgeInsets.zero,
-        crossAxisCount: 2,
+        crossAxisCount: _fit(_w(context) - 2 * wideSide(context, 760, 14), 2, 362),
         shrinkWrap: true,
         physics: const NeverScrollableScrollPhysics(),
         mainAxisSpacing: 10,
