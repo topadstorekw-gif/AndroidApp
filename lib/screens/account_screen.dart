@@ -15,6 +15,7 @@ import '../widgets/order_extras.dart';
 import 'addresses_screen.dart';
 import 'auth_screen.dart';
 import 'favorites_screen.dart';
+import 'my_activity_screen.dart';
 import 'order_screen.dart';
 import 'profile_screen.dart';
 import 'track_screen.dart';
@@ -65,6 +66,23 @@ class AccountScreen extends StatelessWidget {
                   subtitle: tr('المنتجات التي حفظتها بالقلب'),
                   onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const FavoritesScreen())),
                 ),
+                if (c != null) ...[
+                  _Item(
+                    icon: Icons.star_border_rounded,
+                    color: const Color(0xFFF2A100),
+                    title: tr('تقييماتي'),
+                    subtitle: tr('تقييماتك للمنتجات ورد المتجر'),
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MyReviewsScreen())),
+                  ),
+                  _Item(
+                    icon: Icons.help_outline_rounded,
+                    color: const Color(0xFF6E56CF),
+                    title: tr('أسئلتي'),
+                    subtitle: tr('أسئلتك عن المنتجات وجواب المتجر'),
+                    onTap: () =>
+                        Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MyQuestionsScreen())),
+                  ),
+                ],
                 _Item(
                   icon: Icons.local_shipping_outlined,
                   color: const Color(0xFF0F9D8A),

@@ -8,10 +8,12 @@ import '../core/countries.dart';
 import '../core/i18n.dart';
 import '../core/links.dart';
 import '../core/models.dart';
+import '../core/store_settings.dart';
 import '../core/theme.dart';
 import '../widgets/common.dart';
 import '../widgets/forgot_sheet.dart';
 import '../widgets/forms.dart';
+import '../widgets/whatsapp_login.dart';
 
 /// يفتح شاشة الدخول ويرجع true إذا دخل العميل
 Future<bool> openAuth(BuildContext context, {bool register = false}) async {
@@ -36,6 +38,9 @@ class _AuthScreenState extends State<AuthScreen> {
   /// بعد إنشاء حساب يحتاج تفعيل، أو محاولة دخول بحساب غير مفعّل
   String? _verifyEmail;
   bool _justRegistered = false;
+
+  /// رقم تحقق بواتساب وليس له حساب ← صفحة فتح حساب بالرقم معبّأ
+  ({String phone, String country, String message})? _waRegister;
 
   @override
   Widget build(BuildContext context) {
@@ -72,7 +77,8 @@ class _AuthScreenState extends State<AuthScreen> {
                 duration: const Duration(milliseconds: 200),
                 child: _register
                     ? _RegisterForm(
-                        key: const ValueKey('reg'),
+                        key: ValueKey('reg${_waRegister?.phone ?? ''}'),
+                        prefill: _waRegister,
                         onVerify: (email) => setState(() {
                           _verifyEmail = email;
                           _justRegistered = true;
@@ -83,6 +89,10 @@ class _AuthScreenState extends State<AuthScreen> {
                         onUnverified: (email) => setState(() {
                           _verifyEmail = email;
                           _justRegistered = false;
+                        }),
+                        onRegister: (phone, country, message) => setState(() {
+                          _waRegister = (phone: phone, country: country, message: message);
+                          _register = true;
                         }),
                       ),
               ),
@@ -139,9 +149,10 @@ class _Toggle extends StatelessWidget {
 }
 
 class _LoginForm extends StatefulWidget {
-  const _LoginForm({super.key, required this.onUnverified});
+  const _LoginForm({super.key, required this.onUnverified, required this.onRegister});
 
   final ValueChanged<String> onUnverified;
+  final void Function(String phone, String country, String message) onRegister;
 
   @override
   State<_LoginForm> createState() => _LoginFormState();
@@ -162,10 +173,32 @@ class _LoginFormState extends State<_LoginForm> {
   bool _bioDevice = false;
   String _bioLabel = tr('البصمة');
 
+  /// الدخول عن طريق واتساب (settings/public.login_whatsapp)
+  bool _wa = false;
+
   @override
   void initState() {
     super.initState();
     _loadBio();
+    StoreSettings.get()
+        .then((s) {
+          if (mounted && s['login_whatsapp'] == true) setState(() => _wa = true);
+        })
+        .catchError((_) {});
+  }
+
+  Future<void> _whatsApp() async {
+    final r = await showWhatsAppLogin(context, phone: _byPhone ? localPhone(_phone.text) : '', country: _country);
+    if (r == null || !mounted) return;
+    switch (r.kind) {
+      case 'login':
+        toast(context, r.message.isEmpty ? tr('أهلاً بعودتك!') : r.message);
+        Navigator.pop(context, true);
+      case 'register':
+        widget.onRegister(r.phone, r.country, r.message);
+      case 'unverified':
+        widget.onUnverified(r.email);
+    }
   }
 
   Future<void> _loadBio() async {
@@ -379,6 +412,22 @@ class _LoginFormState extends State<_LoginForm> {
             FormMessage(_notice, success: true),
             FormMessage(_error),
             BusyButton(label: tr('تسجيل الدخول'), busy: _busy, onPressed: _submit),
+            if (_wa) ...[
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                child: Row(
+                  children: [
+                    const Expanded(child: Divider()),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      child: Text(tr('أو'), style: TextStyle(color: AppColors.muted)),
+                    ),
+                    const Expanded(child: Divider()),
+                  ],
+                ),
+              ),
+              WhatsAppLoginButton(onPressed: _busy ? null : _whatsApp),
+            ],
           ],
         ),
       ),
@@ -387,9 +436,12 @@ class _LoginFormState extends State<_LoginForm> {
 }
 
 class _RegisterForm extends StatefulWidget {
-  const _RegisterForm({super.key, required this.onVerify});
+  const _RegisterForm({super.key, required this.onVerify, this.prefill});
 
   final ValueChanged<String> onVerify;
+
+  /// من الدخول بواتساب: الرقم المؤكَّد وليس له حساب
+  final ({String phone, String country, String message})? prefill;
 
   @override
   State<_RegisterForm> createState() => _RegisterFormState();
@@ -399,10 +451,10 @@ class _RegisterFormState extends State<_RegisterForm> {
   final _form = GlobalKey<FormState>();
   final _name = TextEditingController();
   final _email = TextEditingController();
-  final _phone = TextEditingController();
+  late final _phone = TextEditingController(text: widget.prefill?.phone ?? '');
   final _password = TextEditingController();
   final _password2 = TextEditingController();
-  String _country = 'KW';
+  late String _country = widget.prefill?.country ?? 'KW';
   bool _terms = false;
   bool _busy = false;
   String? _error;
@@ -460,6 +512,13 @@ class _RegisterFormState extends State<_RegisterForm> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (widget.prefill != null)
+              FormMessage(
+                widget.prefill!.message.isEmpty
+                    ? tr('لا يوجد حساب بهذا الرقم. افتح حسابك الآن.')
+                    : widget.prefill!.message,
+                success: true,
+              ),
             AppField(
               controller: _name,
               label: tr('الاسم الكامل'),

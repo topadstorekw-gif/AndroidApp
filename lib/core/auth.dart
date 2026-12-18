@@ -81,6 +81,23 @@ class Auth extends ChangeNotifier {
     return toS(r['message']);
   }
 
+  /// الدخول برمز واتساب (account/login-whatsapp/verify): يدخل مباشرة، أو يرجع {register: true, phone, phone_country}
+  /// للرقم غير المسجّل حتى تنفتح صفحة فتح الحساب
+  Future<Map<String, dynamic>> loginWhatsApp({
+    required String phone,
+    required String phoneCountry,
+    required String code,
+  }) async {
+    final r = await Api.instance.post('account/login-whatsapp/verify', {
+      'phone': phone,
+      'phone_country': phoneCountry,
+      'code': code,
+      'remember': true,
+    });
+    if (r['customer'] != null) _set(r['customer']);
+    return r;
+  }
+
   Future<RegisterResult> register({
     required String name,
     required String email,
