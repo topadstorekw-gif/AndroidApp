@@ -54,6 +54,22 @@ class CardDesigns {
     SharedPreferences.getInstance().then((p) => p.setInt(_lowKey, v)).catchError((_) => false);
   }
 
+  /// تقليب صور المنتج داخل البطاقة بالسحب (لوحة التحكم ← التطبيق: تحكم وإحصاءات، settings/public.app.card_gallery).
+  static final gallery = ValueNotifier<bool>(true);
+  static const _galKey = 'card_gallery_v1';
+
+  static Future<void> loadGallery() async {
+    try {
+      gallery.value = (await SharedPreferences.getInstance()).getBool(_galKey) ?? true;
+    } catch (_) {}
+  }
+
+  static void setGallery(bool on) {
+    if (on == gallery.value) return;
+    gallery.value = on;
+    SharedPreferences.getInstance().then((p) => p.setBool(_galKey, on)).catchError((_) => false);
+  }
+
   static Widget build(BuildContext context, Product p, int v) => switch (v) {
     1 => _D1(p),
     2 => _D2(p),
@@ -153,6 +169,30 @@ class CardImage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (p.images.length > 1) {
+      // في الصفوف الأفقية (الرئيسية، أسفل صفحة المنتج) لا تقليب: السحب لتمرير الصف نفسه
+      final s = Scrollable.maybeOf(context);
+      if (s == null || axisDirectionToAxis(s.axisDirection) == Axis.vertical) {
+        return ValueListenableBuilder<bool>(
+          valueListenable: CardDesigns.gallery,
+          builder: (context, on, _) => on
+              ? Container(
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(radius),
+                    border: border,
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: CardGallery(p, pad: pad, key: ValueKey(p.id)),
+                )
+              : _single(context),
+        );
+      }
+    }
+    return _single(context);
+  }
+
+  Widget _single(BuildContext context) {
     final tag = CardScope.tagOf(context);
     Widget img = NetImage(p.image);
     if (tag != null) img = Hero(tag: tag, child: img);
@@ -1245,4 +1285,83 @@ class _D12 extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// تقليب صور المنتج داخل البطاقة (0.11.58، الشكل 1 «نقاط صفراء» الذي اعتمده المالك):
+/// السحب يمين/يسار بين صور المنتج، والضغط يفتح المنتج كالعادة؛ نقاط صغيرة على كبسولة بيضاء أسفل الصورة والحالية خط أصفر أطول.
+class CardGallery extends StatefulWidget {
+  const CardGallery(this.p, {super.key, this.pad = 8});
+
+  final Product p;
+  final double pad;
+
+  @override
+  State<CardGallery> createState() => _CardGalleryState();
+}
+
+class _CardGalleryState extends State<CardGallery> {
+  final _pages = PageController();
+  int _i = 0;
+
+  @override
+  void dispose() {
+    _pages.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final g = widget.p.images;
+    final tag = CardScope.tagOf(context);
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        PageView.builder(
+          controller: _pages,
+          itemCount: g.length,
+          onPageChanged: (v) => setState(() => _i = v),
+          itemBuilder: (_, k) {
+            Widget img = NetImage(g[k]);
+            // طيران الصورة لصفحة المنتج من الصورة الظاهرة فقط
+            if (k == _i && tag != null) img = Hero(tag: tag, child: img);
+            return Padding(padding: EdgeInsets.all(widget.pad), child: img);
+          },
+        ),
+        PositionedDirectional(bottom: 22, start: widget.pad, child: CardBadge(widget.p)),
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: 6,
+          child: IgnorePointer(
+            child: Center(
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                decoration: BoxDecoration(
+                  color: const Color(0xE6FFFFFF),
+                  borderRadius: BorderRadius.circular(10),
+                  boxShadow: const [BoxShadow(color: Color(0x1A000000), blurRadius: 4)],
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (var k = 0; k < g.length; k++)
+                      AnimatedContainer(
+                        duration: const Duration(milliseconds: 200),
+                        margin: const EdgeInsets.symmetric(horizontal: 2),
+                        width: k == _i ? 14 : 5,
+                        height: 5,
+                        decoration: BoxDecoration(
+                          color: k == _i ? const Color(0xFFFFC107) : const Color(0xFFC4C8C8),
+                          borderRadius: BorderRadius.circular(3),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 }

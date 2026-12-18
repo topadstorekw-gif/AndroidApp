@@ -41,6 +41,7 @@ Future<void> main() async {
   await NavDesigns.load(); // شكل الشريط السفلي
   await CategoryDesigns.load(); // شكل صفحة الأقسام
   await ToolbarDesigns.load(); // شكل شريط البحث والتصفية في صفحات الأقسام
+  await CardDesigns.loadGallery(); // تقليب صور المنتج داخل البطاقة (تشغيل/إيقاف من لوحة التحكم)
   await CardDesigns.loadLowStock(); // «آخر قطعة» شغّالة أو موقفة من إعدادات المتجر
   final cart = Cart();
   final auth = Auth();

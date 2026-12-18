@@ -26,6 +26,7 @@ class Product {
     this.created = '',
     this.preorder = false,
     this.nameEn = '',
+    this.images = const [],
   }) : nameAr = name;
 
   final int id;
@@ -46,6 +47,9 @@ class Product {
   final bool preorder;
   final String nameEn;
 
+  /// صور المنتج للتقليب داخل البطاقة (من المتجر: حتى 5، أو فاضية إذا صورة واحدة)
+  final List<String> images;
+
   bool get inStock => stock > 0;
   bool get canBuy => stock > 0 || preorder;
   bool get isPreorder => stock <= 0 && preorder;
@@ -63,6 +67,7 @@ class Product {
     'brand': brand,
     'preorder': preorder,
     'name_en': nameEn,
+    if (images.isNotEmpty) 'images': images,
   };
 
   factory Product.fromJson(Map<String, dynamic> j) => Product(
@@ -78,6 +83,7 @@ class Product {
     created: toS(j['created']),
     preorder: j['preorder'] == true,
     nameEn: toS(j['name_en']),
+    images: j['images'] is List ? (j['images'] as List).map(toS).where((u) => u.isNotEmpty).toList() : const [],
   );
 }
 

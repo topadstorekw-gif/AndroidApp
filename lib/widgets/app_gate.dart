@@ -70,6 +70,7 @@ class _AppGateState extends State<AppGate> with WidgetsBindingObserver {
       _app = toMap(s['app']);
       // شكل بطاقة المنتج من لوحة التحكم ← التطبيق (يتغير بدون تحديث التطبيق)
       if (_app.containsKey('card_style')) CardDesigns.set(toI(_app['card_style']));
+      if (_app.containsKey('card_gallery')) CardDesigns.setGallery(_app['card_gallery'] != false);
       if (_app.containsKey('font_style')) AppFont.set(toI(_app['font_style']));
       // شكل الشريط السفلي وصفحة الأقسام من لوحة التحكم
       if (_app.containsKey('nav_style')) NavDesigns.set(toI(_app['nav_style']));
