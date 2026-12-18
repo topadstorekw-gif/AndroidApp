@@ -26,6 +26,7 @@ import 'screens/search_screen.dart';
 import 'screens/track_screen.dart';
 import 'widgets/app_gate.dart';
 import 'widgets/bottom_bar.dart';
+import 'widgets/listing_toolbar.dart';
 import 'widgets/card_designs.dart';
 import 'widgets/nav_designs.dart';
 import 'widgets/splash.dart';
@@ -39,6 +40,7 @@ Future<void> main() async {
   await AppFont.load(); // خط التطبيق الذي اختاره المالك
   await NavDesigns.load(); // شكل الشريط السفلي
   await CategoryDesigns.load(); // شكل صفحة الأقسام
+  await ToolbarDesigns.load(); // شكل شريط البحث والتصفية في صفحات الأقسام
   await CardDesigns.loadLowStock(); // «آخر قطعة» شغّالة أو موقفة من إعدادات المتجر
   final cart = Cart();
   final auth = Auth();

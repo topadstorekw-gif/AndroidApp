@@ -7,6 +7,7 @@ import '../core/theme.dart';
 import '../widgets/bottom_bar.dart';
 import '../widgets/common.dart';
 import '../widgets/filter_sheet.dart';
+import '../widgets/listing_toolbar.dart';
 import '../widgets/product_card.dart';
 
 /// collection = «عرض المزيد» في بطاقة الأقسام بالرئيسية (/h/{section}/{card})، والـ slug = "section/card"
@@ -199,21 +200,21 @@ class _ListingScreenState extends State<ListingScreen> {
               ),
             ),
           ),
-        if (all.isNotEmpty)
-          SliverToBoxAdapter(
-            child: _InSearch(
+        // شريط البحث والتصفية والترتيب: شكله من لوحة التحكم (0.11.57)
+        SliverToBoxAdapter(
+          child: ValueListenableBuilder<int>(
+            valueListenable: ToolbarDesigns.style,
+            builder: (context, style, _) => ListingToolbar(
+              style: style,
               controller: _q,
               hint: title.isEmpty ? tr('ابحث في هذه الصفحة') : tr('ابحث في {0}', [title]),
+              count: products.length,
+              filter: _filter,
+              all: all,
+              onChanged: () => setState(() {}),
+              listMode: listMode,
+              onView: ListingView.toggle,
             ),
-          ),
-        SliverToBoxAdapter(
-          child: FilterBar(
-            count: products.length,
-            filter: _filter,
-            all: all,
-            onChanged: () => setState(() {}),
-            listMode: listMode,
-            onView: ListingView.toggle,
           ),
         ),
         if (products.isEmpty)
@@ -266,62 +267,3 @@ class _ListingScreenState extends State<ListingScreen> {
 
 /// رقاقة قسم فرعي: كبسولة 36، العادية خلفية هادئة بإطار ناعم، والمختارة كحلية بكلام أبيض (في الليلي صفراء بكلام داكن)،
 /// والعدد شارة صغيرة بجانب الاسم بدل «(1)»
-
-/// مربع البحث داخل القسم: كبسولة 44 بنفس روح بحث الرئيسية (عدسة، ✕ للمسح عند وجود نص)
-class _InSearch extends StatelessWidget {
-  const _InSearch({required this.controller, required this.hint});
-
-  final TextEditingController controller;
-  final String hint;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: EdgeInsets.fromLTRB(wideSide(context, 760, 12), 10, wideSide(context, 760, 12), 0),
-    child: Container(
-      height: 44,
-      decoration: BoxDecoration(
-        color: AppColors.card,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: AppColors.dark ? AppColors.border : const Color(0xFFE6E8EB)),
-        boxShadow: AppColors.dark
-            ? null
-            : const [BoxShadow(color: Color(0x0F000000), blurRadius: 10, offset: Offset(0, 3))],
-      ),
-      child: Row(
-        children: [
-          const SizedBox(width: 14),
-          Icon(Icons.search_rounded, size: 21, color: AppColors.muted),
-          const SizedBox(width: 8),
-          Expanded(
-            child: TextField(
-              controller: controller,
-              textInputAction: TextInputAction.search,
-              style: TextStyle(fontSize: 14, color: AppColors.text),
-              decoration: InputDecoration(
-                hintText: hint,
-                hintStyle: TextStyle(fontSize: 13.5, color: AppColors.muted),
-                border: InputBorder.none,
-                enabledBorder: InputBorder.none,
-                focusedBorder: InputBorder.none,
-                filled: false,
-                isDense: true,
-                contentPadding: EdgeInsets.zero,
-              ),
-            ),
-          ),
-          ValueListenableBuilder<TextEditingValue>(
-            valueListenable: controller,
-            builder: (context, v, _) => v.text.isEmpty
-                ? const SizedBox(width: 12)
-                : IconButton(
-                    tooltip: tr('مسح'),
-                    visualDensity: VisualDensity.compact,
-                    icon: Icon(Icons.close_rounded, size: 19, color: AppColors.muted),
-                    onPressed: controller.clear,
-                  ),
-          ),
-        ],
-      ),
-    ),
-  );
-}

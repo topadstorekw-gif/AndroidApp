@@ -11,6 +11,7 @@ import '../core/store_settings.dart';
 import '../core/theme.dart';
 import 'card_designs.dart';
 import '../screens/categories_designs.dart';
+import 'listing_toolbar.dart';
 import 'nav_designs.dart';
 import 'common.dart';
 
@@ -73,6 +74,7 @@ class _AppGateState extends State<AppGate> with WidgetsBindingObserver {
       // شكل الشريط السفلي وصفحة الأقسام من لوحة التحكم
       if (_app.containsKey('nav_style')) NavDesigns.set(toI(_app['nav_style']));
       if (_app.containsKey('cats_style')) CategoryDesigns.set(toI(_app['cats_style']));
+      if (_app.containsKey('bar_style')) ToolbarDesigns.set(toI(_app['bar_style'])); // شريط البحث في الأقسام
       // «آخر قطعة / آخر N قطع»: تظهر فقط إذا كانت شغّالة في إعدادات المتجر
       if (s.containsKey('low_stock')) CardDesigns.setLowStock(s['low_stock'] == true, toI(s['low_stock_max']));
       final v = Push.version;

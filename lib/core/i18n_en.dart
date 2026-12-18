@@ -599,4 +599,11 @@ const Map<String, String> enStrings = {
   'جرّب كلمة ثانية أو امسح البحث.': 'Try another word or clear the search.',
   'مسح البحث': 'Clear search',
   'الأكثر مبيعاً': 'Best sellers',
+  'الأنسب': 'Best match',
+  'الأقل سعراً': 'Lowest price',
+  'الأعلى سعراً': 'Highest price',
+  'ترتيب حسب': 'Sort by',
+  'قائمة': 'List',
+  'شبكة': 'Grid',
+  'منتج': 'products',
 };
