@@ -70,7 +70,7 @@ jobs:
             <key>signingStyle</key><string>manual</string>
             <key>signingCertificate</key><string>Apple Distribution</string>
             <key>provisioningProfiles</key>
-            <dict><key>com.topadstore.topad</key><string>$PROFILE_NAME</string></dict>
+            <dict><key>com.topadstore.topad</key><string>$PROFILE_NAME</string><key>com.topadstore.topad.ImageNotification</key><string>$PROFILE_NAME_EXT</string></dict>
             <key>uploadSymbols</key><true/>
             <key>manageAppVersionAndBuildNumber</key><false/>
           </dict>

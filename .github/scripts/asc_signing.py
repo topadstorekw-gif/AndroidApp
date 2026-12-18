@@ -17,6 +17,11 @@ from cryptography.x509.oid import NameOID
 
 API = 'https://api.appstoreconnect.apple.com/v1'
 BUNDLE = 'com.topadstore.topad'
+# (المعرّف، معرّف إعداد Release للهدف في project.pbxproj، اسم المتغير في GITHUB_ENV)
+TARGETS = [
+    (BUNDLE, '97C147071CF9000F007C117D', 'PROFILE_NAME'),
+    (BUNDLE + '.ImageNotification', 'E1A70000000000000000000F', 'PROFILE_NAME_EXT'),  # صور الإشعارات
+]
 TEAM = '9FXY974VSP'
 TMP = os.environ['RUNNER_TEMP']
 STATE = os.path.join(TMP, 'asc_state.json')
@@ -50,12 +55,23 @@ def sh(*a):
     subprocess.run(a, check=True)
 
 
+def bundle_id(identifier, create):
+    ids = call('GET', f'/bundleIds?filter[identifier]={identifier}&limit=50')['data']
+    found = next((b for b in ids if b['attributes']['identifier'] == identifier), None)
+    if found or not create:
+        return found
+    return call('POST', '/bundleIds', {'data': {'type': 'bundleIds', 'attributes': {
+        'identifier': identifier, 'name': identifier.split('.')[-1], 'platform': 'IOS'}}})['data']
+
+
 def setup():
-    # المعرّف المسجّل في developer.apple.com
-    ids = call('GET', f'/bundleIds?filter[identifier]={BUNDLE}&limit=50')['data']
-    bundle = next((b for b in ids if b['attributes']['identifier'] == BUNDLE), None)
-    if not bundle:
-        print(f'::error::المعرّف {BUNDLE} غير مسجّل في developer.apple.com ← Identifiers'); raise SystemExit(1)
+    # المعرّفات: التطبيق مسجّل يدوياً (مع الإشعارات)، والإضافات تُسجّل تلقائياً
+    bundles = {}
+    for ident, _, _ in TARGETS:
+        b = bundle_id(ident, create=ident != BUNDLE)
+        if not b:
+            print(f'::error::المعرّف {ident} غير مسجّل في developer.apple.com ← Identifiers'); raise SystemExit(1)
+        bundles[ident] = b
 
     # شهادة توزيع مؤقتة بمفتاح جديد
     key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
@@ -65,7 +81,7 @@ def setup():
     csr_pem = csr.public_bytes(serialization.Encoding.PEM).decode()
     cert = call('POST', '/certificates', {'data': {'type': 'certificates', 'attributes': {
         'csrContent': csr_pem, 'certificateType': 'DISTRIBUTION'}}})['data']
-    state = {'cert': cert['id']}
+    state = {'cert': cert['id'], 'profiles': []}
     json.dump(state, open(STATE, 'w'))
     der = base64.b64decode(cert['attributes']['certificateContent'])
     p12 = pkcs12.serialize_key_and_certificates(
@@ -77,19 +93,6 @@ def setup():
     p12_path = os.path.join(TMP, 'dist.p12')
     open(p12_path, 'wb').write(p12)
 
-    # profile App Store مربوط بالشهادة
-    name = f'KingFuture CI {os.environ.get("GITHUB_RUN_ID", int(time.time()))}'
-    prof = call('POST', '/profiles', {'data': {'type': 'profiles',
-        'attributes': {'name': name, 'profileType': 'IOS_APP_STORE'},
-        'relationships': {'bundleId': {'data': {'type': 'bundleIds', 'id': bundle['id']}},
-                          'certificates': {'data': [{'type': 'certificates', 'id': cert['id']}]}}}})['data']
-    state['profile'] = prof['id']
-    json.dump(state, open(STATE, 'w'))
-    uuid = prof['attributes']['uuid']
-    pdir = os.path.expanduser('~/Library/MobileDevice/Provisioning Profiles')
-    os.makedirs(pdir, exist_ok=True)
-    open(os.path.join(pdir, uuid + '.mobileprovision'), 'wb').write(base64.b64decode(prof['attributes']['profileContent']))
-
     # keychain مؤقت
     sh('security', 'create-keychain', '-p', KC_PASS, KC)
     sh('security', 'set-keychain-settings', '-lut', '21600', KC)
@@ -100,29 +103,46 @@ def setup():
     sh('security', 'list-keychains', '-d', 'user', '-s', KC, *[l.strip().strip('"') for l in cur.split()])
     os.remove(p12_path)
 
-    # إعداد Release لهدف Runner فقط (الحزم والمكتبات بدون تغيير)
-    p = 'ios/Runner.xcodeproj/project.pbxproj'
-    s = open(p).read()
-    start = s.index('97C147071CF9000F007C117D /* Release */ = {')
-    end = s.index('name = Release;', start)
-    block = s[start:end]
-    assert 'CODE_SIGN_STYLE = Automatic;' in block, 'Runner Release block not found'
-    block = block.replace('CODE_SIGN_STYLE = Automatic;',
-        'CODE_SIGN_STYLE = Manual;\n\t\t\t\tCODE_SIGN_IDENTITY = "Apple Distribution";\n'
-        '\t\t\t\t"CODE_SIGN_IDENTITY[sdk=iphoneos*]" = "Apple Distribution";\n'
-        f'\t\t\t\tPROVISIONING_PROFILE_SPECIFIER = "{name}";')
-    open(p, 'w').write(s[:start] + block + s[end:])
+    pdir = os.path.expanduser('~/Library/MobileDevice/Provisioning Profiles')
+    os.makedirs(pdir, exist_ok=True)
+    pbx = 'ios/Runner.xcodeproj/project.pbxproj'
+    s = open(pbx).read()
+    env = open(os.environ['GITHUB_ENV'], 'a')
+    run = os.environ.get('GITHUB_RUN_ID', str(int(time.time())))
+    for ident, cfg_id, var in TARGETS:
+        # profile App Store لكل هدف مربوط بنفس الشهادة
+        name = f'KingFuture CI {run} {ident.split(".")[-1]}'
+        prof = call('POST', '/profiles', {'data': {'type': 'profiles',
+            'attributes': {'name': name, 'profileType': 'IOS_APP_STORE'},
+            'relationships': {'bundleId': {'data': {'type': 'bundleIds', 'id': bundles[ident]['id']}},
+                              'certificates': {'data': [{'type': 'certificates', 'id': cert['id']}]}}}})['data']
+        state['profiles'].append(prof['id'])
+        json.dump(state, open(STATE, 'w'))
+        uuid = prof['attributes']['uuid']
+        open(os.path.join(pdir, uuid + '.mobileprovision'), 'wb').write(
+            base64.b64decode(prof['attributes']['profileContent']))
 
-    with open(os.environ['GITHUB_ENV'], 'a') as f:
-        f.write(f'PROFILE_NAME={name}\n')
-    print('signing ready:', name)
+        # إعداد Release لهذا الهدف فقط (الحزم والمكتبات بدون تغيير)
+        start = s.index(f'{cfg_id} /* Release */ = {{')
+        end = s.index('name = Release;', start)
+        block = s[start:end]
+        assert 'CODE_SIGN_STYLE = Automatic;' in block, f'Release block {cfg_id} not found'
+        block = block.replace('CODE_SIGN_STYLE = Automatic;',
+            'CODE_SIGN_STYLE = Manual;\n\t\t\t\tCODE_SIGN_IDENTITY = "Apple Distribution";\n'
+            '\t\t\t\t"CODE_SIGN_IDENTITY[sdk=iphoneos*]" = "Apple Distribution";\n'
+            f'\t\t\t\tPROVISIONING_PROFILE_SPECIFIER = "{name}";')
+        s = s[:start] + block + s[end:]
+        env.write(f'{var}={name}\n')
+        print('signing ready:', ident, name)
+    open(pbx, 'w').write(s)
+    env.close()
 
 
 def cleanup():
     if os.path.exists(STATE):
         st = json.load(open(STATE))
-        if st.get('profile'):
-            try: call('DELETE', f'/profiles/{st["profile"]}')
+        for pid in st.get('profiles', []):
+            try: call('DELETE', f'/profiles/{pid}')
             except SystemExit: pass
         if st.get('cert'):
             try: call('DELETE', f'/certificates/{st["cert"]}')
