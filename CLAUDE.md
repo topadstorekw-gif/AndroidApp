@@ -553,6 +553,10 @@
   بتوقيع تلقائي عبر مفتاح App Store Connect API (صلاحية Admin) ويرفع على TestFlight مباشرة. أسرار GitHub: ASC_KEY_ID، ASC_ISSUER_ID، ASC_KEY (محتوى .p8).
   رقم البناء (+N في pubspec) لازم يزيد مع كل رفع. `build-ipa.yml` (غير موقّع لـ Sideloadly) باقٍ كما هو.
   مفتاح APNs (.p8 الثاني) يُرفع في Firebase ← Cloud Messaging فقط — لا يُرسل في المحادثة.
+  التوقيع التلقائي فشل (لا أجهزة مسجّلة) ← `.github/scripts/asc_signing.py`: شهادة DISTRIBUTION مؤقتة + profile IOS_APP_STORE عبر API، تُلغى بعد الرفع
+  (يصل المالك بريد «null null has revoked your certificate» مع كل رفع — طبيعي)؛ p12 لازم بتشفير 3DES/SHA1 (security في ماك يرفض AES).
+  **أول رفع ناجح على TestFlight: 1.0.0 (76)، 18 ديسمبر، run 50354120896 على macos-15-intel.** Firebase: المشروع king-future-e2f06 (الملفات الثلاثة في اللوحة، APNs dev+prod).
+  المالك طلب: إذا فشل رفع TestFlight لا تُعِد المحاولة حتى يقول.
 
 ## تصاميم مرفوضة (لا تقترحها مرة ثانية)
 - «جيمنج» داكن بنفسجي (رفضه: «غير مناسب»).
