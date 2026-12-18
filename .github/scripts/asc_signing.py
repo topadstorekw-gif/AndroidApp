@@ -70,7 +70,10 @@ def setup():
     der = base64.b64decode(cert['attributes']['certificateContent'])
     p12 = pkcs12.serialize_key_and_certificates(
         b'ci', key, x509.load_der_x509_certificate(der), None,
-        serialization.BestAvailableEncryption(KC_PASS.encode()))
+        # macOS security لا يقبل تشفير PKCS12 الحديث (AES): نستخدم الصيغة القديمة 3DES + SHA1
+        serialization.PrivateFormat.PKCS12.encryption_builder().kdf_rounds(50000)
+        .key_cert_algorithm(pkcs12.PBES.PBESv1SHA1And3KeyTripleDESCBC).hmac_hash(hashes.SHA1())
+        .build(KC_PASS.encode()))
     p12_path = os.path.join(TMP, 'dist.p12')
     open(p12_path, 'wb').write(p12)
 
