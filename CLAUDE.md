@@ -548,6 +548,12 @@
   `_fit(width, base, phone)`: الأعمدة تزيد مع العرض (base في عرض الجوال، حتى ×3) فتبقى البطاقة بحجمها على الجوال: الشكل 2 (الأقسام)، 5 (الأقسام والعلامات)،
   1 (العلامات، وبطاقة القسم المختار حدها 620)؛ الأشكال 3 و4 و6 بعرض 760 في الوسط (`wideSide`) وشبكاتها بـ `_fit`. الجوال كما هو. الشكل 0 (FourGrid) كان مضبوطاً من 0.11.49.
 
+- **حساب Apple Developer (18 ديسمبر، Team ID 9FXY974VSP):** المشروع فيه DEVELOPMENT_TEAM + `CODE_SIGN_STYLE = Automatic` + `Runner/Runner.entitlements` (aps-environment)
+  + `ITSAppUsesNonExemptEncryption=false` في Info.plist. `.github/workflows/testflight.yml` (يدوي): `flutter build ios --config-only` ثم xcodebuild archive/export
+  بتوقيع تلقائي عبر مفتاح App Store Connect API (صلاحية Admin) ويرفع على TestFlight مباشرة. أسرار GitHub: ASC_KEY_ID، ASC_ISSUER_ID، ASC_KEY (محتوى .p8).
+  رقم البناء (+N في pubspec) لازم يزيد مع كل رفع. `build-ipa.yml` (غير موقّع لـ Sideloadly) باقٍ كما هو.
+  مفتاح APNs (.p8 الثاني) يُرفع في Firebase ← Cloud Messaging فقط — لا يُرسل في المحادثة.
+
 ## تصاميم مرفوضة (لا تقترحها مرة ثانية)
 - «جيمنج» داكن بنفسجي (رفضه: «غير مناسب»).
 - «نون × أمازون» (شريط أصفر، روابط زرقاء) — جُرّب كفرع design-2 بإصدار 0.12.0 وIPA، ثم رفضه المالك («تصميم سيء») وطلب حذفه بالكامل.
