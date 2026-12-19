@@ -1,0 +1,40 @@
+# فحص معلومات مراجعة App Store وإعادة إرسال النسخة للمراجعة (بدون طباعة أي بيانات حساب)
+name: App Store review
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'check أو submit'
+        required: true
+        default: check
+      version:
+        description: 'رقم النسخة'
+        required: true
+        default: '1.0.1'
+      demo_sha:
+        description: 'sha256 لـ user:pass للحساب التجريبي (للمقارنة فقط)'
+        required: true
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY: ${{ secrets.ASC_KEY }}
+          APP_ID: '6849239949'
+          VERSION: ${{ inputs.version }}
+          DEMO_SHA: ${{ inputs.demo_sha }}
+          NOTES_APPEND: >-
+            Delivery: we deliver to Kuwait and other GCC countries only (Kuwait, Saudi Arabia, UAE, Qatar, Oman).
+            To test checkout, please use any Kuwait address. Orders placed with the demo account are test orders
+            and will be cancelled. Minimum order in Kuwait is 10 KWD.
+        run: |
+          python3 -m venv "$RUNNER_TEMP/v" && "$RUNNER_TEMP/v/bin/pip" -q install pyjwt cryptography requests
+          printf '%s\n' "$ASC_KEY" > "$RUNNER_TEMP/k.p8"
+          ASC_KEY_PATH="$RUNNER_TEMP/k.p8" "$RUNNER_TEMP/v/bin/python" .github/scripts/asc_review.py "${{ inputs.mode }}"
+          rm -f "$RUNNER_TEMP/k.p8"
