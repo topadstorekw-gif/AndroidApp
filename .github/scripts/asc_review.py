@@ -2,7 +2,7 @@
 لا يطبع أي بيانات حساب أو ملاحظات في السجل (المستودع عام) — فقط حالات ونعم/لا.
 الاستخدام: python asc_review.py check|submit
 المتغيرات: ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_PATH, APP_ID, VERSION,
-  DEMO_SHA (sha256 لـ "user:pass" للمقارنة فقط)، NOTES_APPEND (نص يُضاف للملاحظات إن لم يكن موجوداً)
+  DEMO_SHA (sha256 لـ "user:pass" للمقارنة)، DEMO_USER/DEMO_PASS (مخفية في السجل)، NOTES_FILE (نص ملاحظات المراجع)
 """
 import hashlib, json, os, sys, time
 import jwt, requests
@@ -42,10 +42,10 @@ print('version', ver, 'state:', v['attributes'].get('appStoreState'), '| review 
 rd = call('GET', f'/appStoreVersions/{v["id"]}/appStoreReviewDetail')['data']
 a = rd['attributes']
 demo_ok = hashlib.sha256(f"{a.get('demoAccountName') or ''}:{a.get('demoAccountPassword') or ''}".encode()).hexdigest() == os.environ.get('DEMO_SHA', '')
-append = os.environ.get('NOTES_APPEND', '').strip()
+full = open(os.environ['NOTES_FILE'], encoding='utf-8').read().strip()
 notes = a.get('notes') or ''
 print('demo required:', a.get('demoAccountRequired'), '| demo matches:', demo_ok,
-      '| notes length:', len(notes), '| delivery line present:', bool(append) and append[:30] in notes)
+      '| notes length:', len(notes), '| full notes present:', 'Delivery: we deliver' in notes)
 
 subs = call('GET', f'/reviewSubmissions?filter[app]={app}&filter[platform]=IOS&include=items&limit=10')
 for s in subs['data']:
@@ -57,13 +57,17 @@ for it in subs.get('included', []):
 if mode != 'submit':
     sys.exit(0)
 
+du, dp = os.environ.get('DEMO_USER', ''), os.environ.get('DEMO_PASS', '')
+if hashlib.sha256(f'{du}:{dp}'.encode()).hexdigest() != os.environ.get('DEMO_SHA', ''):
+    print('::error::demo inputs do not match demo_sha; not submitting'); sys.exit(1)
+attrs = {}
 if not demo_ok:
-    print('::error::demo account in App Store Connect does not match; not submitting'); sys.exit(1)
-
-if append and append[:30] not in notes:
-    call('PATCH', f'/appStoreReviewDetails/{rd["id"]}', {'data': {'type': 'appStoreReviewDetails', 'id': rd['id'],
-         'attributes': {'notes': (notes.rstrip() + '\n\n' + append)[:4000]}}})
-    print('notes updated')
+    attrs.update({'demoAccountName': du, 'demoAccountPassword': dp, 'demoAccountRequired': True})
+if 'Delivery: we deliver' not in notes:
+    attrs['notes'] = full[:4000]
+if attrs:
+    call('PATCH', f'/appStoreReviewDetails/{rd["id"]}', {'data': {'type': 'appStoreReviewDetails', 'id': rd['id'], 'attributes': attrs}})
+    print('review details updated:', sorted(k for k in attrs if not k.startswith('demoAccountP')))
 
 open_sub = next((s for s in subs['data'] if s['attributes'].get('state') == 'UNRESOLVED_ISSUES'), None)
 if open_sub:

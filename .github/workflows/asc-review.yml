@@ -15,12 +15,24 @@ on:
       demo_sha:
         description: 'sha256 لـ user:pass للحساب التجريبي (للمقارنة فقط)'
         required: true
+      demo_user:
+        description: 'الحساب التجريبي (لـ submit فقط)'
+        required: false
+        default: ''
+      demo_pass:
+        description: 'كلمة سر الحساب التجريبي (لـ submit فقط)'
+        required: false
+        default: ''
 
 jobs:
   review:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Mask
+        run: |
+          U=$(jq -r '.inputs.demo_user // ""' "$GITHUB_EVENT_PATH"); P=$(jq -r '.inputs.demo_pass // ""' "$GITHUB_EVENT_PATH")
+          [ -n "$U" ] && echo "::add-mask::$U"; [ -n "$P" ] && echo "::add-mask::$P"; true
       - name: Run
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
@@ -29,10 +41,9 @@ jobs:
           APP_ID: '6849239949'
           VERSION: ${{ inputs.version }}
           DEMO_SHA: ${{ inputs.demo_sha }}
-          NOTES_APPEND: >-
-            Delivery: we deliver to Kuwait and other GCC countries only (Kuwait, Saudi Arabia, UAE, Qatar, Oman).
-            To test checkout, please use any Kuwait address. Orders placed with the demo account are test orders
-            and will be cancelled. Minimum order in Kuwait is 10 KWD.
+          NOTES_FILE: .github/review_notes.txt
+          DEMO_USER: ${{ inputs.demo_user }}
+          DEMO_PASS: ${{ inputs.demo_pass }}
         run: |
           python3 -m venv "$RUNNER_TEMP/v" && "$RUNNER_TEMP/v/bin/pip" -q install pyjwt cryptography requests
           printf '%s\n' "$ASC_KEY" > "$RUNNER_TEMP/k.p8"
