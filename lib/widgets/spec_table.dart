@@ -42,8 +42,9 @@ class SpecTable extends StatelessWidget {
     final w = MediaQuery.sizeOf(context).width;
     final pu = w >= 700 ? 1.1 : (w / 393).clamp(0.82, 1.15);
     final dark = AppColors.dark;
-    final ink = AppColors.text;
-    final ln = dark ? AppColors.border : const Color(0xFFE6E6EB);
+    // ألوان الموقع (style.css .pst-w، والليلي من css/dark.css)
+    final ink = dark ? const Color(0xFFECEEF1) : const Color(0xFF1D1D1F);
+    final ln = dark ? const Color(0xFF2C2E35) : const Color(0xFFE6E6EB);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -66,7 +67,7 @@ class SpecTable extends StatelessWidget {
         SizedBox(height: 12 * pu),
         Container(
           decoration: BoxDecoration(
-            color: AppColors.card,
+            color: dark ? const Color(0xFF15171A) : Colors.white,
             border: Border.all(color: ln),
             borderRadius: BorderRadius.circular(12 * pu),
           ),
@@ -136,8 +137,8 @@ class SpecTable extends StatelessWidget {
             Expanded(
               flex: 48,
               child: Container(
-                // صف العلامة: شعارها على رمادي فاتح (حتى في الليلي، مثل صور المنتجات على أبيض)
-                color: logo.isNotEmpty ? const Color(0xFFF3F3F6) : null,
+                // صف العلامة: شعارها على رمادي فاتح (حتى في الليلي، مثل الموقع)
+                color: logo.isNotEmpty ? (AppColors.dark ? const Color(0xFFD5D9DE) : const Color(0xFFF3F3F6)) : null,
                 padding: EdgeInsets.symmetric(horizontal: 16 * pu, vertical: 6 * pu),
                 alignment: AlignmentDirectional.centerEnd,
                 child: logo.isNotEmpty

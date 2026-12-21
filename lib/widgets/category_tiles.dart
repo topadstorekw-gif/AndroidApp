@@ -4,12 +4,14 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/links.dart';
 import '../core/models.dart';
+import '../core/theme.dart';
 import 'common.dart';
 
 /// «بطاقات عريضة» لبطاقات الأقسام في الرئيسية (1.0.2) — نفس الموقع (matjari home.js tilesHtml و css .ctl-*):
 /// بلوك style = tiles: كل أقسام البطاقات تُعرض بطاقات أفقية (بدون عنوان البطاقة و«عرض المزيد»)، عمودان على الجوال،
 /// 3 من 600، 4 من 900، 5 من 1440. كل بطاقة 547×206: الصورة يمين، الاسم بخط أصفر يسار، جملة اختيارية (sub) وزر سهم أصفر.
-/// المقاسات بنسبة من عرض البطاقة (cq = 1% منه) مثل container units في الموقع. الألوان ثابتة في الليلي مثل الموقع.
+/// المقاسات بنسبة من عرض البطاقة (cq = 1% منه) مثل container units في الموقع.
+/// الليلي مثل الموقع (css/dark.css ‏.acr.ctl-on): بطاقة رمادية داكنة واسم أبيض، والصورة كما هي بزوايا ناعمة وظل.
 class CategoryTiles extends StatelessWidget {
   const CategoryTiles({super.key, required this.cards});
 
@@ -58,7 +60,7 @@ class _TileState extends State<_Tile> {
   bool _down = false;
 
   // التدرّج الرمادي جهة الصورة: linear-gradient(112deg, transparent 0 50%, #f0f0f4 60%, #dcdde2 100%) فوق #fdfdfe
-  static LinearGradient _bg(double w, double h) {
+  static LinearGradient _bg(double w, double h, bool dark) {
     const a = 112 * math.pi / 180;
     final dx = math.sin(a), dy = -math.cos(a); // اتجاه CSS (0 = للأعلى) بإحداثيات الشاشة
     final len = (w * dx).abs() + (h * dy).abs();
@@ -66,7 +68,9 @@ class _TileState extends State<_Tile> {
     return LinearGradient(
       begin: Alignment(-ex, -ey),
       end: Alignment(ex, ey),
-      colors: const [Color(0xFFFDFDFE), Color(0xFFFDFDFE), Color(0xFFF0F0F4), Color(0xFFDCDDE2)],
+      colors: dark
+          ? const [Color(0xFF24272D), Color(0xFF24272D), Color(0xFF2B2F36), Color(0xFF353941)]
+          : const [Color(0xFFFDFDFE), Color(0xFFFDFDFE), Color(0xFFF0F0F4), Color(0xFFDCDDE2)],
       stops: const [0, 0.5, 0.6, 1],
     );
   }
@@ -80,6 +84,7 @@ class _TileState extends State<_Tile> {
     final name = toS(it['name']);
     final sub = toS(it['sub']);
     final img = toS(it['thumb']).isNotEmpty ? toS(it['thumb']) : toS(it['image']);
+    final dark = AppColors.dark;
     final radius = BorderRadius.all(Radius.elliptical(w * 0.109, h * 0.29));
     return GestureDetector(
       onTapDown: (_) => setState(() => _down = true),
@@ -91,10 +96,12 @@ class _TileState extends State<_Tile> {
         duration: const Duration(milliseconds: 120),
         child: DecoratedBox(
           decoration: BoxDecoration(
-            gradient: _bg(w, h),
+            gradient: _bg(w, h, dark),
             borderRadius: radius,
-            border: Border.all(color: const Color(0xFFECECF0)),
-            boxShadow: const [BoxShadow(color: Color(0x1214161E), blurRadius: 12, offset: Offset(0, 4))],
+            border: Border.all(color: dark ? const Color(0xFF33363D) : const Color(0xFFECECF0)),
+            boxShadow: dark
+                ? const [BoxShadow(color: Color(0x66000000), blurRadius: 16, offset: Offset(0, 6))]
+                : const [BoxShadow(color: Color(0x1214161E), blurRadius: 12, offset: Offset(0, 4))],
           ),
           // الأماكن ثابتة يمين/يسار مثل الموقع (left/right وليس بداية/نهاية)
           child: SizedBox(
@@ -111,7 +118,20 @@ class _TileState extends State<_Tile> {
                       width: 35 * cq,
                       // مثل mix-blend-mode: multiply في الموقع: الخلفية البيضاء للصورة تذوب في الرمادي
                       // (اللون يُمزج مع بكسلات الصورة نفسها فقط — لا ColorFiltered، راجع 0.11.25)
-                      child: NetImage(img, color: const Color(0xFFE8E8EC), colorBlendMode: BlendMode.modulate),
+                      child: dark
+                          // الليلي: الصورة كما هي بزوايا 1.6cq وظل (mix-blend: normal في الموقع)
+                          ? Center(
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(1.6 * cq),
+                                  boxShadow: const [
+                                    BoxShadow(color: Color(0x40000000), blurRadius: 8, offset: Offset(0, 4)),
+                                  ],
+                                ),
+                                child: ClipRRect(borderRadius: BorderRadius.circular(1.6 * cq), child: NetImage(img)),
+                              ),
+                            )
+                          : NetImage(img, color: const Color(0xFFE8E8EC), colorBlendMode: BlendMode.modulate),
                     ),
                   Positioned(
                     top: 7.4 * cq,
@@ -144,7 +164,7 @@ class _TileState extends State<_Tile> {
                                   fontSize: 6.3 * cq,
                                   fontWeight: FontWeight.w900,
                                   height: 1.2,
-                                  color: const Color(0xFF0D0D0F),
+                                  color: dark ? const Color(0xFFF5F6F8) : const Color(0xFF0D0D0F),
                                 ),
                               ),
                             ),
@@ -167,7 +187,7 @@ class _TileState extends State<_Tile> {
                             fontSize: 3.9 * cq,
                             fontWeight: FontWeight.w500,
                             height: 1.4,
-                            color: const Color(0xFF3D3D42),
+                            color: dark ? const Color(0xFFB4B8BF) : const Color(0xFF3D3D42),
                           ),
                         ),
                       ),
