@@ -619,4 +619,13 @@ const Map<String, String> enStrings = {
   'متوفر في المخزون': 'In stock',
   'منتجات مطابقة': 'Matching products',
   'نفدت': 'Sold out',
+  // 1.0.2: شريط الشحن وجدول المواصفات
+  'الشحن داخل الكويت خلال': 'Delivery within Kuwait in',
+  '2-3 ساعات': '2-3 hours',
+  'بسرعة وأمان': 'Fast & secure',
+  'الشحن إلى دول الخليج خلال': 'Shipping to the GCC in',
+  '3 أيام عمل': '3 business days',
+  'توصيل سريع وآمن لجميع الطلبات': 'Fast, safe delivery on every order',
+  'لداخل الكويت ودول الخليج': 'Across Kuwait and the GCC',
+  'المواصفات الفنية': 'Technical specifications',
 };

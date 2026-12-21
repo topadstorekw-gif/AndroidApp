@@ -29,6 +29,7 @@ import '../widgets/forms.dart';
 import '../widgets/product_card.dart';
 import '../widgets/questions.dart';
 import '../widgets/reviews.dart';
+import '../widgets/spec_table.dart';
 import '../widgets/super_product.dart';
 import '../widgets/warranty.dart';
 import 'cart_screen.dart';
@@ -429,28 +430,8 @@ class _ProductScreenState extends State<ProductScreen> with SingleTickerProvider
           if (p.specs.isNotEmpty) ...[
             const _Divider(),
             Padding(
-              padding: EdgeInsets.fromLTRB(16, 4, 16, 8),
-              child: Text(tr('المواصفات'), style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Table(
-                border: TableBorder.all(color: AppColors.border),
-                columnWidths: const {0: FlexColumnWidth(2), 1: FlexColumnWidth(3)},
-                children: [
-                  for (final s in p.specs)
-                    TableRow(
-                      children: [
-                        Container(
-                          color: AppColors.soft,
-                          padding: const EdgeInsets.all(10),
-                          child: Text(s.key, style: const TextStyle(fontWeight: FontWeight.w700)),
-                        ),
-                        Padding(padding: const EdgeInsets.all(10), child: Text(s.value)),
-                      ],
-                    ),
-                ],
-              ),
+              padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
+              child: SpecTable(specs: p.specs, brandName: p.brandName, brandLogo: p.brandLogo),
             ),
           ],
           if (p.hasReviews) ...[

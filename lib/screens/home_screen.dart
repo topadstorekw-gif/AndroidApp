@@ -8,11 +8,13 @@ import '../core/i18n.dart';
 import '../core/links.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
+import '../widgets/category_tiles.dart';
 import '../widgets/common.dart';
 import '../widgets/deals_box.dart';
 import '../widgets/home_slider.dart';
 import '../widgets/product_week.dart';
 import '../widgets/product_card.dart';
+import '../widgets/ship_bar.dart';
 import '../widgets/tiles.dart';
 import '../widgets/voice_search.dart';
 import 'brands_screen.dart';
@@ -72,7 +74,12 @@ class _HomeScreenState extends State<HomeScreen> {
                     final blocks = <Map<String, dynamic>>[];
                     for (final s in sections) {
                       final prev = blocks.isEmpty ? null : blocks.last;
-                      if (s['type'] == 'categories' && prev != null && prev['type'] == 'categories') {
+                      // «بطاقات عريضة» (style tiles) بلوك مستقل لا يُدمج مع غيره (مثل الموقع)
+                      if (s['type'] == 'categories' &&
+                          s['style'] != 'tiles' &&
+                          prev != null &&
+                          prev['type'] == 'categories' &&
+                          prev['style'] != 'tiles') {
                         prev['cards'] = [...toList(prev['cards']), ...toList(s['cards'])];
                       } else {
                         blocks.add(s['type'] == 'categories' ? {...s, 'cards': toList(s['cards'])} : s);
@@ -88,6 +95,11 @@ class _HomeScreenState extends State<HomeScreen> {
                         ), // الأقسام اللي تحت تتحمل صورها قبل ما توصلها الشاشة
                         padding: EdgeInsets.only(bottom: 24 + MediaQuery.paddingOf(context).bottom),
                         children: [
+                          // شريط الشحن (تشغيل/إيقاف من لوحة التحكم ← واجهة المتجر)
+                          ValueListenableBuilder<bool>(
+                            valueListenable: ShipBar.enabled,
+                            builder: (context, on, _) => on ? const ShipBar() : const SizedBox.shrink(),
+                          ),
                           if (slider != null) ...[const SizedBox(height: 10), slider],
                           ?week,
                           // الأقسام تظهر بحركة ناعمة من تحت
@@ -114,6 +126,7 @@ class _HomeScreenState extends State<HomeScreen> {
       case 'categories':
         final cards = toList(s['cards']);
         if (cards.isEmpty) return const SizedBox.shrink();
+        if (s['style'] == 'tiles') return CategoryTiles(cards: cards);
         return CategoryCardsRow(
           cards: cards,
           tileBuilder: (it) => _CardTile(item: it),

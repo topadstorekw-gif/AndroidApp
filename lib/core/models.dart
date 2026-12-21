@@ -123,7 +123,7 @@ class ProductDetail {
   final String shortDescription;
   final String description;
   final List<String> highlights;
-  final List<MapEntry<String, String>> specs;
+  final List<Spec> specs;
   final double price;
   final double? old;
   final String sku;
@@ -177,7 +177,7 @@ class ProductDetail {
       description: toS(j['description']),
       highlights: j['highlights'] is List ? (j['highlights'] as List).map(toS).where((s) => s.isNotEmpty).toList() : [],
       specs: toList(j['specs'])
-          .map((s) => MapEntry(toS(s['k']), toS(s['v'])))
+          .map((s) => Spec(toS(s['k']), toS(s['v']), toS(s['icon'])))
           .where((e) => e.key.isNotEmpty || e.value.isNotEmpty)
           .toList(),
       price: toD(j['price']),
@@ -253,4 +253,12 @@ class Brand {
     count: toI(j['count']),
     color: toS(j['color']),
   );
+}
+
+/// صف في جدول المواصفات: الاسم والقيمة، والأيقونة (اختيارية) من محرر المنتج في اللوحة
+class Spec {
+  const Spec(this.key, this.value, [this.icon = '']);
+  final String key;
+  final String value;
+  final String icon;
 }
