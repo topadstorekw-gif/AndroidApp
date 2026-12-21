@@ -64,6 +64,17 @@ def bundle_id(identifier, create):
         'identifier': identifier, 'name': identifier.split('.')[-1], 'platform': 'IOS'}}})['data']
 
 
+def enable_capability(bid, cap):
+    """يفعّل ميزة على معرّف التطبيق إذا لم تكن مفعّلة (قبل إنشاء الـ profile حتى تدخل فيه)."""
+    have = call('GET', f'/bundleIds/{bid}/bundleIdCapabilities')['data']
+    if any(c['attributes']['capabilityType'] == cap for c in have):
+        return
+    call('POST', '/bundleIdCapabilities', {'data': {'type': 'bundleIdCapabilities',
+        'attributes': {'capabilityType': cap, 'settings': []},
+        'relationships': {'bundleId': {'data': {'type': 'bundleIds', 'id': bid}}}}})
+    print('capability enabled:', cap)
+
+
 def setup():
     # المعرّفات: التطبيق مسجّل يدوياً (مع الإشعارات)، والإضافات تُسجّل تلقائياً
     bundles = {}
@@ -72,6 +83,7 @@ def setup():
         if not b:
             print(f'::error::المعرّف {ident} غير مسجّل في developer.apple.com ← Identifiers'); raise SystemExit(1)
         bundles[ident] = b
+    enable_capability(bundles[BUNDLE]['id'], 'ASSOCIATED_DOMAINS')  # روابط المتجر تفتح في التطبيق (1.0.3)
 
     # شهادة توزيع مؤقتة بمفتاح جديد
     key = rsa.generate_private_key(public_exponent=65537, key_size=2048)

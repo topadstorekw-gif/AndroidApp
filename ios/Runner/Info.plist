@@ -79,6 +79,9 @@
 	<string>للبحث عن المنتجات بالصوت.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>لتحويل صوتك إلى نص في البحث عن المنتجات.</string>
+	<!-- الروابط يفتحها app_links (lib/core/deep_links.dart)، ونظام Flutter الخاص يتعارض معه -->
+	<key>FlutterDeepLinkingEnabled</key>
+	<false/>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>remote-notification</string>
