@@ -234,7 +234,11 @@ class Brand {
     required this.logo,
     required this.count,
     this.color = '',
+    this.home,
   });
+
+  /// محددة للصفحة الرئيسية من لوحة التحكم (null: خادم قديم لا يرسلها)
+  final bool? home;
 
   /// لون العلامة من لوحة التحكم (#rrggbb)
   final String color;
@@ -252,6 +256,7 @@ class Brand {
     logo: toS(j['logo']),
     count: toI(j['count']),
     color: toS(j['color']),
+    home: j['home'] is bool ? j['home'] as bool : null,
   );
 }
 

@@ -158,7 +158,10 @@ class _HomeScreenState extends State<HomeScreen> {
         // بوكس العروض (من لوحة التحكم ← واجهة المتجر)
         return DealsBox(section: s);
       case 'brands':
-        final list = brands.where((b) => b.logo.isNotEmpty).toList();
+        // المحددة من لوحة التحكم ← واجهة المتجر ← العلامات التجارية، بترتيبها (الخادم القديم: أول 8)
+        final withLogo = brands.where((b) => b.logo.isNotEmpty);
+        final list = (brands.any((b) => b.home != null) ? withLogo.where((b) => b.home ?? false) : withLogo.take(8))
+            .toList();
         if (list.isEmpty) return const SizedBox.shrink();
         // العلامات على خلفية بيضاء (الشكل القديم، اختيار المالك)
         return Container(
@@ -175,7 +178,7 @@ class _HomeScreenState extends State<HomeScreen> {
               FourGrid(
                 aspect: 0.8,
                 children: [
-                  for (final b in list.take(8))
+                  for (final b in list)
                     BrandGridTile(brand: b, onTap: () => openListing(context, ListingKind.brand, b.slug)),
                 ],
               ),
