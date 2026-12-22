@@ -8,6 +8,9 @@ import '../core/i18n.dart';
 import '../core/links.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
+import '../widgets/brands_mosaic.dart';
+import '../widgets/brands_posters.dart';
+import '../widgets/brands_wide.dart';
 import '../widgets/category_tiles.dart';
 import '../widgets/common.dart';
 import '../widgets/deals_box.dart';
@@ -163,6 +166,18 @@ class _HomeScreenState extends State<HomeScreen> {
         final list = (brands.any((b) => b.home != null) ? withLogo.where((b) => b.home ?? false) : withLogo.take(8))
             .toList();
         if (list.isEmpty) return const SizedBox.shrink();
+        final title = toS(s['title']).isEmpty ? tr('العلامات التجارية') : toS(s['title']);
+        void more() => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const BrandsScreen()));
+        void open(Brand b) => openListing(context, ListingKind.brand, b.slug);
+        // شكل القسم من لوحة التحكم (نفس شكل الموقع)؛ غير معروف أو خادم قديم = الشكل الحالي
+        switch (s['style']) {
+          case 'posters':
+            return BrandsPosters(title: title, brands: list, onMore: more, onTap: open);
+          case 'mosaic':
+            return BrandsMosaic(title: title, brands: list, onMore: more, onTap: open);
+          case 'wide':
+            return BrandsWide(title: title, brands: list, onMore: more, onTap: open);
+        }
         // العلامات على خلفية بيضاء (الشكل القديم، اختيار المالك)
         return Container(
           color: AppColors.card,
@@ -171,16 +186,10 @@ class _HomeScreenState extends State<HomeScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              SectionHeader(
-                title: toS(s['title']).isEmpty ? tr('العلامات التجارية') : toS(s['title']),
-                onMore: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const BrandsScreen())),
-              ),
+              SectionHeader(title: title, onMore: more),
               FourGrid(
                 aspect: 0.8,
-                children: [
-                  for (final b in list)
-                    BrandGridTile(brand: b, onTap: () => openListing(context, ListingKind.brand, b.slug)),
-                ],
+                children: [for (final b in list) BrandGridTile(brand: b, onTap: () => open(b))],
               ),
             ],
           ),
