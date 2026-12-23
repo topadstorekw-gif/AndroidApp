@@ -6,6 +6,7 @@ import '../core/models.dart';
 import '../core/theme.dart';
 import '../widgets/bottom_bar.dart';
 import '../widgets/common.dart';
+import '../widgets/device_picker.dart';
 import '../widgets/filter_sheet.dart';
 import '../widgets/listing_toolbar.dart';
 import '../widgets/product_card.dart';
@@ -38,6 +39,7 @@ class _ListingScreenState extends State<ListingScreen> {
   String? _error;
   final _filter = ProductFilter();
   int? _sub; // تصفية حسب قسم فرعي (في العلامات والعروض)
+  int? _device; // «شنو جهازك؟» (null = الكل)
   final _q = TextEditingController(); // بحث داخل القسم (0.11.56)
 
   @override
@@ -73,6 +75,7 @@ class _ListingScreenState extends State<ListingScreen> {
         setState(() {
           _data = d;
           _error = null;
+          if (!_devices().any((x) => x.id == _device)) _device = null; // الجهاز المختار اختفى بعد التحديث
         });
       }
     } catch (e) {
@@ -80,9 +83,13 @@ class _ListingScreenState extends State<ListingScreen> {
     }
   }
 
+  /// أجهزة هذه الصفحة (فاضية في العلامات والعروض ومع خادم قديم)
+  List<FitDevice> _devices() => toList(_data?['devices']).map(FitDevice.fromJson).toList();
+
   List<Product> _all() {
     var list = toList(_data?['products']).map(Product.fromJson).toList();
     if (_sub != null) list = list.where((p) => p.subs.contains(_sub)).toList();
+    if (_device != null) list = list.where((p) => p.devices.contains(_device)).toList();
     return list;
   }
 
@@ -142,6 +149,7 @@ class _ListingScreenState extends State<ListingScreen> {
 
   Widget _body(BuildContext context, Map<String, dynamic>? cat, String title) {
     final children = toList(_data?['children']).map(Category.fromJson).toList();
+    final devices = _devices();
     final all = _all();
     final products = _filter.apply(_search(all));
     final query = _q.text.trim();
@@ -153,6 +161,10 @@ class _ListingScreenState extends State<ListingScreen> {
       scrollCacheExtent: const ScrollCacheExtent.pixels(900), // صور البطاقات اللي تحت تتحمل قبل ما توصلها الشاشة
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       slivers: [
+        if (devices.isNotEmpty)
+          SliverToBoxAdapter(
+            child: DevicePicker(devices: devices, selected: _device, onSelect: (id) => setState(() => _device = id)),
+          ),
         if (description.isNotEmpty)
           SliverToBoxAdapter(
             child: Container(
@@ -228,6 +240,18 @@ class _ListingScreenState extends State<ListingScreen> {
                     message: tr('جرّب كلمة ثانية أو امسح البحث.'),
                     action: tr('مسح البحث'),
                     onAction: _q.clear,
+                  )
+                : _filter.activeCount > 0 || _sub != null
+                // تصفية أو قسم فرعي باقٍ من جهاز سابق: المنتجات موجودة لكنها مخفية (الجهاز المختار يبقى)
+                ? EmptyState(
+                    icon: Icons.filter_alt_off_outlined,
+                    title: tr('لا توجد منتجات بهذه التصفية.'),
+                    message: tr('امسح التصفية لتظهر لك المنتجات.'),
+                    action: tr('مسح التصفية'),
+                    onAction: () => setState(() {
+                      _filter.reset();
+                      _sub = null;
+                    }),
                   )
                 : EmptyState(
                     icon: Icons.inventory_2_outlined,

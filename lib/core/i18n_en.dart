@@ -636,4 +636,9 @@ const Map<String, String> enStrings = {
   'السعر الخاص للكماليات عند شراء الجهاز معها': 'Special accessory prices when you buy the device with them',
   'عرض كل {0}': 'View all {0}',
   'المواصفات الفنية': 'Technical specifications',
+  // شريط الأجهزة داخل القسم
+  'شنو جهازك؟': 'What\'s your device?',
+  'لا توجد منتجات بهذه التصفية.': 'No products match this filter.',
+  'امسح التصفية لتظهر لك المنتجات.': 'Clear the filter to see the products.',
+  'مسح التصفية': 'Clear filter',
 };

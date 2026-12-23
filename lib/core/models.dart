@@ -23,6 +23,7 @@ class Product {
     required this.image,
     this.brand = '',
     this.subs = const [],
+    this.devices = const [],
     this.created = '',
     this.preorder = false,
     this.nameEn = '',
@@ -41,6 +42,9 @@ class Product {
   final String image;
   final String brand;
   final List<int> subs;
+
+  /// أرقام الأجهزة التي يناسبها المنتج (صفحات الأقسام فقط، فاضية مع خادم قديم)
+  final List<int> devices;
   final String created;
 
   /// الحجز المسبق: المنتج نافد لكن يمكن طلبه ويُشحن عند توفره
@@ -80,6 +84,7 @@ class Product {
     image: toS(j['image']),
     brand: j['brand'] is String ? j['brand'] as String : '',
     subs: j['subs'] is List ? (j['subs'] as List).map(toI).toList() : const [],
+    devices: j['devices'] is List ? (j['devices'] as List).map(toI).toList() : const [],
     created: toS(j['created']),
     preorder: j['preorder'] == true,
     nameEn: toS(j['name_en']),
@@ -223,6 +228,26 @@ class Category {
     image: toS(j['image']),
     children: toList(j['children']).map(Category.fromJson).toList(),
     count: j['count'] == null ? null : toI(j['count']),
+  );
+}
+
+/// جهاز في شريط «شنو جهازك؟» داخل القسم (يضيفه المالك من لوحة التحكم)
+class FitDevice {
+  FitDevice({required this.id, required this.nameAr, this.nameEn = '', this.image = ''});
+
+  final int id;
+  final String nameAr;
+  final String nameEn;
+  String get name => pickName(nameAr, nameEn);
+
+  /// الصورة المصغّرة إن وُجدت، أو فاضية (تظهر أيقونة جوال)
+  final String image;
+
+  factory FitDevice.fromJson(Map<String, dynamic> j) => FitDevice(
+    id: toI(j['id']),
+    nameAr: toS(j['name']),
+    nameEn: toS(j['name_en']),
+    image: toS(j['image_thumb']).isNotEmpty ? toS(j['image_thumb']) : toS(j['image']),
   );
 }
 
