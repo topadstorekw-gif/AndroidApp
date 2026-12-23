@@ -12,7 +12,7 @@ on:
         description: 'نوع جهاز الماك'
         type: choice
         default: macos-15-intel
-        options: [macos-15-intel, macos-15, macos-26, macos-latest]
+        options: [macos-15-intel, macos-26-intel, macos-15, macos-26, macos-latest]
 
 jobs:
   build:
