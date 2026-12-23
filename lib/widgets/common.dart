@@ -738,10 +738,14 @@ class AmazonButton extends StatefulWidget {
     this.trailingIcon,
     this.loading = false,
     this.height = 50,
+    this.fit = false,
   });
 
   final String label;
   final IconData? icon;
+
+  /// الكلام الطويل يصغر حتى يظهر كاملاً بدل ما ينقص (زر فيه مبلغ)
+  final bool fit;
 
   /// أيقونة بعد الكلام (مثل سهم «إتمام الطلب» في السلة، ينعكس تلقائياً بالعربي)
   final IconData? trailingIcon;
@@ -770,6 +774,13 @@ class _AmazonButtonState extends State<AmazonButton> {
     final bottom = _down ? const Color(0xFFF2C200) : const Color(0xFFFFD814);
     Color fade(Color c) => active ? c : c.withValues(alpha: 0.5);
     final fg = active ? AmazonButton.ink : AmazonButton.ink.withValues(alpha: 0.5);
+    final label = Text(
+      widget.label,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: Theme.of(context).textTheme.titleMedium
+          ?.copyWith(fontSize: 15.5, fontWeight: FontWeight.w800, color: fg, height: 1.2),
+    );
     return Semantics(
       button: true,
       enabled: on,
@@ -809,13 +820,7 @@ class _AmazonButtonState extends State<AmazonButton> {
                     children: [
                       if (widget.icon != null) ...[Icon(widget.icon, size: 20, color: fg), const SizedBox(width: 8)],
                       Flexible(
-                        child: Text(
-                          widget.label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.titleMedium
-                              ?.copyWith(fontSize: 15.5, fontWeight: FontWeight.w800, color: fg, height: 1.2),
-                        ),
+                        child: widget.fit ? FittedBox(fit: BoxFit.scaleDown, child: label) : label,
                       ),
                       if (widget.trailingIcon != null) ...[
                         const SizedBox(width: 8),

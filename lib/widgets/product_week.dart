@@ -8,6 +8,7 @@ import '../core/models.dart';
 import '../core/theme.dart';
 import '../screens/product_screen.dart';
 import 'common.dart';
+import 'product_week_hero.dart';
 
 /// «منتج الأسبوع» في الرئيسية: منتج أو أكثر يختارها المالك من لوحة التحكم ← التطبيق،
 /// بطاقة كبيرة بعدّاد حتى نهاية العرض (/api/home ← product_week {title, note, ends_at, product, products?}).
@@ -20,7 +21,9 @@ class ProductWeekCard extends StatefulWidget {
   /// null إذا لا يوجد منتج للأسبوع
   static Widget? maybe(Object? raw) {
     if (raw is! Map || raw['product'] is! Map) return null;
-    return ProductWeekCard(data: Map<String, dynamic>.from(raw));
+    final data = Map<String, dynamic>.from(raw);
+    // الشكل من لوحة التحكم: hero = البطاقة الصفراء؛ غير معروف أو خادم قديم = الشكل الحالي
+    return data['style'] == 'hero' ? ProductWeekHero(data: data) : ProductWeekCard(data: data);
   }
 
   @override

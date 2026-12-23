@@ -627,5 +627,13 @@ const Map<String, String> enStrings = {
   '3 أيام عمل': '3 business days',
   'توصيل سريع وآمن لجميع الطلبات': 'Fast, safe delivery on every order',
   'لداخل الكويت ودول الخليج': 'Across Kuwait and the GCC',
+  // كمّل جهازك والمنتجات بتبويبات
+  'كمّل جهازك': 'Complete your setup',
+  'أضف الاثنين': 'Add both',
+  'أضف الثلاثة': 'Add all three',
+  'أضف الكل': 'Add all',
+  'أضف الجهاز مع الكماليات': 'Add device with accessories',
+  'السعر الخاص للكماليات عند شراء الجهاز معها': 'Special accessory prices when you buy the device with them',
+  'عرض كل {0}': 'View all {0}',
   'المواصفات الفنية': 'Technical specifications',
 };

@@ -14,7 +14,7 @@ import 'common.dart';
 class CartPopup {
   static OverlayEntry? _entry;
 
-  static void show(BuildContext context, {required Product product, int qty = 1}) {
+  static void show(BuildContext context, {required Product product, int qty = 1, double? price}) {
     final overlay = Overlay.of(context, rootOverlay: true);
     final navigator = Navigator.of(context, rootNavigator: true);
     final cart = context.read<Cart>();
@@ -27,6 +27,7 @@ class CartPopup {
       builder: (_) => _CartPopupView(
         key: key,
         product: product,
+        price: price ?? product.price,
         qty: qty,
         cartCount: cart.count,
         onCart: () => navigator.push(MaterialPageRoute(builder: (_) => const CartScreen())),
@@ -45,6 +46,7 @@ class _CartPopupView extends StatefulWidget {
   const _CartPopupView({
     super.key,
     required this.product,
+    required this.price,
     required this.qty,
     required this.cartCount,
     required this.onCart,
@@ -52,6 +54,7 @@ class _CartPopupView extends StatefulWidget {
   });
 
   final Product product;
+  final double price;
   final int qty;
   final int cartCount;
   final VoidCallback onCart;
@@ -181,7 +184,7 @@ class _CartPopupViewState extends State<_CartPopupView> with TickerProviderState
                                   Row(
                                     children: [
                                       Text(
-                                        kwd(p.price * widget.qty),
+                                        kwd(widget.price * widget.qty),
                                         style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14, height: 1.3),
                                       ),
                                       if (widget.qty > 1) ...[

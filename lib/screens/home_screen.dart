@@ -11,6 +11,8 @@ import '../core/theme.dart';
 import '../widgets/brands_mosaic.dart';
 import '../widgets/brands_posters.dart';
 import '../widgets/brands_wide.dart';
+import '../widgets/bundle_box.dart';
+import '../widgets/category_tabs.dart';
 import '../widgets/category_tiles.dart';
 import '../widgets/common.dart';
 import '../widgets/deals_box.dart';
@@ -160,6 +162,12 @@ class _HomeScreenState extends State<HomeScreen> {
       case 'deals':
         // بوكس العروض (من لوحة التحكم ← واجهة المتجر)
         return DealsBox(section: s);
+      case 'bundle':
+        // «كمّل جهازك»: جهاز وكمالياته
+        return BundleBox(section: s);
+      case 'tabs':
+        // منتجات الأقسام بتبويبات (المفتاح برقم القسم: التبويب المختار ما ينتقل لقسم ثاني لو تغيّر الترتيب)
+        return CategoryTabs(key: ValueKey('tabs-${s['id']}'), section: s);
       case 'brands':
         // المحددة من لوحة التحكم ← واجهة المتجر ← العلامات التجارية، بترتيبها (الخادم القديم: أول 8)
         final withLogo = brands.where((b) => b.logo.isNotEmpty);

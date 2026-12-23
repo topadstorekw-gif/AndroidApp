@@ -98,12 +98,13 @@ class CardScope extends InheritedWidget {
 }
 
 /// الإضافة للسلة من البطاقة: اهتزاز خفيف، المنتج يطير للسلة، ونافذة «تمت الإضافة»
-void addFromCard(BuildContext c, Product p) {
+/// [price]: السعر الظاهر في النافذة إذا كان غير سعر المنتج (سعر «كمّل جهازك» الخاص — السلة تأخذ السعر العادي والخادم يخصم الفرق)
+void addFromCard(BuildContext c, Product p, {double? price}) {
   final added = c.read<Cart>().add(p, 1);
   if (added > 0) {
     HapticFeedback.lightImpact();
     CartFly.fly(c, p.image);
-    CartPopup.show(c, product: p);
+    CartPopup.show(c, product: p, price: price);
   } else {
     toast(c, tr('لا توجد كمية إضافية متوفرة'));
   }
