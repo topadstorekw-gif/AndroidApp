@@ -324,6 +324,9 @@ void main() {
             await check('منتج الأسبوع $n', ProductWeekCard.maybe(week(n: n, ends: after(const Duration(days: 12))))!);
           }
           await check('التبويبات', CategoryTabs(section: tabs(n: 9)));
+          for (final bar in ['photos', 'line', 'folder']) {
+            await check('شريط $bar', CategoryTabs(section: {...tabs(n: 9), 'bar': bar}));
+          }
         }
       }
     }

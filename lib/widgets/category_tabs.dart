@@ -5,11 +5,12 @@ import '../core/i18n.dart';
 import '../core/links.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
+import 'category_tab_bars.dart';
 import 'common.dart';
 import 'product_styles.dart';
 import 'product_views.dart';
 
-/// قسم «منتجات بتبويبات» في الرئيسية (sections[].type = tabs): كبسولات أقسام، والمختار تظهر منتجاته
+/// قسم «منتجات بتبويبات» في الرئيسية (sections[].type = tabs): شريط أقسام (bar: كبسولات، أو photos | line | folder)، والمختار تظهر منتجاته
 /// بطريقة العرض من لوحة التحكم (view: carousel | grid | featured | list | spot، وغيرها شبكة) وشكل البطاقات (style، مع المتحرك والشبكة فقط)، وتحتها «عرض كل {القسم}». التبويب المختار يبقى عند النزول والرجوع وعند تحديث الصفحة.
 class CategoryTabs extends StatefulWidget {
   const CategoryTabs({super.key, required this.section});
@@ -25,11 +26,13 @@ class _Tab {
     : id = toI(j['id']),
       name = toS(j['name']),
       link = toS(j['link']),
+      image = toS(j['image']),
       products = toList(j['products']).map(Product.fromJson).toList();
 
   final int id;
   final String name;
   final String link;
+  final String image;
   final List<Product> products;
 }
 
@@ -58,8 +61,12 @@ class _CategoryTabsState extends State<CategoryTabs> with AutomaticKeepAliveClie
     HapticFeedback.selectionClick();
     setState(() => _selected = t.id);
     // الكبسولة المختارة تنتقل لوسط الشريط فيظهر اللي بعدها (الشريط فقط، بدون تحريك الصفحة)
-    final box = chip.findRenderObject();
-    if (box != null) Scrollable.maybeOf(chip)?.position.ensureVisible(box, alignment: 0.5, duration: motion);
+    // بعد الرسم: المختار أعرض من غيره في بعض الأشكال، فيُحسب مكانه بعرضه الجديد
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!chip.mounted) return;
+      final box = chip.findRenderObject();
+      if (box != null) Scrollable.maybeOf(chip)?.position.ensureVisible(box, alignment: 0.5, duration: motion);
+    });
   }
 
   @override
@@ -76,6 +83,8 @@ class _CategoryTabsState extends State<CategoryTabs> with AutomaticKeepAliveClie
     final styled = (view == 'carousel' || view == 'grid') && StyledProducts.has(style);
     final panel = psPanel(styled ? style : null);
     final navy = panel.gradient != null; // القسم كله كحلي
+    final bar = toS(widget.section['bar']);
+    final folder = bar == 'folder';
     final still = MediaQuery.disableAnimationsOf(context);
     final motion = still ? Duration.zero : const Duration(milliseconds: 240);
     // المفتاح يبدأ كل تبويب من أول منتج (بدون مكان التمرير السابق)
@@ -88,34 +97,93 @@ class _CategoryTabsState extends State<CategoryTabs> with AutomaticKeepAliveClie
           ? StyledProducts(style: style, grid: view == 'grid', products: t.products)
           : ProductViews(view: view, products: t.products),
     );
-    return Container(
-      decoration: panel.box,
-      margin: const EdgeInsets.only(top: 14),
-      padding: EdgeInsets.only(top: title.isEmpty ? 14 : 0, bottom: 14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+    final strip = SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      clipBehavior: folder ? Clip.none : Clip.hardEdge, // القص في FolderClip تحت
+      padding: switch (bar) {
+        'photos' => const EdgeInsets.fromLTRB(8, 0, 8, 6),
+        'line' => EdgeInsets.zero,
+        'folder' => const EdgeInsets.fromLTRB(16, 8, 16, 0),
+        _ => const EdgeInsets.fromLTRB(12, 0, 12, 4),
+      },
+      child: Row(
+        crossAxisAlignment: switch (bar) {
+          'photos' => CrossAxisAlignment.start,
+          'folder' => CrossAxisAlignment.end,
+          _ => CrossAxisAlignment.center,
+        },
         children: [
-          if (title.isNotEmpty) ...[SectionHeader(title: title, color: panel.title), const SizedBox(height: 6)],
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
-            child: Row(
-              children: [
-                for (final (i, x) in _tabs.indexed) ...[
-                  if (i > 0) const SizedBox(width: 8),
-                  Builder(
-                    builder: (chip) => PillChip(
+          for (final (i, x) in _tabs.indexed) ...[
+            if (i > 0 && bar != 'line') SizedBox(width: bar == 'photos' ? 6 : (folder ? 2 : 8)),
+            Builder(
+              builder: (chip) => categoryTabBars.contains(bar)
+                  ? CategoryTabItem(
+                      bar: bar,
+                      name: x.name,
+                      image: x.image,
+                      count: x.products.length,
+                      selected: identical(x, t),
+                      navy: navy,
+                      onTap: () => _pick(chip, x, motion),
+                    )
+                  : PillChip(
                       label: x.name,
                       selected: identical(x, t),
                       height: 40,
                       onNavy: navy,
                       onTap: () => _pick(chip, x, motion),
                     ),
-                  ),
-                ],
-              ],
             ),
-          ),
+          ],
+        ],
+      ),
+    );
+    final header = title.isEmpty ? null : SectionHeader(title: title, color: folder ? Colors.white : panel.title);
+    return Container(
+      decoration: folder && navy ? const BoxDecoration(gradient: CategoryTabsPanel.folderNavy) : panel.box,
+      margin: const EdgeInsets.only(top: 14),
+      padding: EdgeInsets.only(top: title.isEmpty && !folder ? (bar == 'line' ? 4 : 14) : 0, bottom: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (folder)
+            // الشريط الكحلي ومعه عنوان القسم، والتبويب المختار بلون القسم متصل بالمنتجات تحته
+            DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: CategoryTabsPanel.folderBar(navy),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  ?header,
+                  ClipRect(clipper: const FolderClip(), child: strip),
+                ],
+              ),
+            )
+          else ...[
+            if (header != null) ...[header, SizedBox(height: bar == 'line' ? 0 : 6)],
+            if (bar == 'line')
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  border: Border(
+                    bottom: BorderSide(
+                      color: navy
+                          ? const Color(0xFF3B4A5D)
+                          : (AppColors.dark ? AppColors.border : const Color(0xFFE3E6E9)),
+                      width: 1.5,
+                    ),
+                  ),
+                ),
+                child: strip,
+              )
+            else
+              strip,
+          ],
+          if (folder || bar == 'line') const SizedBox(height: 8),
           // الارتفاع يتغيّر بنعومة بين التبويبات (إلا إذا أوقف العميل الحركة في جهازه)
           if (still)
             products
