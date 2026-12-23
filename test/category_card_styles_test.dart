@@ -171,7 +171,7 @@ void main() {
     expect(dark.bottom - more.bottom, inInclusiveRange(10, 40));
   });
 
-  testWidgets('1 إلى 4 أقسام: البطاقتان بنفس الارتفاع والزر تحت، والقسم الوحيد يملأ مكانه', (t) async {
+  testWidgets('1 إلى 4 أقسام: البطاقتان بنفس الارتفاع والزر تحت، ومربعات الصور لا تتمدد', (t) async {
     for (final style in categoryCardStyles) {
       for (var n = 1; n <= 4; n++) {
         await row(t, const Size(393, 852), [card(style, 0), card(style, 1, n: n)]);
@@ -183,12 +183,22 @@ void main() {
           final word = style == 'dark' ? 'تسوّق الآن' : 'عرض المزيد';
           expect(area(t, '$word: بطاقة 1').bottom, moreOrLessEquals(area(t, '$word: بطاقة 0').bottom, epsilon: 0.01));
           expect(area(t, '$word: بطاقة 1').height, greaterThanOrEqualTo(44));
-          // آخر قسم يصل إلى الزر: لا فراغ تحت الأقسام القليلة
-          expect(
-            area(t, '$word: بطاقة 1').top - area(t, 'قسم 1${n - 1}').bottom,
-            inInclusiveRange(0, 12),
-            reason: '$style $n',
-          );
+          final last = area(t, 'قسم 1${n - 1}'), gap = area(t, '$word: بطاقة 1').top - last.bottom;
+          if (style == 'feature') {
+            // الصورة الكبيرة تكبر مع البطاقة: لا فراغ فوق الزر
+            expect(gap, inInclusiveRange(0, 12), reason: '$style $n');
+          } else {
+            // المربعات على شكلها مهما قلّت الأقسام، وأول سطر على مستوى أول سطر عند الجارة، والفراغ تحتها
+            expect(gap, greaterThanOrEqualTo(0), reason: '$style $n');
+            final first = area(t, 'قسم 10'), near = area(t, 'قسم 00');
+            expect(first.top, moreOrLessEquals(near.top, epsilon: 0.01), reason: '$style $n');
+            if (n > 1) {
+              expect(first.height, moreOrLessEquals(near.height, epsilon: 0.01), reason: '$style $n');
+              expect(last.height, moreOrLessEquals(near.height, epsilon: 0.01), reason: '$style $n');
+            } else {
+              expect(first.height - first.width, inInclusiveRange(0, 50)); // الصورة مربعة وتحتها الاسم
+            }
+          }
         } else {
           expect(area(t, 'الكل: بطاقة 1').height, greaterThanOrEqualTo(44));
           expect(area(t, 'الكل: بطاقة 1').width, greaterThanOrEqualTo(44));

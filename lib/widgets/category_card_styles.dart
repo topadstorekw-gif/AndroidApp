@@ -28,7 +28,7 @@ const _tintsNight = [
 /// خلفية الصورة الكبيرة في «صورة كبيرة + صغيرة» بالنهار، وبياض الصورة يذوب فيها
 const _featureBg = Color(0xFFF1F3F4);
 
-/// بطاقة قسم بأحد الأشكال الخمسة. تتمدد بارتفاع جارتها: الصور تكبر والزر يبقى تحت.
+/// بطاقة قسم بأحد الأشكال الخمسة. تتمدد بارتفاع جارتها: الزر يبقى تحت، ومربعات الصور على شكلها (الفراغ تحتها).
 /// بدون LayoutBuilder (الصف داخل IntrinsicHeight)، لذلك العرض يأتي من الصف.
 class StyledCategoryCard extends StatelessWidget {
   const StyledCategoryCard({
@@ -199,24 +199,39 @@ class StyledCategoryCard extends StatelessWidget {
       children: [
         for (final (r, row) in rows.indexed) ...[
           if (r > 0) const SizedBox(height: 8),
-          Expanded(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+          if (style == 'circles')
+            Expanded(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final (i, it) in row.indexed) ...[
+                    if (i > 0) SizedBox(width: g),
+                    Expanded(
+                      child: () {
+                        final tw = (inner - g * (row.length - 1)) / row.length;
+                        return _circle(it, tw, math.min(tw, height(tw)) * 0.88, big);
+                      }(),
+                    ),
+                  ],
+                ],
+              ),
+            )
+          else
+            // بدون تمديد: بطاقة فيها قسمين بجانب بطاقة فيها أربعة تبقى صورها مربعة وعلى مستوى أول سطر عند جارتها
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 for (final (i, it) in row.indexed) ...[
                   if (i > 0) SizedBox(width: g),
                   Expanded(
                     child: () {
                       final tw = (inner - g * (row.length - 1)) / row.length;
-                      return style == 'circles'
-                          ? _circle(it, tw, math.min(tw, height(tw)) * 0.88, big)
-                          : _square(style, it, tw, height(tw), big);
+                      return _square(style, it, tw, height(tw), big);
                     }(),
                   ),
                 ],
               ],
             ),
-          ),
         ],
       ],
     );
@@ -238,9 +253,13 @@ class StyledCategoryCard extends StatelessWidget {
       it,
       radius: 12,
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(
+          Flexible(
+            // «صورة كبيرة» فقط: الصغيرة تملأ ارتفاع سطرها
+            flex: style == 'feature' ? 1 : 0,
+            fit: style == 'feature' ? FlexFit.tight : FlexFit.loose,
             child: AspectRatio(
               aspectRatio: tw / h,
               child: DecoratedBox(
