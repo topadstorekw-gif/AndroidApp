@@ -607,7 +607,7 @@
 - أقسام المنتجات: `view` ← `ProductViews` (product_views.dart + product_views_more.dart: circles bento band). `style` (20 شكلاً) ← `StyledProducts` (product_styles.dart القطع المشتركة، و _a/_b/_c الأشكال) مع carousel و grid فقط مثل الموقع؛ classic = بطاقة التطبيق المختارة من لوحة التحكم ← التطبيق. لا تستخدم LayoutBuilder داخل بطاقة Ps* (يكسر IntrinsicHeight).
 - صفوف صفحة المنتج (`ProductBlockItems`): `style` و `layout` (scroll/grid) من /api/products/{id}/blocks.
 - التبويبات: `view` من خمس طرق فقط، وغيرها = الشبكة.
-- السلايدر: كل الحركات (منها cube) والظل `slider.shadow` (خادم قديم = الظل الناعم)، ويتحدث عند سحب الصفحة. سحب الرئيسية يحدّث settings/public أيضاً (`applyStoreLook` في app_gate.dart: شريط الشحن وشكل البطاقات…).
+- السلايدر: كل الحركات (منها cube)، **بدون ظل (المالك 23 ديسمبر: «ما نبيه في التطبيق»)**، ويتحدث عند سحب الصفحة. سحب الرئيسية يحدّث settings/public أيضاً (`applyStoreLook` في app_gate.dart: شريط الشحن وشكل البطاقات…).
 - للموقع فقط (المالك موافق، «ثابتين»): شكل الهيدر والفوتر والسلة وصفحة الدفع.
 
 ## تصاميم مرفوضة (لا تقترحها مرة ثانية)

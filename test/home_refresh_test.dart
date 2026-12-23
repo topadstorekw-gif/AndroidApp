@@ -367,33 +367,9 @@ void main() {
     });
   });
 
-  group('ظل السلايدر', () {
-    test('نفس حساب الموقع', () {
-      final s = sliderShadow({'enabled': true, 'strength': 40, 'color': '#0f1111'}).single;
-      // shadowCss: 0 8px 18px -3px rgba(15,17,17,0.3)
-      expect(s.offset, const Offset(0, 8));
-      expect(s.spreadRadius, -3);
-      expect(s.blurSigma, closeTo(9, 0.001));
-      expect(s.color.toARGB32() & 0xFFFFFF, 0x0F1111);
-      expect(s.color.a, closeTo(0.3, 0.001));
-
-      final x = sliderShadow({'enabled': true, 'strength': 250, 'color': '#D01020'}).single;
-      expect((x.offset.dy, x.spreadRadius), (16, -5));
-      expect(x.color.toARGB32() & 0xFFFFFF, 0xD01020);
-      expect(x.color.a, closeTo(0.63, 0.001));
-      expect(sliderShadow({'enabled': true, 'strength': 0, 'color': 'red'}).single.offset.dy, 2);
-      expect(sliderShadow({'enabled': false, 'strength': 90}), isEmpty);
-    });
-
-    testWidgets('يتغير بعد التحديث، ولا يُقص، والخادم القديم = الظل الناعم', (t) async {
-      await _slider(t, _data(['a', 'b']));
-      expect(_shadowOf(t), AppShadow.soft);
-      await _slider(t, _data(['a', 'b'], shadow: {'enabled': true, 'strength': 80, 'color': '#d01020'}));
-      expect(_shadowOf(t)!.single.offset.dy, 13);
-      expect(t.widget<PageView>(find.byType(PageView)).clipBehavior, Clip.none);
-      await _slider(t, _data(['a', 'b'], shadow: {'enabled': false, 'strength': 80, 'color': '#d01020'}));
-      expect(_shadowOf(t), isEmpty);
-    });
+  testWidgets('السلايدر بدون ظل، حتى لو أرسله الخادم', (t) async {
+    await _slider(t, _data(['a', 'b'], shadow: {'enabled': true, 'strength': 80, 'color': '#d01020'}));
+    expect(_shadowOf(t), isNull);
   });
 
   testWidgets('تغيّر ترتيب بوكسات العروض: مكان التمرير ما ينتقل لبوكس ثاني', (t) async {

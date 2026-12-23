@@ -133,12 +133,6 @@ class _HomeSliderState extends State<HomeSlider> {
 
   double _ratio(double w) => w < 600 ? 800 / 400 : (w < 1024 ? 1200 / 450 : 1600 / 500);
 
-  /// ظل الشرائح من اللوحة (slider.shadow)، والخادم القديم = الظل الناعم
-  List<BoxShadow> get _shadow {
-    final raw = widget.data['shadow'];
-    return raw is Map ? sliderShadow(raw) : AppShadow.soft;
-  }
-
   /// [p] مكان الشريحة من وسط الشاشة: -1 يسار، 0 الوسط، 1 يمين (بالعربي والإنجليزي)
   Widget _move(double p, double slideW, double gap, Widget pic, Widget Function(Widget pic) card) {
     final a = p.abs();
@@ -177,7 +171,7 @@ class _HomeSliderState extends State<HomeSlider> {
     return card(pic);
   }
 
-  Widget _slide(int p, double w, double slideW, double pad, List<BoxShadow> shadow) {
+  Widget _slide(int p, double w, double slideW, double pad) {
     final s = _slides[p % _slides.length];
     final (url, contain) = _image(s, w);
     final link = toS(s['link']);
@@ -191,7 +185,7 @@ class _HomeSliderState extends State<HomeSlider> {
       errorWidget: (_, _, _) => ColoredBox(color: AppColors.soft),
     );
     Widget card(Widget pic) => DecoratedBox(
-      decoration: BoxDecoration(borderRadius: _radius, boxShadow: shadow),
+      decoration: BoxDecoration(borderRadius: _radius),
       child: ClipRRect(
         borderRadius: _radius,
         child: DecoratedBox(
@@ -234,7 +228,6 @@ class _HomeSliderState extends State<HomeSlider> {
     final n = _slides.length;
     final pad = _fraction < 1 ? 5.0 : 12.0;
     final slideW = w * _fraction - pad * 2;
-    final shadow = _shadow;
     return Column(
       children: [
         SizedBox(
@@ -249,13 +242,13 @@ class _HomeSliderState extends State<HomeSlider> {
             child: PageView.builder(
               key: ObjectKey(_pages), // متحكم جديد = يبدأ من صفحته هو
               controller: _pages,
-              clipBehavior: Clip.none, // الظل ينزل تحت الشريحة بدون قص
+              clipBehavior: Clip.none, // أطراف المكعب أثناء اللف بدون قص
               itemCount: n > 1 ? null : 1,
               onPageChanged: (p) {
                 setState(() => _index = p % n);
                 _preload();
               },
-              itemBuilder: (_, p) => _slide(p, w, slideW, pad, shadow),
+              itemBuilder: (_, p) => _slide(p, w, slideW, pad),
             ),
           ),
         ),
@@ -297,33 +290,10 @@ class _HomeSliderState extends State<HomeSlider> {
                   ),
               ],
             ),
-          )
-        else
-          // شريحة وحدة بدون نقاط: مكان للظل القوي حتى ما يغطيه القسم اللي بعده
-          SizedBox(height: [0.0, for (final s in shadow) s.offset.dy + s.blurRadius * 0.6 - 14].reduce(math.max)),
+          ),
       ],
     );
   }
-}
-
-/// ظل السلايدر من اللوحة {enabled, strength 0-100, color} بنفس حساب الموقع (App\Services\HomeSlider::shadowCss)
-@visibleForTesting
-List<BoxShadow> sliderShadow(Map<Object?, Object?> s) {
-  if (s['enabled'] != true) return const [];
-  final k = (s['strength'] == null ? 40 : toI(s['strength'])).clamp(0, 100) / 100;
-  final hex = toS(s['color']);
-  final rgb = RegExp(r'^#[0-9a-fA-F]{6}$').hasMatch(hex) ? int.parse(hex.substring(1), radix: 16) : 0x0F1111;
-  final y = (2 + k * 14).roundToDouble();
-  final blur = (6 + k * 30).roundToDouble();
-  return [
-    BoxShadow(
-      color: Color(0xFF000000 | rgb).withValues(alpha: ((0.08 + k * 0.55) * 100).round() / 100),
-      offset: Offset(0, y),
-      // تمويه CSS نصفه sigma، وفلاتر sigma = r × 0.577 + 0.5
-      blurRadius: (blur / 2 - 0.5) / 0.57735,
-      spreadRadius: -(y / 3).roundToDouble(),
-    ),
-  ];
 }
 
 /// بطاقات الأقسام: البلوكات المتتالية تُدمج في صف واحد مثل الموقع
