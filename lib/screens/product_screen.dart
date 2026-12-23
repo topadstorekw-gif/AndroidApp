@@ -27,6 +27,7 @@ import '../widgets/fly_to_cart.dart';
 import '../widgets/image_viewer.dart';
 import '../widgets/forms.dart';
 import '../widgets/product_card.dart';
+import '../widgets/product_styles.dart';
 import '../widgets/questions.dart';
 import '../widgets/reviews.dart';
 import '../widgets/spec_table.dart';
@@ -460,14 +461,14 @@ class _ProductScreenState extends State<ProductScreen> with SingleTickerProvider
               Container(
                 // خلفية بيضاء لـ«من نفس القسم» و«الأكثر مبيعاً» و«يشترون أيضاً» (طلب المالك 0.11.19)
                 // مسافات أقل بين «يشترون أيضاً» و«الأكثر مبيعاً» و«من نفس القسم» (طلب المالك 0.11.29)
-                color: AppColors.card,
+                decoration: psPanel(toS(b['style'])).box,
                 margin: const EdgeInsets.only(top: 2),
                 padding: EdgeInsets.zero,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    _BlockTitle(toS(b['title'])),
-                    ProductStrip(products: toList(b['products']).map(Product.fromJson).toList(), snap: true),
+                    _BlockTitle(toS(b['title']), color: psPanel(toS(b['style'])).title),
+                    ProductBlockItems(b),
                   ],
                 ),
               ),
@@ -1125,8 +1126,9 @@ class _BrandRow extends StatelessWidget {
 
 /// عنوان «من نفس القسم» و«الأكثر مبيعاً» بخط أصفر بجانبه (مثل عناوين الرئيسية)
 class _BlockTitle extends StatelessWidget {
-  const _BlockTitle(this.title);
+  const _BlockTitle(this.title, {this.color});
   final String title;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -1140,7 +1142,10 @@ class _BlockTitle extends StatelessWidget {
         ),
         const SizedBox(width: 8),
         Expanded(
-          child: Text(title, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800, height: 1.3)),
+          child: Text(
+            title,
+            style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, height: 1.3, color: color),
+          ),
         ),
       ],
     ),
@@ -1383,3 +1388,19 @@ class _SkuChip extends StatelessWidget {
 }
 
 /// «🛡 ضمان N شهر» تحت حالة التوفر (مثل الموقع)
+
+/// منتجات قسم تحت المنتج: الشكل والعرض (متحرك أو شبكة) من لوحة التحكم ← صفحة المنتج، نفس الموقع
+class ProductBlockItems extends StatelessWidget {
+  const ProductBlockItems(this.block, {super.key});
+
+  final Map<String, dynamic> block;
+
+  @override
+  Widget build(BuildContext context) {
+    final products = toList(block['products']).map(Product.fromJson).toList();
+    final style = toS(block['style']);
+    final grid = toS(block['layout']) == 'grid';
+    if (StyledProducts.has(style)) return StyledProducts(style: style, grid: grid, products: products, snap: !grid);
+    return grid ? ProductGrid(products: products, shrink: true) : ProductStrip(products: products, snap: true);
+  }
+}

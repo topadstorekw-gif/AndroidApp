@@ -61,8 +61,8 @@ class BigPrice extends StatelessWidget {
 }
 
 /// «منتج الأسبوع» بالشكل الأصفر (style = hero من لوحة التحكم): بطاقة صفراء، الكلام جهة البداية والمنتج على قرص أبيض.
-/// الجوال: بطاقة واحدة وطرف اللي بعدها، والسحب يقلّب ونقاط تحتها. الآيباد والأفقي: بطاقتان أو ثلاث جنب بعض،
-/// ومنتج واحد = بطاقة أكبر بعرض أقصاه 960.
+/// الجوال والآيباد: بطاقة واحدة كاملة بعرض الصفحة، تتغير تلقائياً (product_week.autoplay ثواني) أو بالسحب، ونقاط تحتها.
+/// من عرض 1200: بطاقتان أو ثلاث جنب بعض. ومنتج واحد = بطاقة بعرض أقصاه 960.
 class ProductWeekHero extends StatefulWidget {
   const ProductWeekHero({super.key, required this.data});
 
@@ -73,9 +73,18 @@ class ProductWeekHero extends StatefulWidget {
 }
 
 class _ProductWeekHeroState extends State<ProductWeekHero> with AutomaticKeepAliveClientMixin {
-  static const _gap = 10.0;
+  static const _side = 12.0;
 
   Timer? _t;
+
+  /// التغيير التلقائي: يعد الثواني اللي البطاقة ظاهرة فيها، و[_back] يرجّعه بعد رفع الإصبع
+  Timer? _auto;
+  Timer? _back;
+  int _every = 0;
+  int _idle = 0;
+  bool _hold = false;
+  bool _moving = false;
+  bool _one = false; // بطاقة واحدة في الشاشة وبعدها غيرها
   late List<Product> _items;
   DateTime? _ends;
   final _now = ValueNotifier<DateTime>(DateTime.now());
@@ -93,6 +102,7 @@ class _ProductWeekHeroState extends State<ProductWeekHero> with AutomaticKeepAli
   void initState() {
     super.initState();
     _read();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _ready(_index + 1));
   }
 
   @override
@@ -105,11 +115,20 @@ class _ProductWeekHeroState extends State<ProductWeekHero> with AutomaticKeepAli
     final list = toList(widget.data['products']).map(Product.fromJson).toList();
     _items = list.isEmpty ? [Product.fromJson(toMap(widget.data['product']))] : list;
     _ends = DateTime.tryParse(toS(widget.data['ends_at']));
+    _index = math.min(_index, _items.length - 1); // المنتجات قلّت بعد التحديث
+    final sec = toI(widget.data['autoplay']);
+    final every = sec <= 0 || _items.length < 2 || _ended ? 0 : sec.clamp(2, 30);
+    if (every != _every) {
+      _every = every;
+      _restart();
+    }
     _t?.cancel();
     if (_ends == null || _ended) return;
     _t = Timer.periodic(const Duration(seconds: 1), (t) {
       if (_ended) {
         t.cancel();
+        _auto?.cancel();
+        _every = 0; // لو جاء عرض جديد بعد التحديث يبدأ العد من جديد
         setState(() {}); // انتهى العرض: تختفي البطاقة
       } else {
         _now.value = DateTime.now();
@@ -117,8 +136,93 @@ class _ProductWeekHeroState extends State<ProductWeekHero> with AutomaticKeepAli
     });
   }
 
+  /// يبدأ العد من جديد
+  void _restart() {
+    _auto?.cancel();
+    _idle = 0;
+    if (_every == 0 || _hold) return;
+    _auto = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
+  }
+
+  void _tick() {
+    if (!_canMove()) {
+      _idle = 0;
+      return;
+    }
+    if (++_idle < _every) return;
+    _idle = 0;
+    _moving = true;
+    // بعد الأخيرة يرجع للأولى
+    _pages!
+        .animateToPage(
+          (_index + 1) % _items.length,
+          duration: const Duration(milliseconds: 550),
+          curve: Curves.easeInOutCubic,
+        )
+        .whenComplete(() => _moving = false);
+  }
+
+  /// يقف إذا التطبيق في الخلفية، أو فوقه صفحة ثانية، أو الحركة موقفة، أو قارئ الشاشة شغال، أو البطاقة طالعة من الشاشة
+  bool _canMove() {
+    if (!mounted || !_one || _ended) return false;
+    final life = WidgetsBinding.instance.lifecycleState;
+    if (life != null && life != AppLifecycleState.resumed) return false;
+    // تبويب ثاني من الشريط السفلي، أو صفحة/نافذة فوقها
+    if (!TickerMode.valuesOf(context).enabled || !Visibility.of(context)) return false;
+    if (ModalRoute.isCurrentOf(context) == false) return false;
+    if (MediaQuery.disableAnimationsOf(context) || MediaQuery.accessibleNavigationOf(context)) return false;
+    final pages = _pages;
+    if (pages == null || !pages.hasClients || pages.position.isScrollingNotifier.value) return false;
+    return _halfVisible();
+  }
+
+  /// نصف البطاقة على الأقل ظاهر داخل القائمة (القائمة تبقيها حية بعد ما تطلع من الشاشة)
+  bool _halfVisible() {
+    final box = context.findRenderObject();
+    if (box is! RenderBox || !box.attached || !box.hasSize) return false;
+    final list = Scrollable.maybeOf(context)?.context.findRenderObject();
+    var top = 0.0, bottom = MediaQuery.sizeOf(context).height;
+    if (list is RenderBox && list.hasSize) {
+      top = list.localToGlobal(Offset.zero).dy;
+      bottom = top + list.size.height;
+    }
+    bottom -= MediaQuery.paddingOf(context).bottom; // خلف الشريط السفلي
+    final y = box.localToGlobal(Offset.zero).dy; // NaN لو القائمة شايلتها على جنب = غير ظاهرة
+    final h = box.size.height;
+    final seen = math.min(y + h, bottom) - math.max(y, top);
+    return seen >= math.min(h, bottom - top) / 2;
+  }
+
+  void _touch() {
+    _hold = true;
+    _back?.cancel();
+    _auto?.cancel();
+  }
+
+  void _release() {
+    _back?.cancel();
+    if (!mounted) return;
+    _back = Timer(const Duration(milliseconds: 1500), () {
+      _hold = false;
+      _restart();
+    });
+  }
+
+  void _changed(int i) {
+    setState(() => _index = i);
+    if (!_moving) _restart(); // تغيّرت باليد
+    _ready(i + 1);
+  }
+
+  /// صورة البطاقة القادمة تتحمّل قبل دورها
+  void _ready(int i) {
+    if (mounted && _items.length > 1) preloadImage(context, _items[i % _items.length].image);
+  }
+
   @override
   void dispose() {
+    _auto?.cancel();
+    _back?.cancel();
     _t?.cancel();
     _now.dispose();
     _pages?.dispose();
@@ -128,8 +232,7 @@ class _ProductWeekHeroState extends State<ProductWeekHero> with AutomaticKeepAli
   /// نفس المتحكم ما دام عرض الصفحة ثابتاً، وعند تدوير الشاشة يبقى على نفس المنتج
   PageController _controller(double fraction, int last) {
     if (_pages == null || fraction != _fraction) {
-      final old = _pages;
-      if (old != null) WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
+      _dropPages();
       _index = _index.clamp(0, last);
       _fraction = fraction;
       _pages = PageController(viewportFraction: fraction, initialPage: _index);
@@ -137,8 +240,17 @@ class _ProductWeekHeroState extends State<ProductWeekHero> with AutomaticKeepAli
     return _pages!;
   }
 
+  /// البطاقات ما عادت تُسحب (تدوير لعرض البطاقتين، أو انتهى العرض): المتحكم القديم يرجع لصفحته الأولى، فنبدأ بغيره على نفس المنتج
+  void _dropPages() {
+    final old = _pages;
+    _pages = null;
+    if (old != null) WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
+  }
+
   void _go(int i) {
     HapticFeedback.selectionClick();
+    _moving = false;
+    _restart();
     if (MediaQuery.disableAnimationsOf(context)) {
       _pages?.jumpToPage(i);
     } else {
@@ -149,7 +261,10 @@ class _ProductWeekHeroState extends State<ProductWeekHero> with AutomaticKeepAli
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    if (_ended) return const SizedBox.shrink();
+    if (_ended) {
+      _dropPages();
+      return const SizedBox.shrink();
+    }
     final n = _items.length;
     final title = toS(widget.data['title']).isEmpty ? tr('منتج الأسبوع') : toS(widget.data['title']);
     final note = toS(widget.data['note']).trim();
@@ -160,29 +275,31 @@ class _ProductWeekHeroState extends State<ProductWeekHero> with AutomaticKeepAli
         child: LayoutBuilder(
           builder: (context, c) {
             final w = c.maxWidth;
-            final wide = w >= 700;
             // كم بطاقة تظهر مع بعض
-            final per = !wide || n == 1 ? 1 : math.min(n, w >= 1200 ? 3 : 2);
+            final per = w < 1200 ? 1 : math.min(n, 3);
             final swipe = n > per;
-            final peek = swipe && !wide; // الجوال: طرف البطاقة التالية ظاهر
-            final side = peek ? 0.0 : (n == 1 ? math.max(12.0, (w - 960) / 2) : 12 - _gap / 2);
+            _one = swipe && per == 1;
+            if (!swipe) _dropPages();
+            // بطاقة واحدة: الفراغ بين البطاقات = الهامش، فلا يظهر طرف التالية
+            final gap = _one ? _side : 10.0;
+            final side = n == 1 ? math.max(_side, (w - 960) / 2) : _side - gap / 2;
             final view = w - side * 2;
-            final fraction = peek ? 0.925 : 1 / per;
-            final cardW = n == 1 ? view : view * fraction - _gap;
+            final fraction = 1 / per;
+            final cardW = n == 1 ? view : view * fraction - gap;
 
             Widget card(int i) => _HeroCard(title: title, note: note, product: _items[i], ends: _ends, now: _now);
             Widget slot(int i) => Padding(
-              padding: EdgeInsets.symmetric(horizontal: n == 1 ? 0 : _gap / 2),
+              padding: EdgeInsets.symmetric(horizontal: n == 1 ? 0 : gap / 2),
               child: card(i),
             );
             final last = n - per;
             final cards = swipe
                 ? PageView.builder(
                     controller: _controller(fraction, last),
-                    padEnds: peek,
+                    padEnds: false,
                     clipBehavior: Clip.none,
                     itemCount: n,
-                    onPageChanged: (i) => setState(() => _index = i.clamp(0, last)),
+                    onPageChanged: (i) => _changed(i.clamp(0, last)),
                     itemBuilder: (_, i) => slot(i),
                   )
                 : Row(
@@ -216,7 +333,14 @@ class _ProductWeekHeroState extends State<ProductWeekHero> with AutomaticKeepAli
                             ),
                           ),
                         ),
-                      Positioned.fill(child: cards),
+                      Positioned.fill(
+                        child: Listener(
+                          onPointerDown: (_) => _touch(),
+                          onPointerUp: (_) => _release(),
+                          onPointerCancel: (_) => _release(),
+                          child: cards,
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -270,8 +394,9 @@ class _Dots extends StatelessWidget {
   );
 }
 
-/// الخط والحشوة يكبران مع البطاقة العريضة (1 على الجوال، حتى 1.5)
-double _scale(double cardW) => cardW <= 430 ? 1 : math.min(1.5, 1 + (cardW - 430) / 900);
+/// الخط والحشوة يكبران مع البطاقة العريضة (1 على الجوال، حتى 1.5)، والجوال بالعرض يبقى 1 لأن شاشته قصيرة
+double _scale(double cardW, double screenH) =>
+    cardW <= 430 || screenH < 500 ? 1 : math.min(1.5, 1 + (cardW - 430) / 900);
 
 class _HeroCard extends StatefulWidget {
   const _HeroCard({
@@ -416,7 +541,7 @@ class _HeroText extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = product;
-    final f = _scale(width);
+    final f = _scale(width, MediaQuery.sizeOf(context).height);
     final pad = 18 * f;
     return Container(
       width: pad + width * 0.445,
@@ -447,11 +572,15 @@ class _HeroText extends StatelessWidget {
                 ],
               ),
               SizedBox(height: 9 * f),
-              Text(
-                shortName(p.name),
-                maxLines: 3,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: _ink, fontSize: 14 * f, fontWeight: FontWeight.w600, height: 1.45),
+              // هامش صغير حتى لا يلمس الاسم الطويل صورة المنتج في البطاقة الصغيرة
+              Padding(
+                padding: EdgeInsetsDirectional.only(end: width < 500 ? 10 : 0),
+                child: Text(
+                  shortName(p.name),
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: _ink, fontSize: 14 * f, fontWeight: FontWeight.w600, height: 1.45),
+                ),
               ),
               if (note.isNotEmpty) ...[
                 const SizedBox(height: 3),

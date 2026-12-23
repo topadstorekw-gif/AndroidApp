@@ -7,7 +7,9 @@ import '../core/auth.dart';
 import '../core/i18n.dart';
 import '../core/links.dart';
 import '../core/models.dart';
+import '../core/store_settings.dart';
 import '../core/theme.dart';
+import '../widgets/app_gate.dart';
 import '../widgets/brands_mosaic.dart';
 import '../widgets/brands_posters.dart';
 import '../widgets/brands_wide.dart';
@@ -19,6 +21,9 @@ import '../widgets/deals_box.dart';
 import '../widgets/home_slider.dart';
 import '../widgets/product_week.dart';
 import '../widgets/product_card.dart';
+import '../widgets/product_styles.dart';
+import '../widgets/product_views.dart';
+import '../widgets/product_views_more.dart';
 import '../widgets/ship_bar.dart';
 import '../widgets/tiles.dart';
 import '../widgets/voice_search.dart';
@@ -30,6 +35,44 @@ class HomeData {
   HomeData(this.home, this.brands);
   final Map<String, dynamic> home;
   final List<Brand> brands;
+}
+
+/// أقسام الرئيسية بترتيب «واجهة المتجر» (نفس الموقع):
+/// - «منتج الأسبوع» في مكانه {type: week}: at = كم قسماً قبله (0 أو خادم قديم = لا يُضاف، ويبقى أول الصفحة تحت السلايدر)
+/// - بلوكات «بطاقات الأقسام» المتتالية تُدمج في صف واحد، وشكل كل بلوك (style) يبقى على بطاقاته؛ «بطاقات عريضة» (tiles) بلوك مستقل
+List<Map<String, dynamic>> homeBlocks(Map<String, dynamic> home, {required bool week}) {
+  final sections = toList(home['sections']);
+  final at = week ? toI(toMap(home['product_week'])['at']).clamp(0, sections.length) : 0;
+  if (at > 0) sections.insert(at, {'type': 'week'});
+  final blocks = <Map<String, dynamic>>[];
+  for (final s in sections) {
+    if (s['type'] != 'categories') {
+      blocks.add(s);
+      continue;
+    }
+    final cards = [
+      for (final c in toList(s['cards'])) {...c, 'style': s['style']},
+    ];
+    final prev = blocks.lastOrNull;
+    if (prev != null && prev['type'] == 'categories' && prev['style'] != 'tiles' && s['style'] != 'tiles') {
+      prev['cards'] = [...toList(prev['cards']), ...cards];
+    } else {
+      blocks.add({...s, 'cards': cards});
+    }
+  }
+  return blocks;
+}
+
+/// مفتاح لكل قسم من نوعه ورقمه (وبدون رقم: تكراره): لو تغيّر الترتيب بعد التحديث تبقى معه حالته (مكان التمرير والتبويب المختار)
+List<Key> homeKeys(List<Map<String, dynamic>> blocks) {
+  final seen = <String, int>{};
+  return [
+    for (final s in blocks)
+      () {
+        final id = '${s['type']}-${s['id']}';
+        return ValueKey('$id-${seen[id] = (seen[id] ?? 0) + 1}');
+      }(),
+  ];
 }
 
 /// الصفحة الرئيسية: نفس الأقسام المرتبة من لوحة التحكم
@@ -45,6 +88,8 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _collapsed = false;
 
   static Future<HomeData> _load() async {
+    // سحب الصفحة للتحديث يحدّث إعدادات المتجر أيضاً (شريط الشحن، شكل البطاقات…) بدون انتظارها
+    StoreSettings.get(fresh: true).then(applyStoreLook, onError: (_) {});
     final results = await Future.wait([Api.instance.get('home'), Api.instance.get('brands')]);
     return HomeData(results[0], toList(results[1]['brands']).map(Brand.fromJson).toList());
   }
@@ -71,26 +116,20 @@ class _HomeScreenState extends State<HomeScreen> {
                   skeleton: true,
                   load: _load,
                   builder: (context, data, reload) {
-                    final sections = toList(data.home['sections']);
                     final hero = data.home['hero'] is Map ? Map<String, dynamic>.from(data.home['hero'] as Map) : null;
                     final slider = HomeSlider.maybe(data.home['slider']);
-                    final week = ProductWeekCard.maybe(data.home['product_week']); // «منتج الأسبوع» من اللوحة
-                    // بلوكات «بطاقات الأقسام» المتتالية تُدمج في صف واحد (مثل الموقع)
-                    final blocks = <Map<String, dynamic>>[];
-                    for (final s in sections) {
-                      final prev = blocks.isEmpty ? null : blocks.last;
-                      // «بطاقات عريضة» (style tiles) بلوك مستقل لا يُدمج مع غيره (مثل الموقع)
-                      if (s['type'] == 'categories' &&
-                          s['style'] != 'tiles' &&
-                          prev != null &&
-                          prev['type'] == 'categories' &&
-                          prev['style'] != 'tiles') {
-                        prev['cards'] = [...toList(prev['cards']), ...toList(s['cards'])];
-                      } else {
-                        blocks.add(s['type'] == 'categories' ? {...s, 'cards': toList(s['cards'])} : s);
-                      }
-                    }
-                    var n = 0;
+                    final rawWeek = data.home['product_week']; // «منتج الأسبوع» من اللوحة
+                    final weekCard = ProductWeekCard.maybe(rawWeek);
+                    // البطاقة العادية تقرأ منتجاتها وعدّادها مرة واحدة: بيانات جديدة = بطاقة جديدة (والصفراء تحدّث نفسها)
+                    final week = weekCard == null
+                        ? null
+                        : KeyedSubtree(
+                            key: ValueKey(weekCard is ProductWeekCard ? 'week $rawWeek' : 'week'),
+                            child: weekCard,
+                          );
+                    final blocks = homeBlocks(data.home, week: week != null);
+                    final keys = homeKeys(blocks);
+                    final weekFirst = !blocks.any((s) => s['type'] == 'week');
                     return RefreshIndicator(
                       color: AppColors.orange,
                       onRefresh: reload,
@@ -105,11 +144,20 @@ class _HomeScreenState extends State<HomeScreen> {
                             valueListenable: ShipBar.enabled,
                             builder: (context, on, _) => on ? const ShipBar() : const SizedBox.shrink(),
                           ),
-                          if (slider != null) ...[const SizedBox(height: 10), slider],
-                          ?week,
+                          if (slider != null)
+                            Padding(
+                              key: const ValueKey('slider'),
+                              padding: const EdgeInsets.only(top: 10),
+                              child: slider,
+                            ),
+                          if (weekFirst) ?week,
                           // الأقسام تظهر بحركة ناعمة من تحت
-                          for (final s in blocks)
-                            Reveal(delay: 60 * (n++).clamp(0, 4), child: _section(context, s, hero, data.brands)),
+                          for (final (i, s) in blocks.indexed)
+                            Reveal(
+                              key: keys[i],
+                              delay: 60 * i.clamp(0, 4),
+                              child: s['type'] == 'week' ? week! : _section(context, s, hero, data.brands),
+                            ),
                         ],
                       ),
                     );
@@ -140,9 +188,15 @@ class _HomeScreenState extends State<HomeScreen> {
         final products = toList(s['products']).map(Product.fromJson).toList();
         if (products.isEmpty) return const SizedBox.shrink();
         final link = s['link'] as String?;
+        // طريقة العرض (view، والخادم القديم layout) وشكل البطاقة (style): كلاهما من لوحة التحكم مثل الموقع
+        final view = toS(s['view'] ?? s['layout']);
+        final style = toS(s['style']);
+        final cards = view.isEmpty || view == 'carousel' || view == 'grid'; // الشكل للصف والشبكة فقط
+        final styled = cards && StyledProducts.has(style);
+        final panel = cards ? psPanel(styled ? style : null) : viewPanel(view);
         // خلفية بيضاء لأقسام المنتجات (طلب المالك 0.11.21)، وبطاقات المنتجات بإطار رمادي
         return Container(
-          color: AppColors.card,
+          decoration: panel.box,
           margin: const EdgeInsets.only(top: 14),
           padding: const EdgeInsets.only(bottom: 14),
           child: Column(
@@ -151,8 +205,14 @@ class _HomeScreenState extends State<HomeScreen> {
               SectionHeader(
                 title: toS(s['title']),
                 onMore: link == null || link.isEmpty ? null : () => openLink(context, link),
+                color: panel.title,
+                moreColor: panel.more,
               ),
-              if (s['layout'] == 'grid')
+              if (styled)
+                StyledProducts(style: style, grid: view == 'grid', products: products)
+              else if (!cards)
+                ProductViews(view: view, products: products)
+              else if (view == 'grid')
                 ProductGrid(products: products, shrink: true)
               else
                 ProductStrip(products: products),

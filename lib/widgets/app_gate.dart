@@ -17,6 +17,24 @@ import 'search_suggest.dart';
 import 'ship_bar.dart';
 import 'common.dart';
 
+/// الأشكال والخيارات من لوحة التحكم (settings/public) تُطبّق مباشرة:
+/// عند فتح التطبيق، وعند سحب الرئيسية للتحديث (1.0.7)
+void applyStoreLook(Map<String, dynamic> s) {
+  final app = toMap(s['app']);
+  // شكل بطاقة المنتج من لوحة التحكم ← التطبيق (يتغير بدون تحديث التطبيق)
+  if (app.containsKey('card_style')) CardDesigns.set(toI(app['card_style']));
+  if (app.containsKey('card_gallery')) CardDesigns.setGallery(app['card_gallery'] != false);
+  if (app.containsKey('font_style')) AppFont.set(toI(app['font_style']));
+  // شكل الشريط السفلي وصفحة الأقسام من لوحة التحكم
+  if (app.containsKey('nav_style')) NavDesigns.set(toI(app['nav_style']));
+  if (app.containsKey('cats_style')) CategoryDesigns.set(toI(app['cats_style']));
+  if (app.containsKey('bar_style')) ToolbarDesigns.set(toI(app['bar_style'])); // شريط البحث في الأقسام
+  if (app.containsKey('suggest_style')) SuggestDesigns.set(toI(app['suggest_style'])); // اقتراحات البحث
+  if (app.containsKey('ship_bar')) ShipBar.set(app['ship_bar'] != false); // شريط الشحن أعلى الرئيسية
+  // «آخر قطعة / آخر N قطع»: تظهر فقط إذا كانت شغّالة في إعدادات المتجر
+  if (s.containsKey('low_stock')) CardDesigns.setLowStock(s['low_stock'] == true, toI(s['low_stock_max']));
+}
+
 /// بوابة التطبيق: تُفحص عند الفتح وعند الرجوع للتطبيق
 /// - لا يوجد إنترنت ← شاشة «لا يوجد اتصال» مع إعادة المحاولة
 /// - الصيانة (من لوحة التحكم) ← شاشة صيانة
@@ -70,18 +88,7 @@ class _AppGateState extends State<AppGate> with WidgetsBindingObserver {
       final s = await StoreSettings.get(fresh: true);
       if (!mounted) return;
       _app = toMap(s['app']);
-      // شكل بطاقة المنتج من لوحة التحكم ← التطبيق (يتغير بدون تحديث التطبيق)
-      if (_app.containsKey('card_style')) CardDesigns.set(toI(_app['card_style']));
-      if (_app.containsKey('card_gallery')) CardDesigns.setGallery(_app['card_gallery'] != false);
-      if (_app.containsKey('font_style')) AppFont.set(toI(_app['font_style']));
-      // شكل الشريط السفلي وصفحة الأقسام من لوحة التحكم
-      if (_app.containsKey('nav_style')) NavDesigns.set(toI(_app['nav_style']));
-      if (_app.containsKey('cats_style')) CategoryDesigns.set(toI(_app['cats_style']));
-      if (_app.containsKey('bar_style')) ToolbarDesigns.set(toI(_app['bar_style'])); // شريط البحث في الأقسام
-      if (_app.containsKey('suggest_style')) SuggestDesigns.set(toI(_app['suggest_style'])); // اقتراحات البحث
-      if (_app.containsKey('ship_bar')) ShipBar.set(_app['ship_bar'] != false); // شريط الشحن أعلى الرئيسية
-      // «آخر قطعة / آخر N قطع»: تظهر فقط إذا كانت شغّالة في إعدادات المتجر
-      if (s.containsKey('low_stock')) CardDesigns.setLowStock(s['low_stock'] == true, toI(s['low_stock_max']));
+      applyStoreLook(s);
       final v = Push.version;
       final block = _app['maintenance'] == true
           ? _Block.maintenance

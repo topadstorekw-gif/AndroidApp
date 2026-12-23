@@ -356,10 +356,14 @@ class ErrorView extends StatelessWidget {
 
 /// عنوان قسم مع زر «عرض الكل»
 class SectionHeader extends StatelessWidget {
-  const SectionHeader({super.key, required this.title, this.onMore});
+  const SectionHeader({super.key, required this.title, this.onMore, this.color, this.moreColor});
 
   final String title;
   final VoidCallback? onMore;
+
+  /// لون العنوان و«عرض الكل» فوق خلفية قسم ملوّنة (null = المعتاد)
+  final Color? color;
+  final Color? moreColor;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -379,11 +383,11 @@ class SectionHeader extends StatelessWidget {
             title,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800, height: 1.3),
+            style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, height: 1.3, color: color),
           ),
         ),
         // «عرض الكل»: كبسولة برتقالية مع دائرة سهم (تصميم 1، اعتمده المالك)
-        if (onMore != null) MoreButton(onTap: onMore!),
+        if (onMore != null) MoreButton(onTap: onMore!, color: moreColor),
       ],
     ),
   );
@@ -391,17 +395,20 @@ class SectionHeader extends StatelessWidget {
 
 /// زر «عرض الكل» / «عرض المزيد»: كبسولة بيضاء بظل خفيف، الكلام غامق والسهم برتقالي (تصميم 2، اعتمده المالك)
 class MoreButton extends StatelessWidget {
-  const MoreButton({super.key, required this.onTap, this.label = 'عرض الكل'});
+  const MoreButton({super.key, required this.onTap, this.label = 'عرض الكل', this.color});
 
   final VoidCallback onTap;
   final String label;
 
+  /// كبسولة شفافة بإطار بهذا اللون (فوق خلفية قسم داكنة)
+  final Color? color;
+
   @override
   Widget build(BuildContext context) => Material(
-    color: AppColors.card,
-    elevation: 2,
+    color: color == null ? AppColors.card : Colors.transparent,
+    elevation: color == null ? 2 : 0,
     shadowColor: const Color(0x33000000),
-    shape: const StadiumBorder(),
+    shape: StadiumBorder(side: color == null ? BorderSide.none : BorderSide(color: color!.withValues(alpha: 0.45))),
     child: InkWell(
       customBorder: const StadiumBorder(),
       onTap: onTap,
@@ -412,11 +419,16 @@ class MoreButton extends StatelessWidget {
           children: [
             Text(
               tr(label),
-              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppColors.text, height: 1.3),
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+                color: color ?? AppColors.text,
+                height: 1.3,
+              ),
             ),
             const SizedBox(width: 6),
             // arrow_forward ينعكس تلقائياً: يشير لليسار بالعربي ولليمين بالإنجليزي
-            Icon(Icons.arrow_forward_rounded, size: 16, color: AppColors.orange),
+            Icon(Icons.arrow_forward_rounded, size: 16, color: color ?? AppColors.orange),
           ],
         ),
       ),

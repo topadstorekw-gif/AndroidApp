@@ -6,10 +6,10 @@ import '../core/links.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
 import 'common.dart';
-import 'product_card.dart';
+import 'product_views.dart';
 
-/// قسم «منتجات بتبويبات» في الرئيسية (sections[].type = tabs): كبسولات أقسام، والمختار تظهر منتجاته في نفس شبكة المنتجات،
-/// وتحتها «عرض كل {القسم}». التبويب المختار يبقى عند النزول والرجوع وعند تحديث الصفحة.
+/// قسم «منتجات بتبويبات» في الرئيسية (sections[].type = tabs): كبسولات أقسام، والمختار تظهر منتجاته
+/// بطريقة العرض من لوحة التحكم (view: carousel | grid | featured | list | spot، وغيرها شبكة)، وتحتها «عرض كل {القسم}». التبويب المختار يبقى عند النزول والرجوع وعند تحديث الصفحة.
 class CategoryTabs extends StatefulWidget {
   const CategoryTabs({super.key, required this.section});
 
@@ -67,8 +67,19 @@ class _CategoryTabsState extends State<CategoryTabs> with AutomaticKeepAliveClie
     if (_tabs.isEmpty) return const SizedBox.shrink();
     final t = _tabs.where((x) => x.id == _selected).firstOrNull ?? _tabs.first;
     final title = toS(widget.section['title']).trim();
+    // التبويبات لها خمس طرق عرض فقط (TAB_VIEWS في المتجر)، وغيرها = الشبكة
+    final v = toS(widget.section['view']);
+    final view = const {'carousel', 'featured', 'list', 'spot'}.contains(v) ? v : 'grid';
     final still = MediaQuery.disableAnimationsOf(context);
     final motion = still ? Duration.zero : const Duration(milliseconds: 240);
+    // المفتاح يبدأ كل تبويب من أول منتج (بدون مكان التمرير السابق)
+    final products = TweenAnimationBuilder<double>(
+      key: ValueKey(t.id),
+      tween: Tween(begin: still ? 1 : 0.25, end: 1),
+      duration: motion,
+      builder: (_, v, child) => Opacity(opacity: v, child: child),
+      child: ProductViews(view: view, products: t.products),
+    );
     return Container(
       color: AppColors.card,
       margin: const EdgeInsets.only(top: 14),
@@ -96,13 +107,11 @@ class _CategoryTabsState extends State<CategoryTabs> with AutomaticKeepAliveClie
               ],
             ),
           ),
-          TweenAnimationBuilder<double>(
-            key: ValueKey(t.id),
-            tween: Tween(begin: still ? 1 : 0.25, end: 1),
-            duration: motion,
-            builder: (_, v, child) => Opacity(opacity: v, child: child),
-            child: ProductGrid(products: t.products, shrink: true),
-          ),
+          // الارتفاع يتغيّر بنعومة بين التبويبات (إلا إذا أوقف العميل الحركة في جهازه)
+          if (still)
+            products
+          else
+            AnimatedSize(duration: motion, curve: Curves.easeOutCubic, alignment: Alignment.topCenter, child: products),
           if (t.link.isNotEmpty)
             Center(
               child: Container(

@@ -89,6 +89,7 @@ class DealsBox extends StatelessWidget {
               SizedBox(
                 height: cardW + 96,
                 child: ListView.separated(
+                  key: ValueKey(section['id']), // تغيّر ترتيب الأقسام: مكان التمرير ما ينتقل لبوكس ثاني
                   scrollDirection: Axis.horizontal,
                   padding: const EdgeInsets.symmetric(horizontal: 10),
                   itemCount: products.length,
