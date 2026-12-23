@@ -109,13 +109,22 @@ class RatingLine extends StatelessWidget {
 
 /// قسم التقييمات في صفحة المنتج
 class ReviewsSection extends StatefulWidget {
-  const ReviewsSection({super.key, required this.productId, this.openForm = false, this.onSummary});
+  const ReviewsSection({
+    super.key,
+    required this.productId,
+    this.openForm = false,
+    this.onSummary,
+    this.embedded = false,
+  });
 
   final int productId;
 
   /// قادم من «قيّم المنتج» في طلباتي: يفتح نموذج التقييم مباشرة
   final bool openForm;
   final void Function(double average, int count)? onSummary;
+
+  /// داخل قسم أو تبويب له عنوانه (أشكال صفحة المنتج 1–3): بدون عنوان وحشوة
+  final bool embedded;
 
   @override
   State<ReviewsSection> createState() => _ReviewsSectionState();
@@ -223,12 +232,14 @@ class _ReviewsSectionState extends State<ReviewsSection> {
   Widget build(BuildContext context) {
     if (!_enabled) return const SizedBox.shrink();
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+      padding: EdgeInsets.symmetric(horizontal: widget.embedded ? 0 : 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(tr('تقييمات العملاء'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-          const SizedBox(height: 12),
+          if (!widget.embedded) ...[
+            Text(tr('تقييمات العملاء'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 12),
+          ],
           if (_loading && _reviews.isEmpty && _summary.isEmpty)
             Padding(
               padding: EdgeInsets.all(20),

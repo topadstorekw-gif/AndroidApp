@@ -18,6 +18,7 @@ import 'widgets/common.dart';
 import 'screens/account_screen.dart';
 import 'screens/cart_screen.dart';
 import 'screens/categories_designs.dart';
+import 'screens/product_screen.dart' show ProductDesigns;
 import 'screens/categories_screen.dart';
 import 'screens/favorites_screen.dart';
 import 'screens/home_screen.dart';
@@ -41,6 +42,7 @@ Future<void> main() async {
   await CardDesigns.load(); // شكل بطاقة المنتج الذي اختاره المالك (آخر نسخة محفوظة)
   await AppFont.load(); // خط التطبيق الذي اختاره المالك
   await NavDesigns.load(); // شكل الشريط السفلي
+  await ProductDesigns.load(); // شكل صفحة المنتج
   await CategoryDesigns.load(); // شكل صفحة الأقسام
   await ToolbarDesigns.load(); // شكل شريط البحث والتصفية في صفحات الأقسام
   await SuggestDesigns.load(); // شكل اقتراحات البحث أثناء الكتابة

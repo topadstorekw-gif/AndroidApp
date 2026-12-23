@@ -11,9 +11,15 @@ import 'common.dart';
 
 /// أسئلة وأجوبة المنتج: يظهر السؤال مع جواب المتجر، والعميل المسجّل يسأل (يصله إشعار بالرد)
 class QuestionsSection extends StatefulWidget {
-  const QuestionsSection({super.key, required this.productId});
+  const QuestionsSection({super.key, required this.productId, this.embedded = false, this.onInfo});
 
   final int productId;
+
+  /// داخل قسم أو تبويب له عنوانه (أشكال صفحة المنتج 1–3): بدون فاصل وعنوان وحشوة
+  final bool embedded;
+
+  /// بعد التحميل: هل القسم مفعّل وكم سؤال
+  final void Function(bool enabled, int total)? onInfo;
 
   @override
   State<QuestionsSection> createState() => _QuestionsSectionState();
@@ -48,6 +54,7 @@ class _QuestionsSectionState extends State<QuestionsSection> {
         _list.addAll(toList(r['questions']));
         _loadingMore = false;
       });
+      widget.onInfo?.call(_enabled, _total);
     } catch (_) {
       if (mounted) setState(() => _loadingMore = false);
     }
@@ -72,27 +79,37 @@ class _QuestionsSectionState extends State<QuestionsSection> {
   Widget build(BuildContext context) {
     if (!_enabled) return const SizedBox.shrink();
     return Container(
-      color: AppColors.card,
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+      color: widget.embedded ? null : AppColors.card,
+      padding: widget.embedded ? EdgeInsets.zero : const EdgeInsets.fromLTRB(16, 0, 16, 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // فاصل رمادي مثل باقي أقسام صفحة المنتج (بدل مسافة فاضية كبيرة)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            child: Divider(thickness: 6, color: AppColors.page),
-          ),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  _total > 0 ? tr('أسئلة عن المنتج ({0})', [_total]) : tr('أسئلة عن المنتج'),
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.text),
-                ),
+          if (!widget.embedded)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Divider(thickness: 6, color: AppColors.page),
+            ),
+          if (widget.embedded)
+            Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: _AskButton(onTap: _ask),
               ),
-              _AskButton(onTap: _ask),
-            ],
-          ),
+            )
+          else
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    _total > 0 ? tr('أسئلة عن المنتج ({0})', [_total]) : tr('أسئلة عن المنتج'),
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.text),
+                  ),
+                ),
+                _AskButton(onTap: _ask),
+              ],
+            ),
           for (final q in _mine) _QuestionTile(q: q, pending: true),
           for (final q in _list) _QuestionTile(q: q),
           if (_list.isEmpty && _mine.isEmpty)

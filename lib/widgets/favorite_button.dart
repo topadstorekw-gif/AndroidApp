@@ -9,10 +9,13 @@ import 'common.dart';
 
 /// زر القلب ❤️ (المفضلة) على بطاقة المنتج وصفحته
 class FavoriteButton extends StatelessWidget {
-  const FavoriteButton({super.key, required this.product, this.size = 34});
+  const FavoriteButton({super.key, required this.product, this.size = 34, this.flat = false});
 
   final Product product;
   final double size;
+
+  /// بدون ظل (أشكال صفحة المنتج 1–3)
+  final bool flat;
 
   @override
   Widget build(BuildContext context) {
@@ -25,8 +28,8 @@ class FavoriteButton extends StatelessWidget {
         height: size,
         child: Material(
           color: Colors.white.withValues(alpha: 0.92),
-          shape: const CircleBorder(),
-          elevation: 1.5,
+          shape: CircleBorder(side: flat ? const BorderSide(color: Color(0xFFE3E7EC)) : BorderSide.none),
+          elevation: flat ? 0 : 1.5,
           shadowColor: const Color(0x33000000),
           child: InkWell(
             customBorder: const CircleBorder(),

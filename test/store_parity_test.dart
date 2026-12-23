@@ -59,6 +59,10 @@ Future<void> _show(WidgetTester t, Widget child) async {
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
+  test('أشكال صفحة المنتج: نفس عدد خيارات لوحة التحكم (AppManageController product_style 0–3)', () {
+    expect(ProductDesigns.count, 4);
+  });
+
   test('أشكال بطاقات الأقسام وبطاقات المنتجات كلها موجودة', () {
     expect(categoryCardStyles, _cards.toSet().difference({'classic', 'tiles'}));
     for (final s in _products) {

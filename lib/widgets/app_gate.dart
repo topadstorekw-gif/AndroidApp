@@ -11,6 +11,7 @@ import '../core/store_settings.dart';
 import '../core/theme.dart';
 import 'card_designs.dart';
 import '../screens/categories_designs.dart';
+import '../screens/product_screen.dart' show ProductDesigns;
 import 'listing_toolbar.dart';
 import 'nav_designs.dart';
 import 'search_suggest.dart';
@@ -27,6 +28,7 @@ void applyStoreLook(Map<String, dynamic> s) {
   if (app.containsKey('font_style')) AppFont.set(toI(app['font_style']));
   // شكل الشريط السفلي وصفحة الأقسام من لوحة التحكم
   if (app.containsKey('nav_style')) NavDesigns.set(toI(app['nav_style']));
+  if (app.containsKey('product_style')) ProductDesigns.set(toI(app['product_style'])); // شكل صفحة المنتج
   if (app.containsKey('cats_style')) CategoryDesigns.set(toI(app['cats_style']));
   if (app.containsKey('bar_style')) ToolbarDesigns.set(toI(app['bar_style'])); // شريط البحث في الأقسام
   if (app.containsKey('suggest_style')) SuggestDesigns.set(toI(app['suggest_style'])); // اقتراحات البحث

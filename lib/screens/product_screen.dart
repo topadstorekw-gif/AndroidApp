@@ -1,11 +1,16 @@
+import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter_widget_from_html_core/flutter_widget_from_html_core.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:html/dom.dart' as dom;
+import 'package:html/parser.dart' as html_parser;
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/api.dart';
 import '../core/auth.dart';
@@ -27,6 +32,7 @@ import '../widgets/fly_to_cart.dart';
 import '../widgets/image_viewer.dart';
 import '../widgets/forms.dart';
 import '../widgets/product_card.dart';
+import '../widgets/product_icons.dart';
 import '../widgets/product_styles.dart';
 import '../widgets/questions.dart';
 import '../widgets/reviews.dart';
@@ -35,6 +41,8 @@ import '../widgets/super_product.dart';
 import '../widgets/warranty.dart';
 import 'cart_screen.dart';
 import 'listing_screen.dart';
+
+part 'product_designs.dart';
 
 void openProduct(BuildContext context, String slug, {Product? preview, bool writeReview = false, Object? heroTag}) {
   if (slug.isEmpty) return;
@@ -85,8 +93,52 @@ class _ProductScreenState extends State<ProductScreen> with SingleTickerProvider
   final _thumbs = ScrollController();
   static const _thumbSize = 58.0, _thumbGap = 8.0;
 
+  // الأشكال 1–3 (product_designs.dart)
+  final _addInline = GlobalKey(); // «أضف للسلة» داخل البطاقة (الشكل 3)
+  final _inlineBuy = GlobalKey();
+  final _pdAnchor = GlobalKey(); // مكان التقييمات
+  bool _inlineSeen = true;
+  String _tab = 'desc';
+  final _open = {'desc', 'specs'};
+  bool _asks = false; // قسم الأسئلة مفعّل
+  int _askCount = 0;
+
+  void _update(VoidCallback fn) => setState(fn);
+
+  // الصور والقائمة تبقى مكانها عند لف الجهاز، وتبدأ من جديد عند تغيير الشكل
+  GlobalKey _pagerKey = GlobalKey(), _listKey = GlobalKey();
+
+  void _styleChanged() {
+    if (!mounted) return;
+    setState(() {
+      _pagerKey = GlobalKey();
+      _listKey = GlobalKey();
+      _image = 0;
+      _compact = false;
+      _inlineSeen = true;
+    });
+  }
+
+  /// ينزل لبداية قسم التقييمات تحت الشريط العلوي مباشرة (الأشكال 1–3)
+  void _scrollToAnchor() {
+    final c = mounted ? _pdAnchor.currentContext : null;
+    final box = c?.findRenderObject();
+    if (c == null || box == null || !box.attached) return;
+    final pos = Scrollable.of(c).position;
+    final under = ProductDesigns.style.value == 1 && !_pdWide(context)
+        ? MediaQuery.viewPaddingOf(context).top + _PdBar.height
+        : 0;
+    final to = RenderAbstractViewport.of(box).getOffsetToReveal(box, 0).offset - under - 10;
+    pos.animateTo(
+      to.clamp(pos.minScrollExtent, pos.maxScrollExtent),
+      duration: const Duration(milliseconds: 400),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
   @override
   void dispose() {
+    ProductDesigns.style.removeListener(_styleChanged);
     _shake.dispose();
     _pages.dispose();
     _thumbs.dispose();
@@ -97,7 +149,9 @@ class _ProductScreenState extends State<ProductScreen> with SingleTickerProvider
   void _showThumb(int i) {
     if (!_thumbs.hasClients) return;
     final pos = _thumbs.position;
-    final target = 12 + i * (_thumbSize + _thumbGap) - (pos.viewportDimension - _thumbSize) / 2;
+    final v3 = ProductDesigns.style.value == 3;
+    final size = v3 ? _thumb3 : _thumbSize;
+    final target = (v3 ? 0 : 12) + i * (size + _thumbGap) - (pos.viewportDimension - size) / 2;
     _thumbs.animateTo(
       target.clamp(0.0, pos.maxScrollExtent),
       duration: const Duration(milliseconds: 260),
@@ -109,6 +163,20 @@ class _ProductScreenState extends State<ProductScreen> with SingleTickerProvider
   String? _whatsapp = toS(StoreSettings.cached?['whatsapp']).isEmpty ? null : toS(StoreSettings.cached?['whatsapp']);
 
   void _toReviews() {
+    final style = ProductDesigns.style.value;
+    if (style > 0) {
+      if (!mounted) return;
+      final opening = !_open.contains('reviews');
+      // الأشكال 1–3: نفتح قسم/تبويب التقييمات ثم ننزل له (تحت الشريط العلوي)
+      setState(() {
+        _tab = 'reviews';
+        _open.add('reviews');
+      });
+      WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToAnchor());
+      // قسم «التقييمات» يفتح بحركة: نضبط المكان بعد ما يكتمل طوله
+      if (opening && style == 1) Future.delayed(const Duration(milliseconds: 300), _scrollToAnchor);
+      return;
+    }
     final c = _reviewsKey.currentContext;
     if (c != null) Scrollable.ensureVisible(c, duration: const Duration(milliseconds: 400), curve: Curves.easeOutCubic);
   }
@@ -116,6 +184,12 @@ class _ProductScreenState extends State<ProductScreen> with SingleTickerProvider
   @override
   void initState() {
     super.initState();
+    ProductDesigns.style.addListener(_styleChanged);
+    _load();
+  }
+
+  void _retry() {
+    setState(() => _error = null);
     _load();
   }
 
@@ -160,6 +234,8 @@ class _ProductScreenState extends State<ProductScreen> with SingleTickerProvider
 
   @override
   Widget build(BuildContext context) {
+    final style = ProductDesigns.style.value;
+    if (style > 0) return _pdScaffold(context, style); // الأشكال 1–3 من لوحة التحكم
     final p = _p;
     return Scaffold(
       backgroundColor: AppColors.card,
@@ -236,13 +312,7 @@ class _ProductScreenState extends State<ProductScreen> with SingleTickerProvider
       body: p == null
           ? (_error == null
                 ? (widget.preview != null ? _loadingPreview(widget.preview!) : const LoadingView())
-                : ErrorView(
-                    message: _error!,
-                    onRetry: () {
-                      setState(() => _error = null);
-                      _load();
-                    },
-                  ))
+                : ErrorView(message: _error!, onRetry: _retry))
           : NotificationListener<ScrollNotification>(
               onNotification: (n) {
                 NavAutoHide.onScroll(n); // الشريط السفلي يختفي أثناء النزول (0.11.56)
@@ -396,37 +466,7 @@ class _ProductScreenState extends State<ProductScreen> with SingleTickerProvider
               padding: EdgeInsets.fromLTRB(16, 4, 16, 0),
               child: Text(tr('الوصف'), style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-              child: HtmlWidget(
-                p.description,
-                baseUrl: Uri.parse('${AppConfig.baseUrl}/'),
-                textStyle: const TextStyle(fontSize: 15, height: 1.6),
-                // ألوان الخلفية البيضاء المنسوخة من مواقع أخرى لا تلزم في التطبيق
-                customStylesBuilder: (e) =>
-                    e.attributes.containsKey('style') ? {'background-color': 'transparent'} : null,
-                // صور الوصف: بعرض الشاشة ومحفوظة في الجهاز، والضغط عليها يكبّرها
-                customWidgetBuilder: (e) {
-                  if (e.localName != 'img') return null;
-                  final src = e.attributes['src'] ?? '';
-                  if (src.isEmpty) return null;
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    child: GestureDetector(
-                      onTap: () => _zoom([src], 0),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(10),
-                        child: NetImage(src, fit: BoxFit.fitWidth, width: double.infinity),
-                      ),
-                    ),
-                  );
-                },
-                onTapUrl: (url) {
-                  openLink(context, url);
-                  return true;
-                },
-              ),
-            ),
+            Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 0), child: _html(p.description)),
           ],
           if (p.specs.isNotEmpty) ...[
             const _Divider(),
@@ -440,7 +480,7 @@ class _ProductScreenState extends State<ProductScreen> with SingleTickerProvider
             ReviewsSection(
               key: _reviewsKey,
               productId: p.id,
-              openForm: widget.writeReview,
+              openForm: widget.writeReview && !_scrolled, // مرة واحدة حتى لو تغيّر الشكل
               onSummary: (avg, count) {
                 if (widget.writeReview && !_scrolled) {
                   _scrolled = true;
@@ -476,6 +516,35 @@ class _ProductScreenState extends State<ProductScreen> with SingleTickerProvider
       ),
     );
   }
+
+  /// وصف HTML من لوحة التحكم؛ [custom] للأشكال 1–3 (قوائم بأيقونات)
+  Widget _html(String html, {TextStyle? style, Widget? Function(dom.Element e)? custom}) => HtmlWidget(
+    html,
+    baseUrl: Uri.parse('${AppConfig.baseUrl}/'),
+    textStyle: style ?? const TextStyle(fontSize: 15, height: 1.6),
+    // ألوان الخلفية البيضاء المنسوخة من مواقع أخرى لا تلزم في التطبيق
+    customStylesBuilder: (e) => e.attributes.containsKey('style') ? {'background-color': 'transparent'} : null,
+    // صور الوصف: بعرض الشاشة ومحفوظة في الجهاز، والضغط عليها يكبّرها
+    customWidgetBuilder: (e) {
+      if (e.localName != 'img') return custom?.call(e);
+      final src = e.attributes['src'] ?? '';
+      if (src.isEmpty) return null;
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: GestureDetector(
+          onTap: () => _zoom([src], 0),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(10),
+            child: NetImage(src, fit: BoxFit.fitWidth, width: double.infinity),
+          ),
+        ),
+      );
+    },
+    onTapUrl: (url) {
+      openLink(context, url);
+      return true;
+    },
+  );
 
   /// المعرض بعرض الشاشة على أبيض (حتى في الليلي)، وعدّاد «1/5» بدل النقاط؛ أول صورة تستقبل صورة البطاقة (Hero)
   /// ارتفاع المعرض حسب نسبة الصورة الأولى؛ على الشاشات الكبيرة (الآيباد) لا يتجاوز 55% من ارتفاع الشاشة
@@ -733,7 +802,7 @@ class _ProductScreenState extends State<ProductScreen> with SingleTickerProvider
     );
   }
 
-  void _add(ProductDetail p, {required bool buyNow}) {
+  void _add(ProductDetail p, {required bool buyNow, GlobalKey? from}) {
     final cart = context.read<Cart>();
     final added = cart.add(p.toProduct(), _qty);
     if (added > 0) HapticFeedback.lightImpact(); // اهتزاز خفيف عند الإضافة
@@ -743,8 +812,8 @@ class _ProductScreenState extends State<ProductScreen> with SingleTickerProvider
     }
     if (added > 0) {
       _shake.forward(from: 0);
-      final from = _addKey.currentContext;
-      if (from != null) CartFly.fly(from, p.images.isEmpty ? '' : p.images.first, to: _cartKey);
+      final btn = (from ?? _addKey).currentContext;
+      if (btn != null) CartFly.fly(btn, p.images.isEmpty ? '' : p.images.first, to: _cartKey);
       CartPopup.show(context, product: p.toProduct(), qty: added);
     } else {
       toast(context, tr('لديك كل الكمية المتوفرة في السلة'));
@@ -891,6 +960,12 @@ Future<void> shareProduct(BuildContext context, Product p) async {
   );
 }
 
+void _askOnWhatsApp(String number, ProductDetail p) {
+  final url = '${AppConfig.baseUrl}/p/${Uri.encodeComponent(p.slug)}';
+  final text = tr('مرحباً، أستفسر عن هذا المنتج:\n{0}\n{1}', [p.name, url]);
+  openExternal('https://wa.me/$number?text=${Uri.encodeComponent(text)}');
+}
+
 /// «اسأل عن المنتج على واتساب» مع اسم المنتج ورابطه جاهزين في الرسالة (نفس الرابط والرسالة).
 /// التصميم (0.11.29): بطاقة خضراء فاتحة بزوايا 16، شعار واتساب في دائرة خضراء متدرّجة، عنوان + سطر صغير، وسهم؛
 /// عند الضغط تصغر قليلاً ويغمق لونها.
@@ -906,11 +981,7 @@ class _WhatsAppButton extends StatefulWidget {
 class _WhatsAppButtonState extends State<_WhatsAppButton> {
   bool _down = false;
 
-  void _open() {
-    final url = '${AppConfig.baseUrl}/p/${Uri.encodeComponent(widget.product.slug)}';
-    final text = tr('مرحباً، أستفسر عن هذا المنتج:\n{0}\n{1}', [widget.product.name, url]);
-    openExternal('https://wa.me/${widget.number}?text=${Uri.encodeComponent(text)}');
-  }
+  void _open() => _askOnWhatsApp(widget.number, widget.product);
 
   void _press(bool v) {
     if (_down != v) setState(() => _down = v);

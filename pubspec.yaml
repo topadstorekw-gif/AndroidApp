@@ -19,6 +19,7 @@ dependencies:
   flutter_secure_storage: ^11.2.0
   flutter_svg: ^2.5.1
   flutter_widget_from_html_core: ^0.17.4
+  html: ^0.15.7
   image_picker: ^1.2.4
   local_auth: ^3.0.3
   local_auth_android: ^2.3.2
