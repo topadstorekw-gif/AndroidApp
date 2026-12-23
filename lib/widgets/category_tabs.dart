@@ -6,10 +6,11 @@ import '../core/links.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
 import 'common.dart';
+import 'product_styles.dart';
 import 'product_views.dart';
 
 /// قسم «منتجات بتبويبات» في الرئيسية (sections[].type = tabs): كبسولات أقسام، والمختار تظهر منتجاته
-/// بطريقة العرض من لوحة التحكم (view: carousel | grid | featured | list | spot، وغيرها شبكة)، وتحتها «عرض كل {القسم}». التبويب المختار يبقى عند النزول والرجوع وعند تحديث الصفحة.
+/// بطريقة العرض من لوحة التحكم (view: carousel | grid | featured | list | spot، وغيرها شبكة) وشكل البطاقات (style، مع المتحرك والشبكة فقط)، وتحتها «عرض كل {القسم}». التبويب المختار يبقى عند النزول والرجوع وعند تحديث الصفحة.
 class CategoryTabs extends StatefulWidget {
   const CategoryTabs({super.key, required this.section});
 
@@ -70,6 +71,11 @@ class _CategoryTabsState extends State<CategoryTabs> with AutomaticKeepAliveClie
     // التبويبات لها خمس طرق عرض فقط (TAB_VIEWS في المتجر)، وغيرها = الشبكة
     final v = toS(widget.section['view']);
     final view = const {'carousel', 'featured', 'list', 'spot'}.contains(v) ? v : 'grid';
+    // شكل بطاقات المنتجات (style) مثل أقسام المنتجات: للصف والشبكة فقط، وغير المعروف أو الخادم القديم = العادي
+    final style = toS(widget.section['style']);
+    final styled = (view == 'carousel' || view == 'grid') && StyledProducts.has(style);
+    final panel = psPanel(styled ? style : null);
+    final navy = panel.gradient != null; // القسم كله كحلي
     final still = MediaQuery.disableAnimationsOf(context);
     final motion = still ? Duration.zero : const Duration(milliseconds: 240);
     // المفتاح يبدأ كل تبويب من أول منتج (بدون مكان التمرير السابق)
@@ -78,16 +84,18 @@ class _CategoryTabsState extends State<CategoryTabs> with AutomaticKeepAliveClie
       tween: Tween(begin: still ? 1 : 0.25, end: 1),
       duration: motion,
       builder: (_, v, child) => Opacity(opacity: v, child: child),
-      child: ProductViews(view: view, products: t.products),
+      child: styled
+          ? StyledProducts(style: style, grid: view == 'grid', products: t.products)
+          : ProductViews(view: view, products: t.products),
     );
     return Container(
-      color: AppColors.card,
+      decoration: panel.box,
       margin: const EdgeInsets.only(top: 14),
       padding: EdgeInsets.only(top: title.isEmpty ? 14 : 0, bottom: 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (title.isNotEmpty) ...[SectionHeader(title: title), const SizedBox(height: 6)],
+          if (title.isNotEmpty) ...[SectionHeader(title: title, color: panel.title), const SizedBox(height: 6)],
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
@@ -100,6 +108,7 @@ class _CategoryTabsState extends State<CategoryTabs> with AutomaticKeepAliveClie
                       label: x.name,
                       selected: identical(x, t),
                       height: 40,
+                      onNavy: navy,
                       onTap: () => _pick(chip, x, motion),
                     ),
                   ),
@@ -120,8 +129,8 @@ class _CategoryTabsState extends State<CategoryTabs> with AutomaticKeepAliveClie
                 child: OutlinedButton(
                   style: OutlinedButton.styleFrom(
                     minimumSize: const Size.fromHeight(46),
-                    foregroundColor: AppColors.text,
-                    side: BorderSide(color: AppColors.border),
+                    foregroundColor: panel.title ?? AppColors.text,
+                    side: BorderSide(color: navy ? const Color(0xFF4A5A6E) : AppColors.border),
                     shape: const StadiumBorder(),
                   ),
                   onPressed: () => openLink(context, t.link),

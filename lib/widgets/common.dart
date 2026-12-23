@@ -552,6 +552,7 @@ class PillChip extends StatelessWidget {
     this.trailingArrow = false,
     this.check = false,
     this.height = 36,
+    this.onNavy = false,
   });
 
   final String label;
@@ -564,10 +565,13 @@ class PillChip extends StatelessWidget {
   final bool check;
   final double height;
 
+  /// فوق قسم خلفيته كحلية في الوضعين (شكل البطاقات «داكن»): المختار ذهبي بدل الكحلي، نفس الموقع
+  final bool onNavy;
+
   @override
   Widget build(BuildContext context) {
-    final dark = AppColors.dark;
-    final fg = selected ? (dark ? const Color(0xFF131921) : Colors.white) : AppColors.text;
+    final dark = AppColors.dark || onNavy;
+    final fg = selected ? (dark ? const Color(0xFF131921) : Colors.white) : (onNavy ? Colors.white : AppColors.text);
     final badgeBg = selected
         ? (dark ? const Color(0x26131921) : const Color(0xFFFFC107))
         : (dark ? AppColors.page : AppColors.card);
@@ -587,15 +591,21 @@ class PillChip extends StatelessWidget {
             padding: EdgeInsetsDirectional.fromSTEB(14, 0, count == null && !trailingArrow ? 14 : 8, 0),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(height / 2),
-              color: selected ? null : AppColors.soft,
+              color: selected ? null : (onNavy ? const Color(0xFF2B3848) : AppColors.soft),
               gradient: selected
                   ? LinearGradient(
-                      colors: dark
+                      colors: onNavy
+                          ? const [Color(0xFFFEBD69), Color(0xFFF3A847)]
+                          : dark
                           ? const [Color(0xFFFFE066), Color(0xFFFFC107)]
                           : const [Color(0xFF2A3442), Color(0xFF131921)],
                     )
                   : null,
-              border: Border.all(color: selected ? Colors.transparent : AppColors.border.withValues(alpha: 0.7)),
+              border: Border.all(
+                color: selected
+                    ? Colors.transparent
+                    : (onNavy ? const Color(0xFF3B4A5D) : AppColors.border.withValues(alpha: 0.7)),
+              ),
               boxShadow: selected
                   ? const [BoxShadow(color: Color(0x26000000), blurRadius: 8, offset: Offset(0, 3))]
                   : null,

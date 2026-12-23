@@ -8,6 +8,7 @@ import 'package:topad/core/theme.dart';
 import 'package:topad/screens/product_screen.dart';
 import 'package:topad/widgets/category_card_styles.dart';
 import 'package:topad/widgets/category_tabs.dart';
+import 'package:topad/widgets/common.dart';
 import 'package:topad/widgets/product_card.dart';
 import 'package:topad/widgets/product_styles.dart';
 import 'package:topad/widgets/product_views.dart';
@@ -88,6 +89,60 @@ void main() {
         ),
       );
       expect(t.widget<ProductViews>(find.byType(ProductViews)).view, _tabViews.contains(v) ? v : 'grid', reason: v);
+    }
+  });
+
+  testWidgets('التبويبات بشكل البطاقات المختار مع المتحرك والشبكة فقط، ويتبدل مع التبويب وعند تغييره من المتجر', (t) async {
+    Map<String, dynamic> section(String view, String? style) => {
+      'title': 'ت',
+      'view': view,
+      'style': ?style,
+      'tabs': [
+        for (final (i, n) in ['أ', 'ب'].indexed)
+          {
+            'id': i + 1,
+            'name': n,
+            'link': '/c/c$i',
+            'products': [for (var k = 1; k < 5; k++) _p(i * 10 + k)],
+          },
+      ],
+    };
+    BoxDecoration box() =>
+        t
+                .widget<Container>(find.descendant(of: find.byType(CategoryTabs), matching: find.byType(Container)).first)
+                .decoration!
+            as BoxDecoration;
+    const key = ValueKey('tabs');
+    for (final view in ['carousel', 'grid']) {
+      for (final s in _products) {
+        await _show(t, CategoryTabs(key: key, section: section(view, s)));
+        if (s == 'classic') {
+          expect(find.byType(StyledProducts), findsNothing);
+          expect(t.widget<ProductViews>(find.byType(ProductViews)).view, view);
+        } else {
+          final w = t.widget<StyledProducts>(find.byType(StyledProducts));
+          expect((w.style, w.grid, w.products.length), (s, view == 'grid', 4));
+        }
+        expect(box().gradient, s == 'dark' ? isNotNull : isNull, reason: s);
+        expect(t.widgetList<PillChip>(find.byType(PillChip)).every((c) => c.onNavy == (s == 'dark')), isTrue);
+        await t.tap(find.widgetWithText(PillChip, 'ب'));
+        await t.pump(const Duration(milliseconds: 400));
+        expect(find.text('منتج 11'), findsOneWidget, reason: '$view $s');
+        await t.tap(find.widgetWithText(PillChip, 'أ'));
+        await t.pump(const Duration(milliseconds: 400));
+        expect(t.takeException(), isNull, reason: '$view $s');
+      }
+      // خادم قديم (بدون style) أو شكل غير معروف = العادي
+      for (final s in [null, '', 'xyz']) {
+        await _show(t, CategoryTabs(key: key, section: section(view, s)));
+        expect(find.byType(StyledProducts), findsNothing, reason: '$s');
+      }
+    }
+    // طرق العرض الأخرى لها تصميمها الخاص
+    for (final view in ['featured', 'list', 'spot']) {
+      await _show(t, CategoryTabs(key: key, section: section(view, 'dark')));
+      expect(find.byType(StyledProducts), findsNothing, reason: view);
+      expect(box().gradient, isNull);
     }
   });
 
