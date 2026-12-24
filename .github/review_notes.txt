@@ -1,15 +1,17 @@
-Purpose and audience: King Future (ملك المستقبل) is the official shopping app of our store in Kuwait (topadstore.com). We sell physical gaming and mobile accessories (cooling fans, gaming headsets, cases, screen protectors, chargers, cables, gaming phones and tablets). It is for gamers and mobile users who want to browse products, search, compare, place orders and track them easily from their phone.
+Purpose and audience: King Future (ملك المستقبل) is the official shopping app of our store in Kuwait (topadstore.com). We sell physical gaming and mobile accessories (cooling fans, gaming headsets, cases, screen protectors, chargers, cables, gaming phones and tablets). It is for gamers and mobile users who want to browse products, search, place orders and track them easily from their phone.
 
 How to use: the app opens directly to the store; browsing, search and the cart do not need an account. To test account features, sign in from the Account tab with the demo account provided in the Sign-In Information fields. Account deletion is in Account > Security > Delete account.
 
 User-generated content: customers can ask product questions, and can write a product review only after they receive the product from an order. Every review and question is saved as "pending" and is not visible to anyone until our team manually approves it from the store dashboard. Inappropriate content is rejected and never published. Customers can also contact us directly via WhatsApp from the app.
 
-External services: our own store server and API (topadstore.com) for products, accounts and orders; Firebase Cloud Messaging and Apple Push Notification service for order and offer notifications; WhatsApp messaging for optional login codes and customer support; Apple on-device Speech Recognition for the optional voice search. Payment is cash on delivery only. There is no online payment processor and no AI service.
+External services: our own store server and API (topadstore.com) for products, accounts and orders; Firebase Cloud Messaging and Apple Push Notification service for order and offer notifications; WhatsApp for customer support (sign-in by WhatsApp code is built in but switched off at the moment); Apple Speech Recognition for the optional voice search. Payment is made on delivery, in cash or by a payment link. The app itself takes no payment and uses no AI service.
 
 Regions: the app works the same in all regions. Prices are in Kuwaiti Dinar.
 
-Delivery: we deliver to Kuwait and other GCC countries only (Kuwait, Saudi Arabia, UAE, Qatar, Oman). To test checkout, please use any Kuwait address. Orders placed with the demo account are test orders and will be cancelled. Minimum order in Kuwait is 10 KWD.
+Delivery: we deliver to Kuwait only at the moment. To test checkout, please use any Kuwait address. Orders placed with the demo account are test orders and will be cancelled. Minimum order in Kuwait is 10 KWD.
 
 Regulated industry: not applicable. We sell general consumer accessories. Product names and images belong to the brands we officially resell.
 
 In-App Purchase: not implemented. Customers buy physical products only, paid on delivery. There is no paid digital content or subscription.
+
+What is new since 1.0.1: The home screen follows the section order and layouts of our website: category tabs, a new product of the week card, and new category and brand layouts. A "What's your device?" row (شنو جهازك؟) filters a category by device; to see it, open the phone cases category (كفرات هواتف). The specifications table on product pages has a new design (example: REDMAGIC 12 Pro). The app also supports opening product, category and brand links from topadstore.com. Our store dashboard chooses which layouts and sections are shown. Some are switched off today: a shipping information bar, a "Complete your setup" (كمّل جهازك) section with special accessory prices, three other product page layouts and other product card styles.

@@ -1,8 +1,9 @@
 """App Store Connect: إرسال نسخة جديدة للمراجعة (بعد رفع البناء بـ testflight.yml).
 لا يطبع أي بيانات حساب أو ملاحظات في السجل (المستودع عام) — فقط حالات ونعم/لا.
 الاستخدام: python asc_release.py status|submit
-  status : قراءة فقط (النسخ وحالاتها، لغات الصفحة، آخر البناءات)
-  submit : ينشئ النسخة (أو يكمل نسخة مفتوحة)، يربط البناء، يكتب «ما الجديد» بكل اللغات، ثم يرسلها للمراجعة
+  status : قراءة فقط (النسخ وحالاتها، لغات الصفحة، آخر البناءات، وهل معلومات المراجع والتصنيف العمري كاملة)
+  submit : ينشئ النسخة (أو يكمل نسخة مفتوحة)، يربط البناء، يكتب «ما الجديد» بكل اللغات وملاحظات المراجع من NOTES_FILE، ثم يرسلها للمراجعة
+           إذا وقف تشغيل سابق قبل آخر خطوة، نفس الأمر مرة ثانية يكمل من مكانه
 المتغيرات: ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_PATH, APP_ID, VERSION, BUILD, WHATS_NEW, RELEASE_TYPE (MANUAL|AFTER_APPROVAL), NOTES_FILE
 """
 import json, os, sys, time
@@ -10,6 +11,8 @@ import jwt, requests
 
 B = 'https://api.appstoreconnect.apple.com/v1'
 EDITABLE = {'PREPARE_FOR_SUBMISSION', 'DEVELOPER_REJECTED', 'REJECTED', 'METADATA_REJECTED', 'INVALID_BINARY'}
+ADDED = 'READY_FOR_REVIEW'  # النسخة مضافة لإرسال لم يُضغط «إرسال» عليه بعد
+BUSY = {'WAITING_FOR_REVIEW', 'IN_REVIEW', 'UNRESOLVED_ISSUES', 'CANCELING', 'COMPLETING'}
 
 
 def token():
@@ -19,27 +22,52 @@ def token():
                       key, algorithm='ES256', headers={'kid': os.environ['ASC_KEY_ID'], 'typ': 'JWT'})
 
 
-def call(method, path, body=None):
-    r = requests.request(method, B + path, timeout=60, data=json.dumps(body) if body else None,
-                         headers={'Authorization': f'Bearer {token()}', 'Content-Type': 'application/json'})
-    if r.status_code >= 400:
-        errs = [(e.get('code'), e.get('title'), e.get('detail')) for e in r.json().get('errors', [])]
-        print(f'::error::{method} {path.split("?")[0]} -> {r.status_code} {errs}')
-        sys.exit(1)
-    return r.json() if r.text else {}
-
-
 def stop(msg):
     print(f'::error::{msg}')
     sys.exit(1)
+
+
+def call(method, path, body=None):
+    name = f'{method} {path.split("?")[0]}'
+    for last in (False, False, True) if method == 'GET' else (True,):  # القراءة تُعاد إذا تعطلت أبل لحظة، والكتابة لا (حتى لا تتكرر)
+        try:
+            r = requests.request(method, B + path, timeout=60, data=json.dumps(body) if body else None,
+                                 headers={'Authorization': f'Bearer {token()}', 'Content-Type': 'application/json'})
+            if last or r.status_code != 429 and r.status_code < 500:
+                break
+        except OSError as e:  # انقطاع أو انتهاء الوقت
+            if last:
+                stop(f'{name} -> no answer ({type(e).__name__})')
+        time.sleep(10)
+    if r.status_code >= 400:
+        try:
+            errs = r.json().get('errors', [])
+        except ValueError:
+            errs = [{'title': 'the answer is not JSON'}]
+        # أبل تحط السبب الفعلي (أي حقل ناقص) داخل associatedErrors
+        errs += [x for e in errs for xs in ((e.get('meta') or {}).get('associatedErrors') or {}).values() for x in xs]
+        stop(f'{name} -> {r.status_code} {[(e.get("code"), e.get("title"), e.get("detail")) for e in errs]}')
+    return r.json() if r.text else {}
 
 
 def ref(kind, id_):
     return {'data': {'type': kind, 'id': id_}}
 
 
+def same(a, b):  # نفس النص بدون فرق المسافات والأسطر
+    return ' '.join((a or '').split()) == ' '.join((b or '').split())
+
+
+def review_detail(v):
+    d = call('GET', f'/appStoreVersions/{v["id"]}/appStoreReviewDetail').get('data')
+    return (d['id'], d['attributes']) if d else (None, {})
+
+
 mode, app = sys.argv[1], os.environ['APP_ID']
 ver, build_no = os.environ['VERSION'], os.environ['BUILD']
+notes = open(os.environ['NOTES_FILE'], encoding='utf-8').read().strip()
+VERSIONS = f'/apps/{app}/appStoreVersions?filter[platform]=IOS&limit=10'
+SUBS = f'/reviewSubmissions?filter[app]={app}&filter[platform]=IOS&limit=10'
 
 
 def find_build():
@@ -47,7 +75,7 @@ def find_build():
     return d[0] if d else None
 
 
-versions = call('GET', f'/apps/{app}/appStoreVersions?filter[platform]=IOS&limit=10')['data']
+versions = call('GET', VERSIONS)['data']
 for x in versions:
     a = x['attributes']
     print('version', a.get('versionString'), '| state:', a.get('appStoreState'), '| release:', a.get('releaseType'))
@@ -59,11 +87,19 @@ for x in versions:
 for x in call('GET', f'/builds?filter[app]={app}&sort=-uploadedDate&limit=4')['data']:
     a = x['attributes']
     print('build', a.get('version'), a.get('processingState'), a.get('uploadedDate'), '| expired:', a.get('expired'))
-subs = call('GET', f'/reviewSubmissions?filter[app]={app}&filter[platform]=IOS&limit=10')['data']
-for s in subs:
+for s in call('GET', SUBS)['data']:
     print('submission', s['id'][:8], s['attributes'].get('state'), s['attributes'].get('submittedDate'))
 
-if mode == 'status':
+if mode == 'status':  # جاهزية الإرسال: نعم/لا وأسماء الأسئلة الفاضية فقط
+    for x in versions[:2]:
+        b = call('GET', f'/appStoreVersions/{x["id"]}/build').get('data')
+        a = review_detail(x)[1]
+        print('ready?', x['attributes'].get('versionString'), '| build:', b and b['attributes'].get('version'), '| contact:', bool(a.get('contactEmail')),
+              '| demo name:', bool(a.get('demoAccountName')), '| demo password:', bool(a.get('demoAccountPassword')), '| notes = file:', same(a.get('notes'), notes))
+    print('ready? content rights:', bool(call('GET', f'/apps/{app}')['data']['attributes'].get('contentRightsDeclaration')))
+    for x in call('GET', f'/apps/{app}/appInfos')['data']:
+        a = call('GET', f'/appInfos/{x["id"]}/ageRatingDeclaration')['data']['attributes']
+        print('ready? age rating', x['attributes'].get('state'), '| empty answers:', [k for k, y in a.items() if y is None])
     sys.exit(0)
 if mode != 'submit':
     stop('mode must be status or submit')
@@ -89,51 +125,94 @@ else:
     stop(f'build {build_no} is still not ready')
 print('build ready:', build_no)
 
-# 2) النسخة: نفس الرقم، أو نسخة مفتوحة لم تُرسل، أو جديدة
-v = next((x for x in versions if x['attributes']['versionString'] == ver), None)
-if v and v['attributes'].get('appStoreState') not in EDITABLE:
-    stop(f'version {ver} is {v["attributes"].get("appStoreState")}; nothing to submit')
-v = v or next((x for x in versions if x['attributes'].get('appStoreState') in EDITABLE), None)
-attrs = {'versionString': ver, 'releaseType': release}
-if v:
-    call('PATCH', f'/appStoreVersions/{v["id"]}', {'data': {'type': 'appStoreVersions', 'id': v['id'], 'attributes': attrs}})
-    print('version updated:', v['attributes']['versionString'], '->', ver)
-else:
-    v = call('POST', '/appStoreVersions', {'data': {'type': 'appStoreVersions', 'attributes': {'platform': 'IOS', **attrs},
-             'relationships': {'app': ref('apps', app)}}})['data']
-    print('version created:', ver)
-call('PATCH', f'/appStoreVersions/{v["id"]}/relationships/build', ref('builds', b['id']))
-print('build attached:', build_no)
-
-# 3) «ما الجديد» بكل لغات الصفحة
-for loc in call('GET', f'/appStoreVersions/{v["id"]}/appStoreVersionLocalizations')['data']:
-    call('PATCH', f'/appStoreVersionLocalizations/{loc["id"]}', {'data': {'type': 'appStoreVersionLocalizations', 'id': loc['id'],
-         'attributes': {'whatsNew': text}}})
-    print('whatsNew saved:', loc['attributes']['locale'])
-
-# 4) معلومات المراجعة تنتقل من النسخة السابقة: لا نرسل إذا ناقصة
-rd = call('GET', f'/appStoreVersions/{v["id"]}/appStoreReviewDetail').get('data')
-ra = rd['attributes'] if rd else {}
-print('review contact:', bool(ra.get('contactEmail')), '| demo account:', bool(ra.get('demoAccountName') and ra.get('demoAccountPassword')))
-if not (ra.get('contactEmail') and ra.get('demoAccountName') and ra.get('demoAccountPassword')):
-    stop('review details are incomplete; not submitted')
-if 'Delivery: we deliver' not in (ra.get('notes') or ''):
-    notes = open(os.environ['NOTES_FILE'], encoding='utf-8').read().strip()[:4000]
-    call('PATCH', f'/appStoreReviewDetails/{rd["id"]}', {'data': {'type': 'appStoreReviewDetails', 'id': rd['id'], 'attributes': {'notes': notes}}})
-    print('review notes updated')
-
-# 5) الإرسال للمراجعة
-busy = [s for s in subs if s['attributes'].get('state') in ('WAITING_FOR_REVIEW', 'IN_REVIEW', 'UNRESOLVED_ISSUES')]
+# 2) النسخة: نفس الرقم، أو نسخة مفتوحة لم تُرسل، أو جديدة (نقرأ من جديد لأن الانتظار ممكن طال)
+versions, subs = call('GET', VERSIONS)['data'], call('GET', SUBS)['data']
+busy = [s['attributes']['state'] for s in subs if s['attributes'].get('state') in BUSY]
 if busy:
-    stop(f'another submission is {busy[0]["attributes"]["state"]}; not submitted')
+    stop(f'another submission is {busy[0]}; nothing changed')
+v = next((x for x in versions if x['attributes']['versionString'] == ver), None)
+state = v['attributes'].get('appStoreState') if v else None
+if v and state not in EDITABLE | {ADDED}:
+    stop(f'version {ver} is {state}; nothing to submit')
+if state == ADDED:
+    print('already added to a submission by an earlier run:', ver)
+else:
+    v = v or next((x for x in versions if x['attributes'].get('appStoreState') in EDITABLE), None)
+    attrs = {'versionString': ver, 'releaseType': release}
+    if v:
+        call('PATCH', f'/appStoreVersions/{v["id"]}', {'data': {'type': 'appStoreVersions', 'id': v['id'], 'attributes': attrs}})
+        print('version updated:', v['attributes']['versionString'], '->', ver)
+    else:
+        v = call('POST', '/appStoreVersions', {'data': {'type': 'appStoreVersions', 'attributes': {'platform': 'IOS', **attrs},
+                 'relationships': {'app': ref('apps', app)}}})['data']
+        print('version created:', ver)
+    call('PATCH', f'/appStoreVersions/{v["id"]}/relationships/build', ref('builds', b['id']))
+    print('build attached:', build_no)
+
+    # 3) «ما الجديد» بكل لغات الصفحة (تنتقل من النسخة السابقة، وممكن تتأخر لحظات)
+    for _ in range(10):
+        locs = call('GET', f'/appStoreVersions/{v["id"]}/appStoreVersionLocalizations')['data']
+        if locs:
+            break
+        time.sleep(15)
+    else:
+        stop('the new version has no localizations; not submitted')
+    for loc in locs:
+        call('PATCH', f'/appStoreVersionLocalizations/{loc["id"]}', {'data': {'type': 'appStoreVersionLocalizations', 'id': loc['id'],
+             'attributes': {'whatsNew': text}}})
+        print('whatsNew saved:', loc['attributes']['locale'])
+
+    # 4) معلومات المراجع تنتقل من النسخة السابقة: لا نرسل إذا ناقصة، والملاحظات دائماً مثل الملف
+    rid, ra = review_detail(v)
+    print('review contact:', bool(ra.get('contactEmail')), '| demo account:', bool(ra.get('demoAccountName') and ra.get('demoAccountPassword')))
+    if not (ra.get('contactEmail') and ra.get('demoAccountName') and ra.get('demoAccountPassword')):
+        stop('review details are incomplete; not submitted')
+    if not same(ra.get('notes'), notes):
+        call('PATCH', f'/appStoreReviewDetails/{rid}', {'data': {'type': 'appStoreReviewDetails', 'id': rid, 'attributes': {'notes': notes}}})
+        print('review notes updated')
+
+# 5) نقرأ من أبل ما انحفظ فعلاً، ولا نرسل إذا فيه شي غير المطلوب
+for _ in range(5):
+    a = call('GET', f'/appStoreVersions/{v["id"]}')['data']['attributes']
+    locs = call('GET', f'/appStoreVersions/{v["id"]}/appStoreVersionLocalizations')['data']
+    checks = {
+        'version': a.get('versionString') == ver,
+        'release type': a.get('releaseType') == release,
+        'build': (call('GET', f'/appStoreVersions/{v["id"]}/build').get('data') or {}).get('id') == b['id'],
+        "what's new": bool(locs) and all(same(loc['attributes'].get('whatsNew'), text) for loc in locs),
+        'review notes': same(review_detail(v)[1].get('notes'), notes),
+    }
+    if all(checks.values()):
+        break
+    time.sleep(10)
+else:
+    stop(f'saved at Apple but different from the request: {[k for k, ok in checks.items() if not ok]}; not submitted')
+print('checked at Apple:', ', '.join(checks))
+
+# 6) الإرسال للمراجعة
 s = next((s for s in subs if s['attributes'].get('state') == 'READY_FOR_REVIEW'), None) or call('POST', '/reviewSubmissions', {
     'data': {'type': 'reviewSubmissions', 'attributes': {'platform': 'IOS'}, 'relationships': {'app': ref('apps', app)}}})['data']
-if not call('GET', f'/reviewSubmissions/{s["id"]}/items')['data']:
+items = [i for i in call('GET', f'/reviewSubmissions/{s["id"]}/items?include=appStoreVersion')['data'] if i['attributes'].get('state') != 'REMOVED']
+if any((((i.get('relationships') or {}).get('appStoreVersion') or {}).get('data') or {}).get('id') != v['id'] for i in items):
+    stop('the open submission holds something else; not submitted')
+if not items:
     call('POST', '/reviewSubmissionItems', {'data': {'type': 'reviewSubmissionItems', 'relationships': {
          'reviewSubmission': ref('reviewSubmissions', s['id']), 'appStoreVersion': ref('appStoreVersions', v['id'])}}})
+    print('added to the submission')
+for _ in range(10):  # أبل ترفض الإرسال إذا جاء قبل ما تتغير حالة النسخة
+    state = call('GET', f'/appStoreVersions/{v["id"]}')['data']['attributes'].get('appStoreState')
+    if state == ADDED:
+        break
+    print('waiting: version is', state, flush=True)
+    time.sleep(15)
 call('PATCH', f'/reviewSubmissions/{s["id"]}', {'data': {'type': 'reviewSubmissions', 'id': s['id'], 'attributes': {'submitted': True}}})
 print('submitted', s['id'][:8])
 
-time.sleep(8)
-a = call('GET', f'/appStoreVersions/{v["id"]}')['data']['attributes']
+for _ in range(20):
+    time.sleep(8)
+    a = call('GET', f'/appStoreVersions/{v["id"]}')['data']['attributes']
+    if a.get('appStoreState') in ('WAITING_FOR_REVIEW', 'IN_REVIEW'):
+        break
+else:
+    stop(f'sent, but version {ver} still shows {a.get("appStoreState")}')
 print('version state now:', a.get('versionString'), a.get('appStoreState'), '| release:', a.get('releaseType'))
