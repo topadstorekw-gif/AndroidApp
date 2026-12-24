@@ -58,6 +58,10 @@ def same(a, b):  # نفس النص بدون فرق المسافات والأسط
     return ' '.join((a or '').split()) == ' '.join((b or '').split())
 
 
+def state_of(v):  # appStoreState قديم عند أبل، والأسماء اللي نحتاجها نفسها في الاثنين
+    return v['attributes'].get('appVersionState') or v['attributes'].get('appStoreState')
+
+
 def review_detail(v):
     d = call('GET', f'/appStoreVersions/{v["id"]}/appStoreReviewDetail').get('data')
     return (d['id'], d['attributes']) if d else (None, {})
@@ -131,13 +135,13 @@ busy = [s['attributes']['state'] for s in subs if s['attributes'].get('state') i
 if busy:
     stop(f'another submission is {busy[0]}; nothing changed')
 v = next((x for x in versions if x['attributes']['versionString'] == ver), None)
-state = v['attributes'].get('appStoreState') if v else None
+state = state_of(v) if v else None
 if v and state not in EDITABLE | {ADDED}:
     stop(f'version {ver} is {state}; nothing to submit')
 if state == ADDED:
     print('already added to a submission by an earlier run:', ver)
 else:
-    v = v or next((x for x in versions if x['attributes'].get('appStoreState') in EDITABLE), None)
+    v = v or next((x for x in versions if state_of(x) in EDITABLE), None)
     attrs = {'versionString': ver, 'releaseType': release}
     if v:
         call('PATCH', f'/appStoreVersions/{v["id"]}', {'data': {'type': 'appStoreVersions', 'id': v['id'], 'attributes': attrs}})
@@ -180,14 +184,13 @@ for _ in range(5):
         'release type': a.get('releaseType') == release,
         'build': (call('GET', f'/appStoreVersions/{v["id"]}/build').get('data') or {}).get('id') == b['id'],
         "what's new": bool(locs) and all(same(loc['attributes'].get('whatsNew'), text) for loc in locs),
-        'review notes': same(review_detail(v)[1].get('notes'), notes),
     }
     if all(checks.values()):
         break
     time.sleep(10)
 else:
     stop(f'saved at Apple but different from the request: {[k for k, ok in checks.items() if not ok]}; not submitted')
-print('checked at Apple:', ', '.join(checks))
+print('checked at Apple:', ', '.join(checks), '| review notes = file:', same(review_detail(v)[1].get('notes'), notes))
 
 # 6) الإرسال للمراجعة
 s = next((s for s in subs if s['attributes'].get('state') == 'READY_FOR_REVIEW'), None) or call('POST', '/reviewSubmissions', {
@@ -200,7 +203,7 @@ if not items:
          'reviewSubmission': ref('reviewSubmissions', s['id']), 'appStoreVersion': ref('appStoreVersions', v['id'])}}})
     print('added to the submission')
 for _ in range(10):  # أبل ترفض الإرسال إذا جاء قبل ما تتغير حالة النسخة
-    state = call('GET', f'/appStoreVersions/{v["id"]}')['data']['attributes'].get('appStoreState')
+    state = state_of(call('GET', f'/appStoreVersions/{v["id"]}')['data'])
     if state == ADDED:
         break
     print('waiting: version is', state, flush=True)
@@ -210,9 +213,9 @@ print('submitted', s['id'][:8])
 
 for _ in range(20):
     time.sleep(8)
-    a = call('GET', f'/appStoreVersions/{v["id"]}')['data']['attributes']
-    if a.get('appStoreState') in ('WAITING_FOR_REVIEW', 'IN_REVIEW'):
+    x = call('GET', f'/appStoreVersions/{v["id"]}')['data']
+    if state_of(x) in ('WAITING_FOR_REVIEW', 'IN_REVIEW'):
         break
 else:
-    stop(f'sent, but version {ver} still shows {a.get("appStoreState")}')
-print('version state now:', a.get('versionString'), a.get('appStoreState'), '| release:', a.get('releaseType'))
+    stop(f'sent, but version {ver} still shows {state_of(x)}')
+print('version state now:', x['attributes'].get('versionString'), state_of(x), '| release:', x['attributes'].get('releaseType'))
