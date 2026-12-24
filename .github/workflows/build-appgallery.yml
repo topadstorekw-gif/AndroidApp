@@ -1,0 +1,88 @@
+# نسخة AppGallery (هواوي): ملف APK واحد لأجهزة 32 و64 بت + تجربة على أندرويد بدون خدمات قوقل
+# يدوي فقط وبطلب المالك. التوقيع الثابت من السر ANDROID_SIGNING (كلمة السر:المفتاح base64)؛ بدونه يخرج الملف بمفتاح debug ويجب توقيعه قبل الرفع
+name: Build AppGallery APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      category:
+        description: 'رابط القسم الذي يُصوَّر في التجربة'
+        default: gaming-coolers
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, flutter-version: '3.50.1', cache: true }
+      - run: flutter pub get
+      - run: flutter analyze
+      - name: Signing key
+        env:
+          SIGNING: ${{ secrets.ANDROID_SIGNING }}
+        run: |
+          [ -n "$SIGNING" ] || { echo "::warning::لا يوجد ANDROID_SIGNING: الملف بمفتاح debug"; exit 0; }
+          P="${SIGNING%%:*}"; echo "::add-mask::$P"
+          printf '%s' "${SIGNING#*:}" | base64 -d > "$RUNNER_TEMP/k.p12"
+          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/k.p12" >> "$GITHUB_ENV"
+          echo "ANDROID_KEYSTORE_PASSWORD=$P" >> "$GITHUB_ENV"
+      - run: flutter build apk --release --target-platform android-arm,android-arm64
+      - if: always()
+        run: rm -f "$RUNNER_TEMP/k.p12"
+      - uses: actions/upload-artifact@v4
+        with: { name: appgallery-apk, path: build/app/outputs/flutter-apk/app-release.apk }
+
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, flutter-version: '3.50.1', cache: true }
+      - run: flutter pub get
+      - run: flutter build apk --release --target-platform android-x64
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        env:
+          CATEGORY: ${{ inputs.category }}
+        with:
+          api-level: 31
+          target: default
+          arch: x86_64
+          profile: pixel_4
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          disable-animations: false
+          script: bash .github/scripts/android_check.sh
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: appgallery-check, path: check }
+
+  # ينقل الملفات إلى «إصدار مسودة» (لا يظهر للعامة) حتى تُنزَّل من جلسات Claude
+  publish:
+    needs: [apk, check]
+    if: always() && needs.apk.result == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: out }
+      - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          V=$(grep -m1 '^version:' pubspec.yaml | sed 's/version: *//; s/+.*//'); TAG="appgallery-$V"
+          cp out/appgallery-apk/app-release.apk "topad-$V-appgallery.apk"
+          [ -d out/appgallery-check ] && (cd out/appgallery-check && zip -qr "$GITHUB_WORKSPACE/check.zip" .)
+          gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create "$TAG" --draft --title "$TAG" \
+            --notes "نسخة AppGallery" --target "$GITHUB_SHA" -R "$GITHUB_REPOSITORY"
+          gh release upload "$TAG" "topad-$V-appgallery.apk" $(ls check.zip 2>/dev/null) --clobber -R "$GITHUB_REPOSITORY"

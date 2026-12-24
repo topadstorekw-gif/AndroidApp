@@ -28,11 +28,23 @@ android {
         versionName = flutter.versionName
     }
 
+    // توقيع النشر الثابت (AppGallery): المفتاح من متغيرات البيئة فقط، ولا يُحفظ في المستودع أبداً.
+    // بدونه يُوقّع بمفتاح debug (للتجربة، ولا يُقبل في المتاجر)
+    val releaseKey = System.getenv("ANDROID_KEYSTORE_PATH").orEmpty()
+    signingConfigs {
+        if (releaseKey.isNotEmpty()) {
+            create("release") {
+                storeFile = file(releaseKey)
+                storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                keyAlias = "topad"
+                keyPassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName(if (releaseKey.isEmpty()) "debug" else "release")
         }
     }
 }

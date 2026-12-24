@@ -49,3 +49,9 @@ app.*.map.json
 
 # Gradle reports
 /android/build/
+
+# مفاتيح توقيع أندرويد لا تُرفع أبداً
+*.jks
+*.keystore
+*.p12
+key.properties

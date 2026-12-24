@@ -54,6 +54,8 @@ for x in versions:
     for loc in call('GET', f'/appStoreVersions/{x["id"]}/appStoreVersionLocalizations')['data']:
         la = loc['attributes']
         print('   locale', la.get('locale'), '| whatsNew:', repr(la.get('whatsNew')), '| description:', bool(la.get('description')))
+        if mode == 'status':  # الوصف ظاهر للناس في App Store أصلاً
+            print(la.get('description'), '\n   keywords:', la.get('keywords'), '| support:', la.get('supportUrl'))
 for x in call('GET', f'/builds?filter[app]={app}&sort=-uploadedDate&limit=4')['data']:
     a = x['attributes']
     print('build', a.get('version'), a.get('processingState'), a.get('uploadedDate'), '| expired:', a.get('expired'))
