@@ -599,7 +599,7 @@
   applinks:topadstore.com في Runner.entitlements (بلا www: كل روابط المشاركة بدونها؛ لا تضع تعليقات داخل ملف entitlements)، و`FlutterDeepLinkingEnabled=false`
   (وأندرويد `flutter_deeplinking_enabled=false`) لأن نظام Flutter التلقائي يتعارض مع app_links (`deep_links.dart` ← openLink). `asc_signing.py setup` يفعّل
   ASSOCIATED_DOMAINS على معرّف التطبيق قبل إنشاء الـ profile (يحدث وقت testflight.yml فقط). **يعمل في نسخة TestFlight/App Store فقط، لا Sideloadly** (غير موقّعة بحساب المالك).
-  أندرويد: الفتح التلقائي ينتظر Google Play ومفتاح توقيع ثابت + assetlinks.json. لم يُجرَّب على جهاز بعد.
+  أندرويد: الفتح التلقائي ينتظر Google Play ومفتاح توقيع ثابت + assetlinks.json. الآيفون جرّبه المالك في 1.0.8+84 من TestFlight ويعمل.
 
 ## شكل قسم العلامات في الرئيسية (1.0.5)
 - /api/home ‏sections[type=brands].style = classic | posters | mosaic | wide (لوحة التحكم ← واجهة المتجر ← العلامات التجارية؛ نفس الاختيار للموقع). غير معروف أو خادم قديم = الشكل الأصلي (FourGrid + BrandGridTile).
