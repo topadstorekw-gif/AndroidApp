@@ -1,0 +1,56 @@
+# إرسال نسخة جديدة إلى App Store للمراجعة بعد رفعها بـ testflight.yml (بدون طباعة أي بيانات حساب)
+# يدوي فقط، وبطلب المالك: status = قراءة فقط، submit = ينشئ النسخة ويكتب «ما الجديد» ويرسلها
+name: App Store release
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'status أو submit'
+        type: choice
+        default: status
+        options: [status, submit]
+      version:
+        description: 'رقم النسخة (مثل 1.0.8)'
+        required: true
+      build:
+        description: 'رقم البناء (مثل 84)'
+        required: true
+      whats_new:
+        description: 'نص «ما الجديد» (سطر جديد = \n)'
+        default: ''
+      release_type:
+        description: 'MANUAL = المالك يضغط النشر بعد القبول، AFTER_APPROVAL = ينزل تلقائياً'
+        type: choice
+        default: MANUAL
+        options: [MANUAL, AFTER_APPROVAL]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: asc-release
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY: ${{ secrets.ASC_KEY }}
+          APP_ID: '6849239949'
+          MODE: ${{ inputs.mode }}
+          VERSION: ${{ inputs.version }}
+          BUILD: ${{ inputs.build }}
+          WHATS_NEW: ${{ inputs.whats_new }}
+          RELEASE_TYPE: ${{ inputs.release_type }}
+          NOTES_FILE: .github/review_notes.txt
+        run: |
+          trap 'rm -f "$RUNNER_TEMP/k.p8"' EXIT
+          python3 -m venv "$RUNNER_TEMP/v" && "$RUNNER_TEMP/v/bin/pip" -q install pyjwt cryptography requests
+          printf '%s\n' "$ASC_KEY" > "$RUNNER_TEMP/k.p8"
+          ASC_KEY_PATH="$RUNNER_TEMP/k.p8" "$RUNNER_TEMP/v/bin/python" .github/scripts/asc_release.py "$MODE"
