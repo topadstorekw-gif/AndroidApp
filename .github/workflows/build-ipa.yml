@@ -14,6 +14,7 @@ on:
 jobs:
   build:
     runs-on: ${{ inputs.runner || 'macos-15-intel' }}
+    timeout-minutes: 60 # الطبيعي 16 دقيقة: المعلّق يوقف من نفسه
     steps:
       - uses: actions/checkout@v4
       # Firebase (firebase-ios-sdk 13) يحتاج Xcode 26 أو أحدث: نختار أحدث Xcode مثبّت على الجهاز
@@ -23,11 +24,13 @@ jobs:
           X=$(ls -d /Applications/Xcode_*.app 2>/dev/null | grep -vi beta | sort -V | tail -1)
           if [ -n "$X" ]; then sudo xcode-select -s "$X/Contents/Developer"; fi
           xcodebuild -version
+      # cache: false = من موقع Flutter مباشرة، مثل testflight.yml (مع true علّقت الخطوة مرتين، 26 ديسمبر 2026)
       - uses: subosito/flutter-action@v2
+        timeout-minutes: 20
         with:
           channel: stable
           flutter-version: '3.50.1'
-          cache: true
+          cache: false
       - run: flutter pub get
       - run: flutter build ios --release --no-codesign
       - name: Package IPA
