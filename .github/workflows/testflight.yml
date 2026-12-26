@@ -17,6 +17,7 @@ on:
 jobs:
   build:
     runs-on: ${{ inputs.runner || 'macos-15-intel' }}
+    timeout-minutes: 60 # الطبيعي 20 دقيقة: المعلّق يوقف من نفسه
     env:
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
@@ -39,11 +40,13 @@ jobs:
           mkdir -p "$RUNNER_TEMP/keys"
           printf '%s\n' "$ASC_KEY" > "$RUNNER_TEMP/keys/AuthKey_$ASC_KEY_ID.p8"
           echo "ASC_KEY_PATH=$RUNNER_TEMP/keys/AuthKey_$ASC_KEY_ID.p8" >> "$GITHUB_ENV"
+      # cache: false = من موقع Flutter مباشرة. مع true علّقت هذه الخطوة مرتين (26 ديسمبر 2026)، والطبيعي دقيقتان
       - uses: subosito/flutter-action@v2
+        timeout-minutes: 20
         with:
           channel: stable
           flutter-version: '3.50.1'
-          cache: true
+          cache: false
       - run: flutter pub get
       - run: flutter build ios --release --config-only
       # شهادة توزيع مؤقتة + App Store profile عبر المفتاح (لا يحتاج جهاز مسجّل)، تُلغى في آخر خطوة
