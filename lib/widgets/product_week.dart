@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/i18n.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
+import '../core/touch_feel.dart';
 import '../screens/product_screen.dart';
 import 'common.dart';
 import 'product_week_hero.dart';
@@ -128,7 +129,14 @@ class _ProductWeekCardState extends State<ProductWeekCard> {
                   ),
                 ),
                 if (!multi)
-                  _WeekItem(product: _items.first, note: note, image: image, padding: const EdgeInsets.all(12))
+                  CalmTap(
+                    child: _WeekItem(
+                      product: _items.first,
+                      note: note,
+                      image: image,
+                      padding: const EdgeInsets.all(12),
+                    ),
+                  )
                 else
                   MediaQuery.withClampedTextScaling(
                     maxScaleFactor: 1.3,
@@ -140,13 +148,15 @@ class _ProductWeekCardState extends State<ProductWeekCard> {
                             controller: _pages,
                             itemCount: _items.length,
                             onPageChanged: (i) => setState(() => _index = i),
-                            itemBuilder: (context, i) => _WeekItem(
-                              product: _items[i],
-                              note: note,
-                              image: image,
-                              // سهم جهة الصورة فوق طرفها، وجهة الكلام مساحة صغيرة فقط
-                              padding: const EdgeInsetsDirectional.fromSTEB(12, 12, 36, 12),
-                              fill: true,
+                            itemBuilder: (context, i) => CalmTap(
+                              child: _WeekItem(
+                                product: _items[i],
+                                note: note,
+                                image: image,
+                                // سهم جهة الصورة فوق طرفها، وجهة الكلام مساحة صغيرة فقط
+                                padding: const EdgeInsetsDirectional.fromSTEB(12, 12, 36, 12),
+                                fill: true,
+                              ),
                             ),
                           ),
                           if (multi) ...[

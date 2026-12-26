@@ -85,14 +85,11 @@ PsPanel psPanel(String? style) => psStyle(style)?.panel?.call() ?? const PsPanel
 
 /// المنتجات فقط (بدون العنوان): صف متحرك أو شبكة بالشكل المختار
 class StyledProducts extends StatelessWidget {
-  const StyledProducts({super.key, required this.style, required this.products, this.grid = false, this.snap = false});
+  const StyledProducts({super.key, required this.style, required this.products, this.grid = false});
 
   final String style;
   final List<Product> products;
   final bool grid;
-
-  /// الصف يقف على بداية بطاقة (صفوف صفحة المنتج)
-  final bool snap;
 
   /// false للشكل الأصلي (classic) أو الفارغ أو غير المعروف: يبقى العرض الحالي
   static bool has(String? style) => psStyle(style) != null;
@@ -171,7 +168,7 @@ class StyledProducts extends StatelessWidget {
           child: ListView.builder(
             scrollDirection: Axis.horizontal,
             scrollCacheExtent: const ScrollCacheExtent.pixels(500),
-            physics: snap ? CardSnapPhysics(itemExtent: extent) : null,
+            physics: CardSnapPhysics(itemExtent: extent), // يقف على بداية بطاقة
             padding: EdgeInsetsDirectional.fromSTEB(
               s.pad.left,
               s.pad.top,

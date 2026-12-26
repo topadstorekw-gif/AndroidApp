@@ -8,6 +8,7 @@ import '../core/i18n.dart';
 import '../core/local_store.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
+import '../core/touch_feel.dart';
 import '../widgets/bottom_bar.dart';
 import '../widgets/common.dart';
 import '../widgets/filter_sheet.dart';
@@ -476,13 +477,15 @@ class _SearchScreenState extends State<SearchScreen> {
           _Panel(
             children: [
               for (final p in _sugProducts)
-                _ProductSuggestion(
-                  product: p,
-                  query: text,
-                  onTap: () {
-                    _remember(text);
-                    openProduct(context, p.slug, preview: p);
-                  },
+                CalmTap(
+                  child: _ProductSuggestion(
+                    product: p,
+                    query: text,
+                    onTap: () {
+                      _remember(text);
+                      openProduct(context, p.slug, preview: p);
+                    },
+                  ),
                 ),
             ],
           ),

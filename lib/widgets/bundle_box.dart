@@ -8,6 +8,7 @@ import '../core/cart.dart';
 import '../core/i18n.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
+import '../core/touch_feel.dart';
 import '../screens/product_screen.dart';
 import 'card_designs.dart';
 import 'common.dart';
@@ -87,11 +88,13 @@ class BundleBox extends StatelessWidget {
               : Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    _Header(main: main, title: title, subtitle: subtitle),
+                    CalmTap(
+                      child: _Header(main: main, title: title, subtitle: subtitle),
+                    ),
                     if (two)
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 12),
-                        child: _grid(items, 2, (i) => _Item(i)),
+                        child: _grid(items, 2, (i) => CalmTap(child: _Item(i))),
                       )
                     else
                       Container(
@@ -119,7 +122,7 @@ class BundleBox extends StatelessWidget {
             endIndent: 10,
             color: AppColors.dark ? AppColors.border : const Color(0xFFEDEFF1),
           ),
-        _Item(it),
+        CalmTap(child: _Item(it)),
       ],
     ],
   );
@@ -187,7 +190,7 @@ class BundleBox extends StatelessWidget {
         child: _list(items),
       );
     } else {
-      panel = _grid(items, cols, (i) => cards ? _ItemCard(i, minHeight: minH) : _Item(i));
+      panel = _grid(items, cols, (i) => CalmTap(child: cards ? _ItemCard(i, minHeight: minH) : _Item(i)));
     }
     return ConstrainedBox(
       constraints: BoxConstraints(minHeight: minH + 88),
@@ -198,7 +201,9 @@ class BundleBox extends StatelessWidget {
             top: 0,
             bottom: 0,
             width: head,
-            child: _Header(main: main, title: title, subtitle: subtitle, tall: true),
+            child: CalmTap(
+              child: _Header(main: main, title: title, subtitle: subtitle, tall: true),
+            ),
           ),
           Padding(
             padding: EdgeInsetsDirectional.fromSTEB(head, 14, 14, 14),

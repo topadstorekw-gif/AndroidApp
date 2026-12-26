@@ -8,6 +8,7 @@ import '../core/i18n.dart';
 import '../core/links.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
+import '../core/touch_feel.dart';
 import 'category_card_styles.dart';
 import 'common.dart';
 
@@ -248,7 +249,7 @@ class _HomeSliderState extends State<HomeSlider> {
                 setState(() => _index = p % n);
                 _preload();
               },
-              itemBuilder: (_, p) => _slide(p, w, slideW, pad),
+              itemBuilder: (_, p) => CalmTap(child: _slide(p, w, slideW, pad)),
             ),
           ),
         ),

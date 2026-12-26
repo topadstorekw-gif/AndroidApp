@@ -6,8 +6,10 @@ import '../core/i18n.dart';
 import '../core/links.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
+import '../core/touch_feel.dart';
 import '../screens/product_screen.dart';
 import 'common.dart';
+import 'product_card.dart';
 
 /// بوكس العروض في الرئيسية (مثل الموقع): خلفية ملوّنة من لوحة التحكم، ومنتجات مخفّضة في بطاقات تمرّ أفقياً
 /// من `/api/home` ← {type: deals, title, bg: #rrggbb, link: /deals|null, products}
@@ -88,15 +90,16 @@ class DealsBox extends StatelessWidget {
               ),
               SizedBox(
                 height: cardW + 96,
-                child: ListView.separated(
+                child: ListView.builder(
                   key: ValueKey(section['id']), // تغيّر ترتيب الأقسام: مكان التمرير ما ينتقل لبوكس ثاني
                   scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  physics: CardSnapPhysics(itemExtent: cardW + 8), // بطاقتين كحد أقصى في السحبة، مثل باقي الصفوف
+                  padding: const EdgeInsetsDirectional.only(start: 10, end: 2),
+                  itemExtent: cardW + 8,
                   itemCount: products.length,
-                  separatorBuilder: (_, _) => const SizedBox(width: 8),
-                  itemBuilder: (context, i) => SizedBox(
-                    width: cardW,
-                    child: _DealCard(product: products[i]),
+                  itemBuilder: (context, i) => Padding(
+                    padding: const EdgeInsetsDirectional.only(end: 8),
+                    child: CalmTap(child: _DealCard(product: products[i])),
                   ),
                 ),
               ),

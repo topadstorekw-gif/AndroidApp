@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../core/i18n.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
+import '../core/touch_feel.dart';
 import 'card_designs.dart';
 import 'common.dart';
 
@@ -299,34 +300,36 @@ class SearchSuggestions extends StatelessWidget {
             _Box(
               children: [
                 for (final p in d.products)
-                  InkWell(
-                    onTap: () => d.onProduct(p),
-                    child: Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          _ImageBox(p, size: 96, radius: 10, border: true),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                _Name(p, d.text, lines: 2, size: 14.5),
-                                if (p.brand.isNotEmpty) ...[
-                                  const SizedBox(height: 2),
-                                  Text(p.brand, style: TextStyle(fontSize: 12, color: AppColors.muted)),
+                  CalmTap(
+                    child: InkWell(
+                      onTap: () => d.onProduct(p),
+                      child: Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            _ImageBox(p, size: 96, radius: 10, border: true),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  _Name(p, d.text, lines: 2, size: 14.5),
+                                  if (p.brand.isNotEmpty) ...[
+                                    const SizedBox(height: 2),
+                                    Text(p.brand, style: TextStyle(fontSize: 12, color: AppColors.muted)),
+                                  ],
+                                  const SizedBox(height: 6),
+                                  PriceView(price: p.price, old: p.old, size: 17),
+                                  const SizedBox(height: 4),
+                                  _StockText(p),
+                                  const SizedBox(height: 8),
+                                  Align(alignment: AlignmentDirectional.centerEnd, child: _AmazonAdd(p)),
                                 ],
-                                const SizedBox(height: 6),
-                                PriceView(price: p.price, old: p.old, size: 17),
-                                const SizedBox(height: 4),
-                                _StockText(p),
-                                const SizedBox(height: 8),
-                                Align(alignment: AlignmentDirectional.centerEnd, child: _AmazonAdd(p)),
-                              ],
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -665,7 +668,9 @@ class _CardShell extends StatelessWidget {
     ),
     elevation: AppColors.dark ? 0 : 1,
     shadowColor: const Color(0x1A000000),
-    child: InkWell(onTap: onTap, child: child),
+    child: CalmTap(
+      child: InkWell(onTap: onTap, child: child),
+    ),
   );
 }
 

@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/i18n.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
+import '../core/touch_feel.dart';
 import '../screens/product_screen.dart';
 import 'common.dart';
 
@@ -287,7 +288,9 @@ class _ProductWeekHeroState extends State<ProductWeekHero> with AutomaticKeepAli
             final fraction = 1 / per;
             final cardW = n == 1 ? view : view * fraction - gap;
 
-            Widget card(int i) => _HeroCard(title: title, note: note, product: _items[i], ends: _ends, now: _now);
+            Widget card(int i) => CalmTap(
+              child: _HeroCard(title: title, note: note, product: _items[i], ends: _ends, now: _now),
+            );
             Widget slot(int i) => Padding(
               padding: EdgeInsets.symmetric(horizontal: n == 1 ? 0 : gap / 2),
               child: card(i),

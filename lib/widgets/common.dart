@@ -6,6 +6,7 @@ import '../core/api.dart';
 import '../core/i18n.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
+import 'trimmed_photo.dart';
 
 /// صورة من المتجر مع حفظها في الجهاز
 class NetImage extends StatelessWidget {
@@ -17,6 +18,7 @@ class NetImage extends StatelessWidget {
     this.height,
     this.color,
     this.colorBlendMode,
+    this.trim = false,
   });
 
   final String? path;
@@ -27,6 +29,9 @@ class NetImage extends StatelessWidget {
   /// لون يُمزج مع بكسلات الصورة نفسها فقط (وليس طبقة فوق الشاشة)
   final Color? color;
   final BlendMode? colorBlendMode;
+
+  /// بدون الفراغ الأبيض الزائد حول المنتج (صور البطاقات)
+  final bool trim;
 
   @override
   Widget build(BuildContext context) {
@@ -46,6 +51,7 @@ class NetImage extends StatelessWidget {
       color: color,
       colorBlendMode: colorBlendMode,
       fadeInDuration: const Duration(milliseconds: 150),
+      imageBuilder: trim ? (_, image) => TrimmedPhoto(image) : null,
       // دائرة تحميل صغيرة خفيفة لين تتحمّل الصورة (طلب المالك بدل الشعار الباهت)
       placeholder: (_, _) => const _ImageLoading(),
       errorWidget: (_, _, _) => const Icon(Icons.broken_image_outlined, color: Colors.black26),

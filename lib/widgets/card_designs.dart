@@ -1,17 +1,21 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../core/api.dart';
 import '../core/cart.dart';
 import '../core/i18n.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
+import '../core/touch_feel.dart';
 import '../screens/product_screen.dart';
 import 'cart_popup.dart';
 import 'common.dart';
 import 'favorite_button.dart';
 import 'fly_to_cart.dart';
+import 'trimmed_photo.dart';
 
 /// أشكال بطاقة المنتج: 0 = الأساسي (ProductCard)، و1–12 تصاميم أخرى.
 /// الشكل يختاره المالك من لوحة التحكم ← التطبيق (settings/public.app.card_style) ويتغير بدون تحديث التطبيق،
@@ -88,7 +92,8 @@ class CardDesigns {
 
 /// رقم مميز لكل بطاقة (لحركة الصورة Hero بين البطاقة وصفحة المنتج — يجب ألا يتكرر في نفس الصفحة)
 class CardScope extends InheritedWidget {
-  const CardScope({super.key, required this.tag, required super.child});
+  /// [CalmTap]: كل بطاقة منتج لا تنفتح من سحبة قصيرة
+  CardScope({super.key, required this.tag, required Widget child}) : super(child: CalmTap(child: child));
   final Object tag;
 
   static Object? tagOf(BuildContext c) => c.getInheritedWidgetOfExactType<CardScope>()?.tag;
@@ -192,8 +197,8 @@ class CardImage extends StatelessWidget {
 
   Widget _single(BuildContext context) {
     final tag = CardScope.tagOf(context);
-    Widget img = NetImage(p.image);
-    if (tag != null) img = Hero(tag: tag, child: img);
+    Widget img = NetImage(p.image, trim: true);
+    if (tag != null) img = _photoHero(tag, p.image, img);
     return Container(
       decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(radius), border: border),
       clipBehavior: Clip.antiAlias,
@@ -208,6 +213,15 @@ class CardImage extends StatelessWidget {
     );
   }
 }
+
+/// انتقال صورة البطاقة لصفحة المنتج والرجوع: تتحول بالتدريج من «بدون فراغ» (البطاقة) إلى الصورة كاملة (الصفحة) بلا قفزة
+Widget _photoHero(Object tag, String path, Widget child) => Hero(
+  tag: tag,
+  flightShuttleBuilder: Api.img(path).isEmpty
+      ? null
+      : (_, animation, _, _, _) => TrimmedPhoto(CachedNetworkImageProvider(Api.img(path)), toFull: animation),
+  child: child,
+);
 
 const _ink = Color(0xFF0F1111);
 
@@ -1313,10 +1327,16 @@ class _CardGalleryState extends State<CardGallery> {
     } else if (n is OverscrollNotification && n.dragDetails != null) {
       _handed = true;
       pos.jumpTo((pos.pixels + n.overscroll).clamp(pos.minScrollExtent, pos.maxScrollExtent));
+      // الإصبع باقي على الشاشة: الصف يثبت تحته ولا يرجع لبداية بطاقة إلا بعد الإفلات
+      if (pos is ScrollPositionWithSingleContext) pos.goIdle();
     } else if (n is ScrollEndNotification && _handed) {
       _handed = false;
       final v = n.dragDetails?.primaryVelocity ?? 0;
-      if (pos is ScrollPositionWithSingleContext) pos.goBallistic(axisDirectionIsReversed(pos.axisDirection) ? v : -v);
+      if (pos is ScrollPositionWithSingleContext) {
+        final sim = pos.physics.createBallisticSimulation(pos, axisDirectionIsReversed(pos.axisDirection) ? v : -v);
+        // true = لمس الصف وهو يتحرك يوقفه فقط ولا يفتح منتجاً (goBallistic هنا يترك البطاقات تستقبل اللمس)
+        if (sim != null) pos.beginActivity(BallisticScrollActivity(pos, sim, pos.context.vsync, true));
+      }
     }
     return false;
   }
@@ -1360,12 +1380,13 @@ class _CardGalleryState extends State<CardGallery> {
         _preloadNext(v);
       },
       itemBuilder: (_, k) {
-        Widget img = NetImage(g[k]);
+        Widget img = NetImage(g[k], trim: true);
         // طيران الصورة لصفحة المنتج من الصورة الظاهرة فقط
-        if (k == _i && tag != null) img = Hero(tag: tag, child: img);
+        if (k == _i && tag != null) img = k == 0 ? _photoHero(tag, g[0], img) : Hero(tag: tag, child: img);
         return Padding(padding: EdgeInsets.all(widget.pad), child: img);
       },
     );
+    pages = CalmTap.reset(context, child: pages);
     if (inRow) pages = NotificationListener<ScrollNotification>(onNotification: (n) => _onScroll(n, row), child: pages);
     return Stack(
       fit: StackFit.expand,

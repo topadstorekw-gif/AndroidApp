@@ -103,8 +103,8 @@ Future<void> done(WidgetTester t) async {
   }
 }
 
-StyledProducts styled(String s, {bool grid = false, bool snap = false, List<Product>? products}) =>
-    StyledProducts(key: UniqueKey(), style: s, grid: grid, snap: snap, products: products ?? mixed);
+StyledProducts styled(String s, {bool grid = false, List<Product>? products}) =>
+    StyledProducts(key: UniqueKey(), style: s, grid: grid, products: products ?? mixed);
 
 /// الأزرار الظاهرة (بدون بطاقات القياس)
 Finder adds() => find.byWidgetPredicate((w) => w is PsAdd && w.p.id > 0);
@@ -204,7 +204,7 @@ void main() {
 
       testWidgets('الصف المضبوط يقف على بداية بطاقة', (t) async {
         final list = [for (var i = 1; i <= 12; i++) product(i, name: long)];
-        await show(t, const Size(393, 852), styled(s, snap: true, products: list));
+        await show(t, const Size(393, 852), styled(s, products: list));
         // من أسفل البطاقة (أعلاها صور تتقلب)
         await t.flingFrom(
           t.getBottomLeft(find.byType(StyledProducts)) + const Offset(150, -60),
@@ -261,24 +261,22 @@ void main() {
       for (final v in [0, 1, 2, 3, 4, 5, 6, 8, 9, 10, 12]) {
         CardDesigns.style.value = v;
         for (final size in [const Size(320, 568), const Size(440, 956), ...sizes]) {
-          for (final snap in [false, true]) {
-            for (final (dark, en) in [(false, false), (true, true)]) {
-              AppColors.dark = dark;
-              L.en = en;
-              await show(t, size, ProductStrip(key: UniqueKey(), products: mixed, snap: snap));
-              expect(t.takeException(), isNull, reason: 'v=$v $size snap=$snap dark=$dark en=$en');
-              final card = t.getSize(find.byType(ProductCard).first);
-              expect(card.width, moreOrLessEquals(ProductStrip.cardWidth(size.width), epsilon: 0.01));
-            }
+          for (final (dark, en) in [(false, false), (true, true)]) {
+            AppColors.dark = dark;
+            L.en = en;
+            await show(t, size, ProductStrip(key: UniqueKey(), products: mixed));
+            expect(t.takeException(), isNull, reason: 'v=$v $size dark=$dark en=$en');
+            final card = t.getSize(find.byType(ProductCard).first);
+            expect(card.width, moreOrLessEquals(ProductStrip.cardWidth(size.width), epsilon: 0.01));
           }
         }
       }
     });
 
-    testWidgets('صف صفحة المنتج يقف على بداية بطاقة، حتى بعد تغيّر عرض الشاشة', (t) async {
+    testWidgets('الصف يقف على بداية بطاقة، حتى بعد تغيّر عرض الشاشة', (t) async {
       for (final size in [const Size(440, 956), const Size(956, 440)]) {
         // نفس العنصر بدون مفتاح جديد: مثل تدوير الجوال
-        await show(t, size, ProductStrip(products: mixed, snap: true));
+        await show(t, size, ProductStrip(products: mixed));
         await t.pump(const Duration(milliseconds: 300));
         await t.fling(find.byType(ProductStrip), const Offset(260, 0), 900);
         await t.pump();

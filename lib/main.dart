@@ -14,6 +14,7 @@ import 'core/library.dart';
 import 'core/prefs.dart';
 import 'core/push.dart';
 import 'core/theme.dart';
+import 'core/touch_feel.dart';
 import 'widgets/common.dart';
 import 'screens/account_screen.dart';
 import 'screens/cart_screen.dart';
@@ -114,6 +115,7 @@ class _TopadAppState extends State<TopadApp> {
       navigatorKey: Push.navigatorKey,
       debugShowCheckedModeBanner: false,
       theme: buildTheme(),
+      scrollBehavior: const CalmScrollBehavior(),
       themeAnimationDuration: Duration.zero,
       locale: Locale(en ? 'en' : 'ar'),
       builder: (context, child) => Directionality(

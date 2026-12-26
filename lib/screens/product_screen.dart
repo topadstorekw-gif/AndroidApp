@@ -1471,7 +1471,7 @@ class ProductBlockItems extends StatelessWidget {
     final products = toList(block['products']).map(Product.fromJson).toList();
     final style = toS(block['style']);
     final grid = toS(block['layout']) == 'grid';
-    if (StyledProducts.has(style)) return StyledProducts(style: style, grid: grid, products: products, snap: !grid);
-    return grid ? ProductGrid(products: products, shrink: true) : ProductStrip(products: products, snap: true);
+    if (StyledProducts.has(style)) return StyledProducts(style: style, grid: grid, products: products);
+    return grid ? ProductGrid(products: products, shrink: true) : ProductStrip(products: products);
   }
 }

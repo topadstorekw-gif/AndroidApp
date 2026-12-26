@@ -601,12 +601,9 @@ class ProductGrid extends StatelessWidget {
 
 /// صف منتجات أفقي
 class ProductStrip extends StatelessWidget {
-  const ProductStrip({super.key, required this.products, this.snap = false});
+  const ProductStrip({super.key, required this.products});
 
   final List<Product> products;
-
-  /// تمرير مضبوط: يقف على بداية بطاقة، والسحب السريع يتقدم بطاقتين كحد أقصى (صفوف صفحة المنتج)
-  final bool snap;
 
   static const _gap = 10.0;
 
@@ -622,33 +619,22 @@ class ProductStrip extends StatelessWidget {
       final card = cardWidth(c.maxWidth);
       return SizedBox(
         height: rowHeight(c.maxWidth),
-        child: snap
-            // عرض ثابت لكل بطاقة (البطاقة + المسافة) حتى يعرف الصف طوله من البداية ويقف التمرير على البطاقات بدقة
-            ? ListView.builder(
-                // فلاتر يبقي فيزياء التمرير القديمة: إذا تغيّر العرض (تدوير أو طي) يبدأ الصف من جديد
-                key: ValueKey(card),
-                scrollDirection: Axis.horizontal,
-                scrollCacheExtent: const ScrollCacheExtent.pixels(500), // البطاقات اللي بعدها تتحمل صورها مسبقاً
-                physics: CardSnapPhysics(itemExtent: card + _gap),
-                padding: const EdgeInsetsDirectional.fromSTEB(10, 2, 0, 6),
-                itemExtent: card + _gap,
-                itemCount: products.length,
-                itemBuilder: (_, i) => Padding(
-                  padding: const EdgeInsetsDirectional.only(end: _gap),
-                  child: ProductCard(product: products[i]),
-                ),
-              )
-            : ListView.separated(
-                scrollDirection: Axis.horizontal,
-                scrollCacheExtent: const ScrollCacheExtent.pixels(500),
-                padding: const EdgeInsets.fromLTRB(10, 2, 10, 6),
-                itemCount: products.length,
-                separatorBuilder: (_, _) => const SizedBox(width: _gap),
-                itemBuilder: (_, i) => SizedBox(
-                  width: card,
-                  child: ProductCard(product: products[i]),
-                ),
-              ),
+        // تمرير مضبوط: يقف على بداية بطاقة، والسحب السريع يتقدم بطاقتين كحد أقصى.
+        // عرض ثابت لكل بطاقة (البطاقة + المسافة) حتى يعرف الصف طوله من البداية ويقف التمرير على البطاقات بدقة
+        child: ListView.builder(
+          // فلاتر يبقي فيزياء التمرير القديمة: إذا تغيّر العرض (تدوير أو طي) يبدأ الصف من جديد
+          key: ValueKey(card),
+          scrollDirection: Axis.horizontal,
+          scrollCacheExtent: const ScrollCacheExtent.pixels(500), // البطاقات اللي بعدها تتحمل صورها مسبقاً
+          physics: CardSnapPhysics(itemExtent: card + _gap),
+          padding: const EdgeInsetsDirectional.fromSTEB(10, 2, 0, 6),
+          itemExtent: card + _gap,
+          itemCount: products.length,
+          itemBuilder: (_, i) => Padding(
+            padding: const EdgeInsetsDirectional.only(end: _gap),
+            child: ProductCard(product: products[i]),
+          ),
+        ),
       );
     },
   );
@@ -660,6 +646,10 @@ class CardSnapPhysics extends ScrollPhysics {
   const CardSnapPhysics({required this.itemExtent, super.parent});
 
   final double itemExtent;
+
+  /// تغيّر عرض البطاقة (تدوير الجوال أو طيّه) = فيزياء جديدة
+  @override
+  bool shouldUpdate(CardSnapPhysics old) => itemExtent != old.itemExtent || super.shouldUpdate(old);
 
   @override
   CardSnapPhysics applyTo(ScrollPhysics? ancestor) =>
