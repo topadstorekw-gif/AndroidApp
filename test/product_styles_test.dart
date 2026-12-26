@@ -11,6 +11,7 @@ import 'package:topad/core/library.dart';
 import 'package:topad/core/models.dart';
 import 'package:topad/core/theme.dart';
 import 'package:topad/widgets/card_designs.dart';
+import 'package:topad/widgets/product_card.dart';
 import 'package:topad/widgets/product_styles.dart';
 
 /// أشكال الموقع (HomeSectionController::STYLES) عدا classic
@@ -240,5 +241,59 @@ void main() {
       expect(psPanel('dark').title, Colors.white);
       expect(psPanel('clean').box.color, AppColors.card);
     }
+  });
+
+  // الشكل الكلاسيكي (الحالي) في الصف المتحرك: ProductStrip
+  group('الكلاسيكي في الصف المتحرك', () {
+    tearDown(() => CardDesigns.style.value = 0);
+
+    test('بعرض باقي الأشكال، ولا يصغر عن 152، والزيادة كلها للصورة', () {
+      for (final w in [360.0, 393.0, 430.0, 440.0, 820.0, 1366.0]) {
+        expect(ProductStrip.cardWidth(w), closeTo(psWidth(w), 1), reason: '$w');
+        expect(ProductStrip.rowHeight(w) - ProductStrip.cardWidth(w), closeTo(98, 0.01), reason: '$w');
+      }
+      expect(ProductStrip.cardWidth(320), 152);
+      expect(ProductStrip.cardWidth(440), closeTo(184.8, 0.01));
+    });
+
+    testWidgets('كل أشكال بطاقة التطبيق على كل المقاسات بدون خروج عن الحدود', (t) async {
+      // 7 و11 نصهما الطويل يخرج عن البطاقة من قبل تكبير الكرت (نفس النتيجة بالعرض القديم)
+      for (final v in [0, 1, 2, 3, 4, 5, 6, 8, 9, 10, 12]) {
+        CardDesigns.style.value = v;
+        for (final size in [const Size(320, 568), const Size(440, 956), ...sizes]) {
+          for (final snap in [false, true]) {
+            for (final (dark, en) in [(false, false), (true, true)]) {
+              AppColors.dark = dark;
+              L.en = en;
+              await show(t, size, ProductStrip(key: UniqueKey(), products: mixed, snap: snap));
+              expect(t.takeException(), isNull, reason: 'v=$v $size snap=$snap dark=$dark en=$en');
+              final card = t.getSize(find.byType(ProductCard).first);
+              expect(card.width, moreOrLessEquals(ProductStrip.cardWidth(size.width), epsilon: 0.01));
+            }
+          }
+        }
+      }
+    });
+
+    testWidgets('صف صفحة المنتج يقف على بداية بطاقة، حتى بعد تغيّر عرض الشاشة', (t) async {
+      for (final size in [const Size(440, 956), const Size(956, 440)]) {
+        // نفس العنصر بدون مفتاح جديد: مثل تدوير الجوال
+        await show(t, size, ProductStrip(products: mixed, snap: true));
+        await t.pump(const Duration(milliseconds: 300));
+        await t.fling(find.byType(ProductStrip), const Offset(260, 0), 900);
+        await t.pump();
+        for (var i = 0; i < 40; i++) {
+          await t.pump(const Duration(milliseconds: 50));
+        }
+        final pos = t
+            .state<ScrollableState>(
+              find.descendant(of: find.byType(ProductStrip), matching: find.byType(Scrollable)).first,
+            )
+            .position;
+        expect(pos.pixels, greaterThan(0), reason: '$size');
+        final step = ProductStrip.cardWidth(size.width) + 10;
+        expect((pos.pixels / step) % 1, anyOf(closeTo(0, 0.02), closeTo(1, 0.02)), reason: '$size ${pos.pixels}');
+      }
+    });
   });
 }

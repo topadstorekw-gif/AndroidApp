@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -13,6 +15,7 @@ import 'cart_popup.dart';
 import 'common.dart';
 import 'favorite_button.dart';
 import 'fly_to_cart.dart';
+import 'product_styles.dart' show psWidth;
 
 /// بطاقة منتج: الصورة، الاسم، السعر، وزر الإضافة للسلة.
 /// الشكل يختاره المالك من لوحة التحكم (`CardDesigns.style`): 0 = التصميم الأساسي B، و1–12 في card_designs.dart.
@@ -605,36 +608,49 @@ class ProductStrip extends StatelessWidget {
   /// تمرير مضبوط: يقف على بداية بطاقة، والسحب السريع يتقدم بطاقتين كحد أقصى (صفوف صفحة المنتج)
   final bool snap;
 
-  static const _card = 152.0, _gap = 10.0;
+  static const _gap = 10.0;
+
+  /// عرض البطاقة = عرض باقي أشكال البطاقات في الصف (psWidth: 42% من الشاشة، و200 للشاشات الكبيرة)، ولا يقل عن 152
+  static double cardWidth(double available) => math.max(152, psWidth(available));
+
+  /// 250 للبطاقة بعرض 152، ويزيد بقدر زيادة العرض: الزيادة كلها لصورة المنتج
+  static double rowHeight(double available) => 250 + cardWidth(available) - 152;
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-    height: 250,
-    child: snap
-        // عرض ثابت لكل بطاقة (البطاقة + المسافة) حتى يعرف الصف طوله من البداية ويقف التمرير على البطاقات بدقة
-        ? ListView.builder(
-            scrollDirection: Axis.horizontal,
-            scrollCacheExtent: const ScrollCacheExtent.pixels(500), // البطاقات اللي بعدها تتحمل صورها مسبقاً
-            physics: const CardSnapPhysics(itemExtent: _card + _gap),
-            padding: const EdgeInsetsDirectional.fromSTEB(10, 2, 0, 6),
-            itemExtent: _card + _gap,
-            itemCount: products.length,
-            itemBuilder: (_, i) => Padding(
-              padding: const EdgeInsetsDirectional.only(end: _gap),
-              child: ProductCard(product: products[i]),
-            ),
-          )
-        : ListView.separated(
-            scrollDirection: Axis.horizontal,
-            scrollCacheExtent: const ScrollCacheExtent.pixels(500),
-            padding: const EdgeInsets.fromLTRB(10, 2, 10, 6),
-            itemCount: products.length,
-            separatorBuilder: (_, _) => const SizedBox(width: _gap),
-            itemBuilder: (_, i) => SizedBox(
-              width: _card,
-              child: ProductCard(product: products[i]),
-            ),
-          ),
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, c) {
+      final card = cardWidth(c.maxWidth);
+      return SizedBox(
+        height: rowHeight(c.maxWidth),
+        child: snap
+            // عرض ثابت لكل بطاقة (البطاقة + المسافة) حتى يعرف الصف طوله من البداية ويقف التمرير على البطاقات بدقة
+            ? ListView.builder(
+                // فلاتر يبقي فيزياء التمرير القديمة: إذا تغيّر العرض (تدوير أو طي) يبدأ الصف من جديد
+                key: ValueKey(card),
+                scrollDirection: Axis.horizontal,
+                scrollCacheExtent: const ScrollCacheExtent.pixels(500), // البطاقات اللي بعدها تتحمل صورها مسبقاً
+                physics: CardSnapPhysics(itemExtent: card + _gap),
+                padding: const EdgeInsetsDirectional.fromSTEB(10, 2, 0, 6),
+                itemExtent: card + _gap,
+                itemCount: products.length,
+                itemBuilder: (_, i) => Padding(
+                  padding: const EdgeInsetsDirectional.only(end: _gap),
+                  child: ProductCard(product: products[i]),
+                ),
+              )
+            : ListView.separated(
+                scrollDirection: Axis.horizontal,
+                scrollCacheExtent: const ScrollCacheExtent.pixels(500),
+                padding: const EdgeInsets.fromLTRB(10, 2, 10, 6),
+                itemCount: products.length,
+                separatorBuilder: (_, _) => const SizedBox(width: _gap),
+                itemBuilder: (_, i) => SizedBox(
+                  width: card,
+                  child: ProductCard(product: products[i]),
+                ),
+              ),
+      );
+    },
   );
 }
 
