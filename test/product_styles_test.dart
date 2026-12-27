@@ -273,6 +273,35 @@ void main() {
       }
     });
 
+    testWidgets('الشكل 2: صورة على بلاطة رمادية، والسعر بمنتصف المسافة بين الاسم والزر', (t) async {
+      final items = [product(1, name: long, price: 26), product(2, name: long, price: 350, old: 360)];
+      Finder at(int i, Finder f) => find.descendant(of: find.byType(ProductCard).at(i), matching: f);
+      CardDesigns.style.value = 2;
+      await show(t, const Size(393, 852), ProductStrip(key: UniqueKey(), products: items));
+      expect(
+        find.byWidgetPredicate(
+          (w) =>
+              w is Container &&
+              w.foregroundDecoration == BoxDecoration(color: PsPhoto.tile, borderRadius: BorderRadius.circular(8)),
+        ),
+        findsNWidgets(2),
+      );
+      for (final (i, price) in ['26.000', '350.000'].indexed) {
+        final name = t.getRect(at(i, find.text(long)));
+        final first = t.getRect(at(i, find.textContaining(price, findRichText: true)).first);
+        final last = i == 0 ? first : t.getRect(at(i, find.textContaining('360.000')));
+        final button = t.getRect(at(i, find.byWidgetPredicate((w) => w is Material && w.shape is StadiumBorder)));
+        final above = first.top - name.bottom, below = button.top - last.bottom;
+        expect(above, greaterThan(3), reason: price);
+        expect((above - below).abs(), lessThan(2), reason: '$price $above $below');
+      }
+      // صور الصف متساوية بخصم وبدونه
+      expect(t.getSize(find.byType(CardImage).at(0)), t.getSize(find.byType(CardImage).at(1)));
+      // الخط الكبير في الجوال: بدون خروج عن الحدود
+      await show(t, const Size(320, 568), ProductStrip(key: UniqueKey(), products: mixed), text: 2);
+      expect(t.takeException(), isNull);
+    });
+
     testWidgets('الصف يقف على بداية بطاقة، حتى بعد تغيّر عرض الشاشة', (t) async {
       for (final size in [const Size(440, 956), const Size(956, 440)]) {
         // نفس العنصر بدون مفتاح جديد: مثل تدوير الجوال

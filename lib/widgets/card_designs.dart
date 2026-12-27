@@ -15,6 +15,7 @@ import 'cart_popup.dart';
 import 'common.dart';
 import 'favorite_button.dart';
 import 'fly_to_cart.dart';
+import 'product_styles.dart' show PsPhoto;
 import 'trimmed_photo.dart';
 
 /// أشكال بطاقة المنتج: 0 = الأساسي (ProductCard)، و1–12 تصاميم أخرى.
@@ -380,28 +381,46 @@ class _D2 extends StatelessWidget {
             Expanded(
               child: Stack(
                 children: [
-                  Positioned.fill(child: _pic(p, radius: 8, pad: 6)),
-                  PositionedDirectional(top: 0, end: 0, child: FavoriteButton(product: p, size: 28)),
+                  // بلاطة رمادية مثل باقي الأشكال: طبقة شفافة فوق الأبيض (PsPhoto)
+                  Positioned.fill(
+                    child: Container(
+                      foregroundDecoration: BoxDecoration(color: PsPhoto.tile, borderRadius: BorderRadius.circular(8)),
+                      child: _pic(p, radius: 8, pad: 5),
+                    ),
+                  ),
+                  PositionedDirectional(top: 4, end: 4, child: FavoriteButton(product: p, size: 28)),
                 ],
               ),
             ),
-            const SizedBox(height: 6),
-            _name(p, size: 12.5, w: FontWeight.w500),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Flexible(child: _price(p, size: 16)),
-                if (p.onSale) ...[
-                  const SizedBox(width: 6),
-                  Text(
-                    tr('خصم {0}%', ['${p.discountPercent}']),
-                    style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: AppColors.sale),
-                  ),
-                ],
-              ],
+            const SizedBox(height: 7),
+            _name(p, size: 13, h: 36), // حجم الاسم مثل باقي الأشكال (PsName)
+            // السعر بمنتصف المسافة بين الاسم والزر، بخصم أو بدونه؛ وارتفاعه ثابت حتى تتساوى صور الصف
+            SizedBox(
+              height: 40,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: AlignmentDirectional.centerStart,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        _price(p, size: 16),
+                        if (p.onSale) ...[
+                          const SizedBox(width: 6),
+                          Text(
+                            tr('خصم {0}%', ['${p.discountPercent}']),
+                            style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: AppColors.sale),
+                          ),
+                        ],
+                      ],
+                    ),
+                    _old(p, size: 10.5),
+                  ],
+                ),
+              ),
             ),
-            SizedBox(height: 15, child: _old(p, size: 10.5)),
-            const SizedBox(height: 4),
             if (p.canBuy)
               SizedBox(
                 height: 32,

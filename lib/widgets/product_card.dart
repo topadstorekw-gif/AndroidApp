@@ -610,11 +610,16 @@ class ProductStrip extends StatelessWidget {
   /// عرض البطاقة = عرض باقي أشكال البطاقات في الصف (psWidth: 42% من الشاشة، و200 للشاشات الكبيرة)، ولا يقل عن 152
   static double cardWidth(double available) => math.max(152, psWidth(available));
 
-  /// 250 للبطاقة بعرض 152، ويزيد بقدر زيادة العرض: الزيادة كلها لصورة المنتج
-  static double rowHeight(double available) => 250 + cardWidth(available) - 152;
+  /// 250 للبطاقة بعرض 152، ويزيد بقدر زيادة العرض: الزيادة كلها لصورة المنتج.
+  /// والشكل 2 أطول 8: مسافات السعر المتساوية لا تأخذ من الصورة
+  static double rowHeight(double available) =>
+      250 + cardWidth(available) - 152 + (CardDesigns.style.value == 2 ? 8 : 0);
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
+  Widget build(BuildContext context) =>
+      ValueListenableBuilder<int>(valueListenable: CardDesigns.style, builder: (_, _, _) => _row());
+
+  Widget _row() => LayoutBuilder(
     builder: (context, c) {
       final card = cardWidth(c.maxWidth);
       return SizedBox(
