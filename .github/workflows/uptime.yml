@@ -1,4 +1,4 @@
-# مراقبة موقع توباد: كل 10 دقائق يفحص الموقع وقاعدة البيانات.
+# مراقبة موقع توباد: مرة كل يوم (9:17 صباحاً بتوقيت الكويت، طلب المالك 29 ديسمبر، كانت كل 10 دقائق) يفحص الموقع وقاعدة البيانات.
 # إذا توقف الموقع يفشل الفحص ويصلك بريد من GitHub (Settings ← Notifications ← Actions: «Send notifications for failed workflows only»).
 # اختياري: إشعار فوري على الجوال عبر تطبيق ntfy — أضف سر NTFY_TOPIC (اسم قناة عشوائي طويل) في
 # Settings ← Secrets and variables ← Actions، واشترك بنفس الاسم في تطبيق ntfy.
@@ -7,7 +7,7 @@ name: مراقبة الموقع
 
 on:
   schedule:
-    - cron: '*/10 * * * *'
+    - cron: '17 6 * * *'
   workflow_dispatch:
 
 permissions:
