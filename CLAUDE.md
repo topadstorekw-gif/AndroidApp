@@ -11,7 +11,7 @@
 - **اقرأ أولاً «ابدأ من هنا» في CLAUDE.md بمستودع matjari:** قواعد المالك وذوقه وما لا يُلمس والمعلّق، وتنطبق على التطبيق أيضاً.
 - **`docs/UPDATES.md` = سجل آخر التحديثات والمشاكل وأسبابها وإصلاحاتها.** راجعه قبل تعديل أي جزء مذكور فيه، وأضف مدخلاً فيه مع كل تحديث أو إصلاح.
 - الحالة: 1.0.13 (بناء 4) على TestFlight (29 ديسمبر، من Xcode Cloud، لم تُرسل للمراجعة). 1.0.8+84 **منشورة في App Store منذ 25 ديسمبر 2026** (أكدها المالك بصورة)، وأُرسلت لمراجعة AppGallery (24 ديسمبر، بدون رد معروف للحين)، والكود كله مرفوع. commit + push على main فقط؛ لا IPA/APK إلا بطلب، ولا testflight.yml ولا xcode-cloud.yml ‏(build) ولا رفع لأبل إلا بطلب.
-- **بناء الآيفون من 29 ديسمبر عن طريق Xcode Cloud**: `gh workflow run xcode-cloud.yml --ref main -f mode=build` (status للقراءة فقط). رقم البناء من أبل لا من pubspec. إذا تغيّرت مكتبات الآيفون يلزم `Package.resolved` جديد من ماك المالك: docs/UPDATES.md 28 ديسمبر.
+- **بناء الآيفون من 29 ديسمبر عن طريق Xcode Cloud**: `gh workflow run xcode-cloud.yml --ref main -f mode=build` (status للقراءة فقط)، وبعد ما ينجح البناء وتجهز النسخة `-f mode=testflight` لأن نسخ Xcode Cloud لا تنضاف للمجموعة الداخلية تلقائياً. رقم البناء من أبل لا من pubspec. إذا تغيّرت مكتبات الآيفون يلزم `Package.resolved` جديد من ماك المالك: docs/UPDATES.md 28 ديسمبر.
 - إرسال نسخة لـ App Store (بطلب المالك فقط): `testflight.yml` ثم `asc-release.yml` ‏(status ثم submit). التفاصيل في docs/UPDATES.md، وحدّث `.github/review_notes.txt` قبلها.
 - IPA غير موقّع: `build-ipa.yml` (‏runner=macos-26-intel) ثم `publish-ipa.yml`، تشغيل واحد بدون إعادة تلقائية. قبله `flutter analyze` ثم `flutter test`.
 - التنسيق `dart format -l 120`؛ كل نص جديد في `tr()` مع i18n_en.dart؛ كل شكل جديد في test/store_parity_test.dart؛ ومدخل type:app في changelog المتجر.
