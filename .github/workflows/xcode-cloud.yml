@@ -1,0 +1,37 @@
+# تشغيل بناء Xcode Cloud (أجهزة أبل) من GitHub بدون ماك: لا يبني هنا، فقط يطلب من أبل
+# يدوي فقط، وبطلب المالك: status = قراءة فقط، build = بناء واحد من main يُرفع على TestFlight
+name: Xcode Cloud
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'status أو build'
+        type: choice
+        default: status
+        options: [status, build]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: xcode-cloud
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY: ${{ secrets.ASC_KEY }}
+          APP_ID: '6849239949'
+          MODE: ${{ inputs.mode }}
+        run: |
+          trap 'rm -f "$RUNNER_TEMP/k.p8"' EXIT
+          python3 -m venv "$RUNNER_TEMP/v" && "$RUNNER_TEMP/v/bin/pip" -q install pyjwt cryptography requests
+          printf '%s\n' "$ASC_KEY" > "$RUNNER_TEMP/k.p8"
+          ASC_KEY_PATH="$RUNNER_TEMP/k.p8" "$RUNNER_TEMP/v/bin/python" .github/scripts/xcode_cloud.py "$MODE"
