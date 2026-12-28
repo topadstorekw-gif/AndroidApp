@@ -243,4 +243,36 @@ void main() {
     final r = t.getRect(_circle(10));
     expect(r.left >= 0 && r.right <= 393, isTrue, reason: '$r');
   });
+
+  testWidgets('السحب للإغلاق: يبدأ يصغر من أول لحظة بدون تعليق', (t) async {
+    await _show(t, _data());
+    await _open(t);
+    double left() {
+      final clip = t.widget<ClipPath>(find.ancestor(of: _viewer, matching: find.byType(ClipPath)).first);
+      return clip.clipper!.getClip(const Size(393, 852)).getBounds().width;
+    }
+
+    double top() => t.getTopLeft(find.descendant(of: _viewer, matching: find.byType(SafeArea)).first).dy;
+
+    final full = left();
+    final g = await t.startGesture(const Offset(200, 300));
+    for (var i = 1; i <= 10; i++) {
+      await g.moveBy(const Offset(0, 16), timeStamp: Duration(milliseconds: 16 * i));
+      await t.pump(const Duration(milliseconds: 16));
+    }
+    final y = top();
+    await g.up(timeStamp: const Duration(milliseconds: 170));
+    await t.pump();
+    final seen = <double>[];
+    for (var i = 0; i < 6; i++) {
+      await t.pump(const Duration(milliseconds: 17));
+      seen.add(left() / full);
+    }
+    expect(seen[1], lessThan(.9), reason: 'بعد 34ms لازم يبان أنه يصغر: $seen');
+    for (var i = 1; i < seen.length; i++) {
+      expect(seen[i], lessThan(seen[i - 1]));
+    }
+    expect(top(), lessThan(y * .5), reason: 'يرجع لدائرته ولا يختفي تحتها');
+    await _closed(t);
+  });
 }

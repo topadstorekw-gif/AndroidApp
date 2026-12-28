@@ -106,6 +106,16 @@ class _ProductStoriesState extends State<ProductStories> {
   void _open(int i) {
     final still = MediaQuery.disableAnimationsOf(context);
     final at = ValueNotifier(i);
+    // الإغلاق يبدأ سريعاً ثم يهدأ: منحنى الفتح معكوساً يبقى كاملاً أول 100ms فيبان كأنه علّق
+    var from = 1.0, start = 1.0;
+    double shown(Animation<double> a) {
+      if (a.status == AnimationStatus.reverse) {
+        return from * (1 - const Cubic(.25, .6, .4, 1).transform((1 - a.value / start).clamp(0, 1)));
+      }
+      start = math.max(a.value, .001);
+      return from = const Cubic(.3, 0, .2, 1).transform(a.value);
+    }
+
     Navigator.of(context)
         .push(
           PageRouteBuilder<void>(
@@ -119,7 +129,7 @@ class _ProductStoriesState extends State<ProductStories> {
               child: child,
               builder: (_, child) => ClipPath(
                 clipBehavior: a.isCompleted ? Clip.none : Clip.antiAlias,
-                clipper: _CircleClip(_centerOf(at.value), const Cubic(.3, 0, .2, 1).transform(a.value)),
+                clipper: _CircleClip(_centerOf(at.value), shown(a)),
                 child: child,
               ),
             ),
@@ -384,13 +394,12 @@ class _StoryViewerState extends State<StoryViewer> with SingleTickerProviderStat
 
   void _dragEnd(DragEndDetails d) {
     final close = _dy > 110 || (_dy > 30 && (d.primaryVelocity ?? 0) > 900);
-    setState(() => _dragging = false);
-    if (close) {
-      _close();
-    } else {
-      setState(() => _dy = 0);
-      _sync();
-    }
+    // حتى عند الإغلاق ترجع الصفحة لمكانها وهي تصغر، وإلا تختفي تحت الدائرة ولا توصل لها
+    setState(() {
+      _dragging = false;
+      _dy = 0;
+    });
+    close ? _close() : _sync();
   }
 
   static const _ink = Color(0xFF0F1111);
