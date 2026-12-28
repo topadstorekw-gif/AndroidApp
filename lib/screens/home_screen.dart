@@ -19,6 +19,7 @@ import '../widgets/category_tiles.dart';
 import '../widgets/common.dart';
 import '../widgets/deals_box.dart';
 import '../widgets/home_slider.dart';
+import '../widgets/product_stories.dart';
 import '../widgets/product_week.dart';
 import '../widgets/product_card.dart';
 import '../widgets/product_styles.dart';
@@ -117,6 +118,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   load: _load,
                   builder: (context, data, reload) {
                     final hero = data.home['hero'] is Map ? Map<String, dynamic>.from(data.home['hero'] as Map) : null;
+                    final stories = ProductStories.maybe(data.home['stories']);
                     final slider = HomeSlider.maybe(data.home['slider']);
                     final rawWeek = data.home['product_week']; // «منتج الأسبوع» من اللوحة
                     final weekCard = ProductWeekCard.maybe(rawWeek);
@@ -139,6 +141,8 @@ class _HomeScreenState extends State<HomeScreen> {
                         ), // الأقسام اللي تحت تتحمل صورها قبل ما توصلها الشاشة
                         padding: EdgeInsets.only(bottom: 24 + MediaQuery.paddingOf(context).bottom),
                         children: [
+                          // ستوري المنتجات تحت البحث (لوحة التحكم ← التطبيق: تحكم وإحصاءات)
+                          if (stories != null) KeyedSubtree(key: const ValueKey('stories'), child: stories),
                           // شريط الشحن (تشغيل/إيقاف من لوحة التحكم ← واجهة المتجر)
                           ValueListenableBuilder<bool>(
                             valueListenable: ShipBar.enabled,

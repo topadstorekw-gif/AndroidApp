@@ -1,0 +1,710 @@
+import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../core/cart.dart';
+import '../core/config.dart';
+import '../core/i18n.dart';
+import '../core/models.dart';
+import '../core/theme.dart';
+import '../core/touch_feel.dart';
+import '../screens/product_screen.dart';
+import 'common.dart';
+
+/// «ستوري المنتجات» تحت البحث في الرئيسية (1.0.13، اعتمد المالك تصميمه): دوائر بصور منتجات يختارها ويرتبها من
+/// لوحة التحكم ← التطبيق: تحكم وإحصاءات (/api/home ← stories {seconds, products[]}؛ بدونه لا يظهر شيء).
+/// الضغط على الدائرة يفتح المنتج بملء الشاشة: السعر و«أضف للسلة» و«رؤية المنتج بالكامل»، وينتقل للتالي لحاله.
+class ProductStories extends StatefulWidget {
+  const ProductStories({super.key, required this.items, this.seconds = 6});
+
+  final List<StoryItem> items;
+  final int seconds;
+
+  /// null إذا موقف من اللوحة أو خادم قديم
+  static Widget? maybe(Object? raw) {
+    if (raw is! Map) return null;
+    final items = [for (final j in toList(raw['products'])) StoryItem(j)]
+        .where((s) => s.product.slug.isNotEmpty)
+        .toList();
+    if (items.isEmpty) return null;
+    final s = toI(raw['seconds']);
+    return ProductStories(items: items, seconds: s <= 0 ? 6 : s.clamp(3, 15));
+  }
+
+  @override
+  State<ProductStories> createState() => _ProductStoriesState();
+}
+
+class StoryItem {
+  StoryItem(Map<String, dynamic> j) : product = Product.fromJson(j), thumb = toS(j['thumb']);
+
+  final Product product;
+
+  /// النسخة الصغيرة من الصورة للدائرة (فاضية = الصورة نفسها)
+  final String thumb;
+}
+
+/// خلفية الدوائر = آخر لون في رأس الرئيسية فوقها
+Color get _railColor => AppColors.dark ? AppColors.page : const Color(0xFFEEF0F2);
+
+class _ProductStoriesState extends State<ProductStories> {
+  static const _seenKey = 'stories_seen_v1';
+  static const _item = 76.0, _gap = 12.0, _side = 14.0, _top = 12.0, _ring = 72.0;
+
+  final _scroll = ScrollController();
+  final _seen = <int>{};
+  int? _down;
+
+  @override
+  void initState() {
+    super.initState();
+    SharedPreferences.getInstance()
+        .then((p) {
+          final ids = (p.getStringList(_seenKey) ?? const []).map(int.tryParse).nonNulls;
+          if (mounted) setState(() => _seen.addAll(ids));
+        })
+        .catchError((_) {});
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  /// يظهر في العارض الآن: حلقته تصير رمادية، والصف يتحرك حتى تبقى دائرته ظاهرة (الإغلاق يرجع لها)
+  void _shown(int i) {
+    if (!mounted || i >= widget.items.length) return;
+    if (_seen.add(widget.items[i].product.id)) {
+      setState(() {});
+      final now = {for (final s in widget.items) s.product.id};
+      SharedPreferences.getInstance()
+          .then((p) => p.setStringList(_seenKey, [for (final id in _seen.where(now.contains)) '$id']))
+          .catchError((_) => false);
+    }
+    if (!_scroll.hasClients) return;
+    final p = _scroll.position;
+    final start = _side + i * (_item + _gap);
+    final to = p.pixels.clamp(start + _item + _side - p.viewportDimension, math.max(start - _side, 0.0));
+    final safe = to.clamp(p.minScrollExtent, p.maxScrollExtent).toDouble();
+    if (safe != p.pixels) _scroll.jumpTo(safe);
+  }
+
+  /// وسط الدائرة على الشاشة: منها يكبر العارض وإليها يرجع
+  Offset? _centerOf(int i) {
+    final box = mounted ? context.findRenderObject() : null;
+    if (box is! RenderBox || !box.attached) return null;
+    final x = _side + i * (_item + _gap) + _item / 2 - (_scroll.hasClients ? _scroll.offset : 0);
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    return box.localToGlobal(Offset(rtl ? box.size.width - x : x, _top + _ring / 2));
+  }
+
+  void _open(int i) {
+    final still = MediaQuery.disableAnimationsOf(context);
+    final at = ValueNotifier(i);
+    Navigator.of(context)
+        .push(
+          PageRouteBuilder<void>(
+            opaque: false, // الرئيسية تبان خلفه أثناء السحب للإغلاق
+            transitionDuration: still ? Duration.zero : const Duration(milliseconds: 380),
+            reverseTransitionDuration: still ? Duration.zero : const Duration(milliseconds: 340),
+            pageBuilder: (_, _, _) =>
+                StoryViewer(items: widget.items, at: at, seconds: widget.seconds, onShown: _shown),
+            transitionsBuilder: (_, a, _, child) => AnimatedBuilder(
+              animation: a,
+              child: child,
+              builder: (_, child) => ClipPath(
+                clipBehavior: a.isCompleted ? Clip.none : Clip.antiAlias,
+                clipper: _CircleClip(_centerOf(at.value), const Cubic(.3, 0, .2, 1).transform(a.value)),
+                child: child,
+              ),
+            ),
+          ),
+        )
+        .whenComplete(() => Future<void>.delayed(const Duration(seconds: 1), at.dispose));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.2,
+      child: Builder(
+        builder: (context) {
+          final text = (MediaQuery.textScalerOf(context).scale(13) * 1.35 * 2).ceilToDouble();
+          return Container(
+            color: _railColor,
+            height: _top + _ring + 6 + text + 10,
+            child: ListView.separated(
+              controller: _scroll,
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.fromLTRB(_side, _top, _side, 10),
+              itemCount: widget.items.length,
+              separatorBuilder: (_, _) => const SizedBox(width: _gap),
+              itemBuilder: (context, i) => CalmTap(child: _circle(i, text)),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _circle(int i, double textHeight) {
+    final s = widget.items[i];
+    final seen = _seen.contains(s.product.id);
+    return Semantics(
+      button: true,
+      label: s.product.name,
+      excludeSemantics: true,
+      onTap: () => _open(i),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapDown: (_) {
+          preloadImage(context, s.product.image);
+          setState(() => _down = i);
+        },
+        onTapUp: (_) => setState(() => _down = null),
+        onTapCancel: () => setState(() => _down = null),
+        onTap: () => _open(i),
+        child: SizedBox(
+          width: _item,
+          child: Column(
+            children: [
+              AnimatedScale(
+                scale: _down == i ? 0.94 : 1,
+                duration: const Duration(milliseconds: 160),
+                child: Container(
+                  width: _ring,
+                  height: _ring,
+                  padding: EdgeInsets.all(seen ? 2 : 3),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: seen ? (AppColors.dark ? const Color(0xFF3A4450) : const Color(0xFFCDD2D6)) : null,
+                    gradient: seen
+                        ? null
+                        : const SweepGradient(
+                            colors: [Color(0xFFFFC107), Color(0xFFFF9900), Color(0xFFFF5A3C), Color(0xFFFFC107)],
+                            transform: GradientRotation(2.1),
+                          ),
+                  ),
+                  child: Container(
+                    padding: const EdgeInsets.all(7),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: Colors.white, // صور المنتجات على أبيض حتى في الليلي
+                      border: Border.all(color: _railColor, width: 3),
+                    ),
+                    child: ClipOval(child: NetImage(s.thumb.isEmpty ? s.product.image : s.thumb)),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 6),
+              SizedBox(
+                height: textHeight,
+                child: Text(
+                  s.product.name,
+                  maxLines: 2,
+                  textAlign: TextAlign.center,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13,
+                    height: 1.35,
+                    fontWeight: seen ? FontWeight.w500 : FontWeight.w600,
+                    color: seen ? AppColors.muted : AppColors.text,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CircleClip extends CustomClipper<Path> {
+  const _CircleClip(this.center, this.t);
+
+  final Offset? center;
+  final double t;
+
+  @override
+  Path getClip(Size size) {
+    final c = center ?? Offset(size.width / 2, size.height * .2);
+    final far = Offset(math.max(c.dx, size.width - c.dx), math.max(c.dy, size.height - c.dy)).distance;
+    return Path()..addOval(Rect.fromCircle(center: c, radius: far * t));
+  }
+
+  @override
+  bool shouldReclip(_CircleClip old) => old.center != center || old.t != t;
+}
+
+/// العارض بملء الشاشة. فاتح دائماً (حتى في الليلي) لأن صور المنتجات خلفيتها بيضاء.
+class StoryViewer extends StatefulWidget {
+  const StoryViewer({super.key, required this.items, required this.at, required this.seconds, required this.onShown});
+
+  final List<StoryItem> items;
+  final ValueNotifier<int> at;
+  final int seconds;
+  final ValueChanged<int> onShown;
+
+  @override
+  State<StoryViewer> createState() => _StoryViewerState();
+}
+
+enum _Add { idle, done, full }
+
+class _StoryViewerState extends State<StoryViewer> with SingleTickerProviderStateMixin {
+  // preserve: «تقليل الحركة» في الجوال يسرّع المؤقتات العادية فيقلب المنتجات بسرعة
+  late final _time = AnimationController(
+    vsync: this,
+    duration: Duration(seconds: widget.seconds),
+    animationBehavior: AnimationBehavior.preserve,
+  );
+  late final AppLifecycleListener _life;
+  Animation<double>? _route;
+  Timer? _wait;
+  int _fingers = 0;
+  bool _away = false, _hidden = false, _dragging = false, _reader = false;
+  double _dy = 0;
+  _Add _add = _Add.idle;
+
+  int get _i => widget.at.value;
+  Product get _p => widget.items[_i].product;
+
+  @override
+  void initState() {
+    super.initState();
+    _time.addStatusListener((s) {
+      if (s == AnimationStatus.completed) _go(1);
+    });
+    _life = AppLifecycleListener(
+      onHide: () => _pause(() => _hidden = true),
+      onShow: () => _pause(() => _hidden = false),
+    );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _shown();
+    });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // قارئ الشاشة: لا انتقال تلقائي، العميل ينتقل بنفسه
+    _reader = MediaQuery.accessibleNavigationOf(context);
+    final a = ModalRoute.of(context)?.animation;
+    if (a != _route) {
+      _route?.removeStatusListener(_onRoute);
+      _route = a?..addStatusListener(_onRoute);
+    }
+    _sync();
+  }
+
+  void _onRoute(AnimationStatus _) => _sync();
+
+  @override
+  void dispose() {
+    _route?.removeStatusListener(_onRoute);
+    _wait?.cancel();
+    _life.dispose();
+    _time.dispose();
+    super.dispose();
+  }
+
+  void _pause(VoidCallback change) {
+    change();
+    _sync();
+  }
+
+  /// الوقت يمشي فقط والعارض ظاهر كامل وبدون إصبع عليه
+  void _sync() {
+    if (!mounted) return;
+    final run =
+        (_route?.isCompleted ?? true) && _fingers == 0 && !_away && !_hidden && !_dragging && !_reader && _wait == null;
+    if (run == _time.isAnimating) return;
+    run ? _time.forward() : _time.stop();
+  }
+
+  void _shown() {
+    widget.onShown(_i);
+    if (_i + 1 < widget.items.length) preloadImage(context, widget.items[_i + 1].product.image);
+  }
+
+  void _go(int d) {
+    if (!mounted || ModalRoute.of(context)?.isCurrent == false) return;
+    final to = _i + d;
+    if (to >= widget.items.length) {
+      _close();
+      return;
+    }
+    _wait?.cancel();
+    _wait = null;
+    _time.stop();
+    _time.value = 0;
+    setState(() {
+      widget.at.value = math.max(to, 0);
+      _add = _Add.idle;
+    });
+    _shown();
+    _sync();
+  }
+
+  void _close() {
+    if (ModalRoute.of(context)?.isCurrent ?? false) Navigator.of(context).pop();
+  }
+
+  void _addToCart() {
+    if (_wait != null) return; // ضغطتين سريعتين = قطعة وحدة
+    final ok = context.read<Cart>().add(_p, 1) > 0;
+    if (ok) HapticFeedback.lightImpact();
+    setState(() => _add = ok ? _Add.done : _Add.full);
+    _wait = Timer(const Duration(milliseconds: 1500), () {
+      _wait = null;
+      if (mounted) setState(() => _add = _Add.idle);
+      _sync();
+    });
+    _sync();
+  }
+
+  Future<void> _openProduct() async {
+    _pause(() => _away = true);
+    final p = _p;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ProductScreen(slug: p.slug, preview: p),
+      ),
+    );
+    if (mounted) _pause(() => _away = false);
+  }
+
+  void _dragEnd(DragEndDetails d) {
+    final close = _dy > 110 || (_dy > 30 && (d.primaryVelocity ?? 0) > 900);
+    setState(() => _dragging = false);
+    if (close) {
+      _close();
+    } else {
+      setState(() => _dy = 0);
+      _sync();
+    }
+  }
+
+  static const _ink = Color(0xFF0F1111);
+
+  @override
+  Widget build(BuildContext context) {
+    final still = MediaQuery.disableAnimationsOf(context);
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.dark,
+      child: MediaQuery.withClampedTextScaling(
+        maxScaleFactor: 1.2,
+        child: TweenAnimationBuilder<double>(
+          tween: Tween(end: _dy),
+          duration: _dragging || still ? Duration.zero : const Duration(milliseconds: 220),
+          curve: Curves.easeOut,
+          builder: (_, y, child) => Transform.translate(
+            offset: Offset(0, y),
+            child: Transform.scale(
+              scale: 1 - math.min(y, 400) / 2600,
+              child: ClipRRect(borderRadius: BorderRadius.circular(math.min(y * 1.5, 28)), child: child),
+            ),
+          ),
+          child: Listener(
+            onPointerDown: (_) => _pause(() => _fingers++),
+            onPointerUp: (_) => _pause(() => _fingers = math.max(0, _fingers - 1)),
+            onPointerCancel: (_) => _pause(() => _fingers = math.max(0, _fingers - 1)),
+            child: GestureDetector(
+              onVerticalDragStart: (_) => setState(() => _dragging = true),
+              onVerticalDragUpdate: (d) => setState(() => _dy = math.max(0, _dy + d.delta.dy)),
+              onVerticalDragEnd: _dragEnd,
+              onVerticalDragCancel: () {
+                if (!_dragging || !mounted) return;
+                setState(() {
+                  _dragging = false;
+                  _dy = 0;
+                });
+                _sync();
+              },
+              child: Material(
+                color: Color.alphaBlend(_shade, Colors.white),
+                child: DefaultTextStyle.merge(
+                  style: const TextStyle(color: _ink),
+                  child: SafeArea(child: LayoutBuilder(builder: (context, c) => _body(c.biggest, still))),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// لون الأطراف (فوق الأبيض)
+  static const _shade = Color(0x14131921);
+
+  Widget _body(Size size, bool still) {
+    final side = size.width > size.height; // الجوال بالعرض والآيباد بالعرض: الصورة بجانب الكرت
+    final card = Center(
+      heightFactor: 1,
+      child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 560), child: _card()),
+    );
+    Widget half(Widget start, Widget end) => Row(
+      children: [
+        Expanded(child: start),
+        Expanded(child: end),
+      ],
+    );
+    Widget area(Widget child) => side ? half(child, const SizedBox.shrink()) : child;
+    return Column(
+      children: [
+        _head(),
+        Expanded(
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              const ColoredBox(color: Colors.white),
+              area(_photo(still, size)),
+              // التدرّج فوق الصورة أيضاً، فلا يبان مربع خلفيتها البيضاء
+              const IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [_shade, Color(0x00131921), Color(0x00131921), _shade],
+                      stops: [0, .3, .65, 1],
+                    ),
+                  ),
+                ),
+              ),
+              // بالعربي: اليسار التالي واليمين السابق (وبالإنجليزي العكس)
+              area(half(_tap(tr('السابق'), -1), _tap(tr('التالي'), 1))),
+              if (side) half(const SizedBox.shrink(), Center(child: SingleChildScrollView(child: card))),
+            ],
+          ),
+        ),
+        if (!side) card,
+      ],
+    );
+  }
+
+  Widget _tap(String label, int d) => Semantics(
+    button: true,
+    label: label,
+    // الضغط المطوّل يوقف فقط ولا ينتقل
+    child: GestureDetector(behavior: HitTestBehavior.opaque, onLongPress: () {}, onTap: () => _go(d)),
+  );
+
+  Widget _head() => Column(
+    children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(12, 14, 12, 0),
+        child: AnimatedBuilder(
+          animation: _time,
+          builder: (_, _) => Row(
+            children: [
+              for (var k = 0; k < widget.items.length; k++) ...[
+                if (k > 0) const SizedBox(width: 4),
+                Expanded(
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(2),
+                    child: Container(
+                      height: 3,
+                      color: const Color(0x260F1111),
+                      alignment: AlignmentDirectional.centerStart,
+                      child: FractionallySizedBox(
+                        widthFactor: k < _i ? 1 : (k == _i ? _time.value : 0),
+                        child: const ColoredBox(color: Color(0xFFFF9900), child: SizedBox.expand()),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
+        child: Row(
+          children: [
+            ClipOval(child: Image.asset('assets/logo.png', width: 36, height: 36)),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                L.en ? 'King Future' : AppConfig.appName,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+              ),
+            ),
+            Semantics(
+              button: true,
+              label: tr('إغلاق'),
+              child: Material(
+                color: const Color(0x0F0F1111),
+                shape: const CircleBorder(),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: _close,
+                  child: const SizedBox.square(dimension: 44, child: Icon(Icons.close_rounded, color: _ink, size: 24)),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ],
+  );
+
+  Widget _photo(bool still, Size size) => Padding(
+    padding: const EdgeInsets.fromLTRB(20, 6, 20, 10),
+    child: Center(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: size.shortestSide >= 600 ? 560 : 380),
+        child: TweenAnimationBuilder<double>(
+          key: ValueKey(_i),
+          tween: Tween(begin: still ? 1 : 0, end: 1),
+          duration: const Duration(milliseconds: 320),
+          curve: Curves.easeOutCubic,
+          builder: (_, v, child) => Opacity(
+            opacity: v,
+            child: Transform.scale(scale: .94 + .06 * v, child: child),
+          ),
+          child: Semantics(
+            image: true,
+            label: _p.name,
+            child: SizedBox.expand(child: NetImage(_p.image)),
+          ),
+        ),
+      ),
+    ),
+  );
+
+  Widget _card() {
+    final p = _p;
+    return Container(
+      margin: const EdgeInsets.fromLTRB(12, 0, 12, 14),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: const Color(0xFFE3E6E6)),
+        boxShadow: const [BoxShadow(color: Color(0x1F0F1111), blurRadius: 26, offset: Offset(0, 8))],
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // سطران محجوزان دائماً حتى لا يقفز الكرت بين المنتجات
+          ConstrainedBox(
+            constraints: BoxConstraints(minHeight: MediaQuery.textScalerOf(context).scale(16.5) * 1.45 * 2),
+            child: Text(
+              p.name,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w700, height: 1.45),
+            ),
+          ),
+          const SizedBox(height: 8),
+          SizedBox(
+            height: MediaQuery.textScalerOf(context).scale(30),
+            child: Row(
+              children: [
+                Expanded(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Row(
+                      children: [
+                        Text(kwd(p.price), style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800)),
+                        if (p.onSale) ...[
+                          const SizedBox(width: 9),
+                          Text(
+                            kwd(p.old!),
+                            style: const TextStyle(
+                              fontSize: 14,
+                              color: Color(0xFF62686A),
+                              decoration: TextDecoration.lineThrough,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+                if (p.discountPercent > 0) ...[
+                  const SizedBox(width: 9),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                    decoration: BoxDecoration(color: const Color(0xFFCC0C39), borderRadius: BorderRadius.circular(20)),
+                    child: Text(
+                      tr('خصم {0}%', ['${p.discountPercent}']),
+                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Colors.white),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+          switch (_add) {
+            _Add.idle => AmazonButton(
+              label: tr(p.isPreorder ? 'احجز الآن' : 'أضف للسلة'),
+              icon: Icons.shopping_cart_outlined,
+              onTap: _addToCart,
+            ),
+            _Add.done => _state(tr('تمت الإضافة'), Icons.check_rounded, const Color(0xFF067D62)),
+            _Add.full => _state(tr('لا توجد كمية إضافية متوفرة'), Icons.info_outline_rounded, const Color(0xFF5A6169)),
+          },
+          const SizedBox(height: 9),
+          Material(
+            color: Colors.white,
+            shape: const StadiumBorder(side: BorderSide(color: Color(0xFFD5D9D9))),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: _openProduct,
+              child: SizedBox(
+                height: 50,
+                child: Center(
+                  child: Text(
+                    tr('رؤية المنتج بالكامل'),
+                    maxLines: 1,
+                    style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, height: 1.2, color: _ink),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// مكان زر السلة لثانية ونصف بعد الضغط
+  Widget _state(String text, IconData icon, Color color) => Semantics(
+    liveRegion: true,
+    child: Container(
+      height: 50,
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(25)),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(icon, size: 21, color: Colors.white),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Text(
+              text,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, height: 1.2, color: Colors.white),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}

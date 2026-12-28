@@ -660,4 +660,8 @@ const Map<String, String> enStrings = {
   'الصورة السابقة': 'Previous photo',
   'تفاصيل المنتج': 'Product details',
   'عرض أقل': 'Show less',
+  'السابق': 'Previous',
+  'التالي': 'Next',
+  'تمت الإضافة': 'Added',
+  'رؤية المنتج بالكامل': 'View full product',
 };
