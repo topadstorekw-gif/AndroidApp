@@ -134,7 +134,7 @@ class _ProductStoriesState extends State<ProductStories> {
       maxScaleFactor: 1.2,
       child: Builder(
         builder: (context) {
-          final text = (MediaQuery.textScalerOf(context).scale(13) * 1.35 * 2).ceilToDouble();
+          final text = (MediaQuery.textScalerOf(context).scale(13) * 1.35).ceilToDouble();
           return Container(
             color: _railColor,
             height: _top + _ring + 6 + text + 10,
@@ -206,9 +206,11 @@ class _ProductStoriesState extends State<ProductStories> {
                 height: textHeight,
                 child: Text(
                   s.product.name,
-                  maxLines: 2,
+                  // سطر واحد بالكلمات الكاملة التي تدخل فيه، بدون نقط (طلب المالك): يلتف عند الكلمة ويظهر أول سطر فقط
+                  maxLines: 1,
+                  softWrap: true,
                   textAlign: TextAlign.center,
-                  overflow: TextOverflow.ellipsis,
+                  overflow: TextOverflow.clip,
                   style: TextStyle(
                     fontSize: 13,
                     height: 1.35,
