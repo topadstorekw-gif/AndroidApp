@@ -255,7 +255,7 @@ void main() {
       expect(_ctrl(t).viewportFraction, 1);
       expect(_dot(t), -1);
       await _slider(t, _data(['a', 'b'], autoplay: true));
-      expect(_ctrl(t).viewportFraction, 0.92);
+      expect(_ctrl(t).viewportFraction, 1);
       expect(_center(t), 'a');
       expect(_dot(t), 0);
       await _wait(t, 5);
@@ -293,7 +293,7 @@ void main() {
       for (final fx in ['cube', 'cards', 'fade', 'zoom', 'parallax', 'slide', 'غير معروفة']) {
         await _slider(t, _data(['a', 'b', 'c'], effect: fx));
         expect(_center(t), 'b', reason: fx);
-        expect(_ctrl(t).viewportFraction, fx == 'cube' || fx == 'fade' ? 1 : 0.92, reason: fx);
+        expect(_ctrl(t).viewportFraction, 1, reason: fx);
       }
       expect(t.takeException(), isNull);
     });
@@ -344,7 +344,7 @@ void main() {
 
     testWidgets('إيقاف الحركة من الجهاز = انزلاق عادي بدون تشغيل تلقائي', (t) async {
       expect(await half(t, still: true), isEmpty);
-      expect(_ctrl(t).viewportFraction, 0.92);
+      expect(_ctrl(t).viewportFraction, 1);
       await _slider(t, _data(['a', 'b'], effect: 'fade', autoplay: true, interval: 3), still: true);
       final at = _ctrl(t).page;
       await _wait(t, 7);
@@ -365,6 +365,26 @@ void main() {
         }
       }
     });
+  });
+
+  testWidgets('السلايدر واقف: صورة وحدة فقط بهامش 12، ولا يبان طرف المجاورة', (t) async {
+    for (final lang in ['ar', 'en']) {
+      L.en = lang == 'en';
+      for (final size in const [Size(320, 640), Size(440, 956), Size(852, 393), Size(820, 1180), Size(1280, 800)]) {
+        for (final fx in ['slide', 'fade', 'zoom', 'parallax', 'cube', 'cards']) {
+          await _slider(t, _data(['a', 'b', 'c'], effect: fx), size: size);
+          for (var i = 0; i < 3; i++) {
+            final pics = find.byType(ClipRRect).evaluate().map((e) => t.getRect(find.byWidget(e.widget)));
+            final seen = pics.where((r) => r.right > 0 && r.left < size.width).toList();
+            expect(seen, hasLength(1), reason: '$lang $fx $size');
+            expect(seen.single.left, closeTo(12, 0.01), reason: '$lang $fx $size');
+            expect(size.width - seen.single.right, closeTo(12, 0.01), reason: '$lang $fx $size');
+            await _next(t);
+          }
+        }
+      }
+    }
+    expect(t.takeException(), isNull);
   });
 
   testWidgets('السلايدر بدون ظل، حتى لو أرسله الخادم', (t) async {

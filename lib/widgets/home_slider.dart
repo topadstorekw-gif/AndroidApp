@@ -37,7 +37,6 @@ class _HomeSliderState extends State<HomeSlider> {
 
   List<Map<String, dynamic>> _slides = const [];
   PageController? _pages;
-  double _fraction = 1;
   Timer? _timer;
   int _every = 0; // ثواني التشغيل التلقائي (0 = موقف)
   int _index = 0;
@@ -73,13 +72,11 @@ class _HomeSliderState extends State<HomeSlider> {
         i = at >= 0 ? at : i.clamp(0, n - 1);
       }
     }
-    // 0.92: الشريحة التالية يبان طرفها من الجانب (التلاشي والمكعب مكانهم ثابت، فبعرض الشاشة)
-    final fraction = n > 1 && _effect != 'fade' && _effect != 'cube' ? 0.92 : 1.0;
-    if (_pages == null || fraction != _fraction || n != _slides.length || i != _index) {
+    // كل شريحة بعرض الشاشة: أطراف الصور المجاورة لا تبان (طلب المالك 28 ديسمبر)
+    if (_pages == null || n != _slides.length || i != _index) {
       final old = _pages;
       if (old != null) WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
-      _fraction = fraction;
-      _pages = PageController(initialPage: n > 1 ? _base * n + i : 0, viewportFraction: fraction, keepPage: false);
+      _pages = PageController(initialPage: n > 1 ? _base * n + i : 0, keepPage: false);
     }
     _slides = slides;
     _index = i;
@@ -92,7 +89,7 @@ class _HomeSliderState extends State<HomeSlider> {
     }
   }
 
-  /// صورة الشريحة التالية والسابقة تتحمل قبل الحركة: التلاشي والمكعب بعرض الشاشة فلا تُبنى جارتها قبلها وتظهر رمادية
+  /// صورة الشريحة التالية والسابقة تتحمل قبل الحركة: الشريحة بعرض الشاشة فلا تُبنى جارتها قبلها وتظهر رمادية
   void _preload() {
     final n = _slides.length;
     if (n < 2) return;
@@ -149,7 +146,7 @@ class _HomeSliderState extends State<HomeSlider> {
           child: Opacity(opacity: 1 - a, child: card(pic)),
         );
       case 'cards':
-        // المجاورة أصغر وأبهت، وطرفها القريب ثابت حتى يبان من الجانب
+        // المجاورة أصغر وأبهت، وطرفها القريب ثابت أثناء السحب
         return Transform.scale(
           scale: 1 - a * 0.16,
           alignment: Alignment(p > 0 ? -1 : 1, 0),
@@ -227,8 +224,8 @@ class _HomeSliderState extends State<HomeSlider> {
   Widget build(BuildContext context) {
     final w = MediaQuery.sizeOf(context).width;
     final n = _slides.length;
-    final pad = _fraction < 1 ? 5.0 : 12.0;
-    final slideW = w * _fraction - pad * 2;
+    const pad = 12.0; // نفس هامش بقية الأقسام
+    final slideW = w - pad * 2;
     return Column(
       children: [
         SizedBox(
