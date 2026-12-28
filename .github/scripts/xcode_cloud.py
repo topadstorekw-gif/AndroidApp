@@ -1,6 +1,7 @@
-"""Xcode Cloud: عرض آخر البناءات، أو تشغيل بناء واحد على main (يرفع على TestFlight).
+"""Xcode Cloud: عرض آخر البناءات، أو تشغيل بناء واحد على main، أو إضافة آخر نسخة لمجموعة TestFlight الداخلية
+(نسخ Xcode Cloud لا تنضاف لها تلقائياً).
 لا يطبع أي بيانات حساب في السجل (المستودع عام): أرقام وحالات فقط.
-الاستخدام: python xcode_cloud.py status|build
+الاستخدام: python xcode_cloud.py status|build|testflight
 المتغيرات: ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_PATH, APP_ID
 """
 import json, os, sys, time
@@ -30,7 +31,7 @@ def call(method, path, body=None):
     r = requests.request(method, B + path, headers=H, data=json.dumps(body) if body else None, timeout=60)
     if r.status_code >= 400:
         try:
-            errs = [(e.get('code'), e.get('title')) for e in r.json().get('errors', [])]
+            errs = [(e.get('code'), e.get('title'), e.get('detail')) for e in r.json().get('errors', [])]
         except ValueError:
             errs = []
         stop(f'{method} {path.split("?")[0]} -> {r.status_code} {errs}')
@@ -38,8 +39,8 @@ def call(method, path, body=None):
 
 
 mode = sys.argv[1]
-if mode not in ('status', 'build'):
-    stop('mode must be status or build')
+if mode not in ('status', 'build', 'testflight'):
+    stop('mode must be status, build or testflight')
 app = os.environ['APP_ID']
 
 product = call('GET', f'/apps/{app}/ciProduct').get('data') or stop('Xcode Cloud is not set up for this app')
@@ -66,6 +67,18 @@ for n, g in enumerate(groups, 1):
           '| builds:', [x['attributes'].get('version') for x in has])
 
 if mode == 'status':
+    sys.exit(0)
+
+if mode == 'testflight':
+    if not builds['data'] or builds['data'][0]['attributes'].get('processingState') != 'VALID':
+        stop('the newest build is not ready yet')
+    new = builds['data'][0]
+    inner = [g for g in groups if g['attributes'].get('isInternalGroup')]
+    if len(inner) != 1:
+        stop(f'expected one internal group, found {len(inner)}')
+    call('POST', f'/betaGroups/{inner[0]["id"]}/relationships/builds', {'data': [{'type': 'builds', 'id': new['id']}]})
+    d = call('GET', f'/builds/{new["id"]}/buildBetaDetail')['data']['attributes']
+    print('added build', new['attributes'].get('version'), 'to the internal group; state:', d.get('internalBuildState'))
     sys.exit(0)
 
 if any(r['attributes'].get('executionProgress') != 'COMPLETE' for r in runs):

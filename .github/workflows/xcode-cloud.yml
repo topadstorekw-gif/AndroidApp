@@ -1,15 +1,15 @@
 # تشغيل بناء Xcode Cloud (أجهزة أبل) من GitHub بدون ماك: لا يبني هنا، فقط يطلب من أبل
-# يدوي فقط، وبطلب المالك: status = قراءة فقط، build = بناء واحد من main يُرفع على TestFlight
+# يدوي فقط، وبطلب المالك: status = قراءة فقط، build = بناء واحد من main، testflight = يضيف آخر نسخة جاهزة لمجموعة TestFlight الداخلية
 name: Xcode Cloud
 
 on:
   workflow_dispatch:
     inputs:
       mode:
-        description: 'status أو build'
+        description: 'status أو build أو testflight'
         type: choice
         default: status
-        options: [status, build]
+        options: [status, build, testflight]
 
 permissions:
   contents: read
