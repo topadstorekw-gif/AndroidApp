@@ -7,6 +7,13 @@
 
 ### المشاكل والإصلاحات
 
+- **بناء الآيفون على أجهزة أبل (Xcode Cloud) بدل أجهزة GitHub** (طلب المالك، نسخة 1.0.13 بناء 4)
+  - المشكلة: رفع TestFlight من GitHub يفشل «The job was not acquired by Runner» لأن ما فيه جهاز ماك متاح.
+  - الطريقة: `ios/ci_scripts/ci_post_clone.sh` يحمّل Flutter ويجهّز المشروع، و`Package.resolved` محفوظ في المستودع (أبل لا تحل المكتبات لحالها)، والـ workflow في Xcode Cloud اسمه Default ويدوي فقط. و`xcode-cloud.yml` ‏(status للقراءة، build يشغّل بناء واحد من main) يغني عن فتح الماك.
+  - القاعدة: build بطلب المالك فقط، وبعد analyze وtest. إذا تغيّرت مكتبات الآيفون (إضافات Flutter الأصلية أو نسخة Flutter) لازم `Package.resolved` جديد من الماك في المكانين، ونسخة Flutter في ci_post_clone.sh تطابق testflight.yml. رقم البناء تعطيه أبل (4 ثم 5…) لا pubspec، وهو المطلوب في `asc-release.yml`.
+  - ملاحظة: أول ثلاثة بناءات فشلت لأنها كانت على فرع قديم (beauty-preview) لا على main؛ الفرع حذفه المالك.
+  - الملفات: ios/ci_scripts/ci_post_clone.sh، ios/Runner.xcworkspace و ios/Runner.xcodeproj/project.xcworkspace ‏(xcshareddata/swiftpm/Package.resolved)، .github/workflows/xcode-cloud.yml، .github/scripts/xcode_cloud.py
+
 - **ستوري المنتجات تحت البحث** (طلب المالك واعتمد تصميمه، 1.0.13+89)
   - الطلب: دوائر بصور المنتجات مثل ستوري انستجرام، والضغط يفتح المنتج بملء الشاشة: اسم وسعر وإضافة للسلة و«رؤية المنتج بالكامل»، والتحكم من اللوحة.
   - الطريقة: `/api/home ← stories {seconds, products[]}` (بدونه لا يظهر شيء). الصف أول الرئيسية، والعارض route شفاف يكبر من الدائرة ويرجع لها. اليسار التالي واليمين السابق (وبالإنجليزي العكس)، والإصبع يوقف الوقت، والسحب لتحت يغلق. المشاهد يُحفظ في stories_seen_v1.
