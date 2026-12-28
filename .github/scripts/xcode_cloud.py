@@ -54,6 +54,16 @@ versions = {i['id']: i['attributes'].get('version') for i in builds.get('include
 for b in builds['data']:
     rel = (b['relationships'].get('preReleaseVersion') or {}).get('data') or {}
     print('testflight', versions.get(rel.get('id')), f"({b['attributes'].get('version')})", b['attributes'].get('processingState'))
+    d = call('GET', f'/builds/{b["id"]}/buildBetaDetail')['data']['attributes']
+    print('   internal:', d.get('internalBuildState'), '| external:', d.get('externalBuildState'),
+          '| audience:', b['attributes'].get('buildAudienceType'), '| encryption:', b['attributes'].get('usesNonExemptEncryption'))
+
+groups = call('GET', f'/apps/{app}/betaGroups?limit=20')['data']
+for n, g in enumerate(groups, 1):
+    a = g['attributes']
+    has = call('GET', f'/betaGroups/{g["id"]}/builds?limit=20')['data']
+    print('group', n, 'internal:', a.get('isInternalGroup'), '| all builds:', a.get('hasAccessToAllBuilds'),
+          '| builds:', [x['attributes'].get('version') for x in has])
 
 if mode == 'status':
     sys.exit(0)
