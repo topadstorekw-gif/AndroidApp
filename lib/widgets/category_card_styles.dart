@@ -37,6 +37,7 @@ class StyledCategoryCard extends StatelessWidget {
     required this.index,
     required this.width,
     required this.wide,
+    this.nameLines = const [],
     required this.onOpen,
   });
 
@@ -46,7 +47,65 @@ class StyledCategoryCard extends StatelessWidget {
 
   /// لوحدها في السطر: كل الأقسام في صف واحد
   final bool wide;
+
+  /// أسطر اسم القسم (1 أو 2) لكل صف: الأكثر بين البطاقات المتجاورة، من [linesOf]
+  final List<int> nameLines;
   final ValueChanged<String> onOpen;
+
+  static bool _isBig(double width) => width >= 230;
+  static double _padOf(String style, bool big) => style == 'feature' && !big ? 9.0 : (big ? 14.0 : 10.0);
+  static double _gapOf(String style, bool big) => switch (style) {
+    'circles' => 8.0,
+    'feature' => big ? 8.0 : 6.0,
+    _ => big ? 12.0 : 9.0,
+  };
+  static TextStyle _nameStyle(String style, bool big) => TextStyle(
+    fontSize: style == 'feature' ? (big ? 12.5 : 11) : (big ? 13.5 : 12.5),
+    height: 1.3,
+    fontWeight: style == 'pastel' || style == 'circles' ? FontWeight.w700 : FontWeight.w600,
+  );
+
+  /// كم سطراً يحتاج اسم القسم في كل صف من البطاقة: سطر إذا اتسعت كل أسماء الصف، وإلا سطران
+  static List<int> linesOf(BuildContext context, Map<String, dynamic> card, double width, bool wide) {
+    final style = toS(card['style']);
+    // بطاقة التطبيق العادية (_Card في home_slider.dart): حشوة 12 وإطار 1، ومسافة 10
+    final classic = !categoryCardStyles.contains(style);
+    final big = !classic && _isBig(width);
+    final g = classic ? 10.0 : _gapOf(style, big);
+    final inner = width - (classic ? 13 : _padOf(style, big)) * 2;
+    var items = toList(card['items']).take(4).toList();
+    var rowW = inner;
+    var perRow = wide ? (classic ? 4 : math.max(1, items.length)) : 2;
+    if (style == 'feature') {
+      // الأولى كبيرة واسمها فوق الصورة، والباقي في سطر واحد
+      items = items.skip(1).toList();
+      if (wide) rowW = inner - g - (inner - g) * 0.45;
+      perRow = 3;
+    }
+    final text = DefaultTextStyle.of(context).style
+        .merge(_nameStyle(classic ? 'circles' : style, big)); // العادية: 12.5 بوزن 700
+    final lines = <int>[];
+    for (var i = 0; i < items.length; i += perRow) {
+      final row = items.sublist(i, math.min(i + perRow, items.length));
+      final per = classic ? perRow : row.length;
+      final tw = (rowW - g * (per - 1)) / per;
+      final fits = row.every((it) {
+        final p = TextPainter(
+          text: TextSpan(text: toS(it['name']), style: text),
+          textDirection: Directionality.of(context),
+          textScaler: MediaQuery.textScalerOf(context),
+          maxLines: 1,
+        )..layout();
+        // زايد شعرة (حتى 8%): _FitText يصغّره ويبقى سطراً. العادية لا تصغّر
+        final ok = p.width * (classic ? 1 : 0.92) <= tw - 1;
+        p.dispose();
+        return ok;
+      });
+      // قسم وحيد بعرض الشاشة: سطر يكفي دائماً
+      lines.add(fits || (!classic && wide && toList(card['items']).length == 1) ? 1 : 2);
+    }
+    return lines;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -54,8 +113,8 @@ class StyledCategoryCard extends StatelessWidget {
     final dark = AppColors.dark;
     final items = toList(card['items']).take(4).toList();
     final link = toS(card['link']);
-    final big = width >= 230;
-    final pad = style == 'feature' && !big ? 9.0 : (big ? 14.0 : 10.0);
+    final big = _isBig(width);
+    final pad = _padOf(style, big);
     final inner = width - pad * 2;
     final (tint, ink) = (dark ? _tintsNight : _tints)[index % 4];
 
@@ -188,7 +247,7 @@ class StyledCategoryCard extends StatelessWidget {
 
   /// 2×2 في البطاقة الضيقة وصف واحد في العريضة. القسم الوحيد (أو الثالث الفردي) يملأ سطره بدل فراغ بجانبه
   Widget _grid(String style, List<Map<String, dynamic>> items, double inner, bool big) {
-    final g = style == 'circles' ? 8.0 : (big ? 12.0 : 9.0);
+    final g = _gapOf(style, big);
     final perRow = wide ? math.max(1, items.length) : 2;
     final rows = [for (var i = 0; i < items.length; i += perRow) items.sublist(i, math.min(i + perRow, items.length))];
     // ارتفاع مربع الصورة: مربع في الوضع العادي، والعريض لا يطول أكثر من ربع البطاقة (أو 130 على الجوال)
@@ -198,7 +257,7 @@ class StyledCategoryCard extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (final (r, row) in rows.indexed) ...[
-          if (r > 0) const SizedBox(height: 8),
+          if (r > 0) SizedBox(height: style == 'circles' ? 8 : 12),
           if (style == 'circles')
             Expanded(
               child: Row(
@@ -209,7 +268,7 @@ class StyledCategoryCard extends StatelessWidget {
                     Expanded(
                       child: () {
                         final tw = (inner - g * (row.length - 1)) / row.length;
-                        return _circle(it, tw, math.min(tw, height(tw)) * 0.88, big);
+                        return _circle(it, tw, math.min(tw, height(tw)) * 0.88, big, r);
                       }(),
                     ),
                   ],
@@ -226,7 +285,7 @@ class StyledCategoryCard extends StatelessWidget {
                   Expanded(
                     child: () {
                       final tw = (inner - g * (row.length - 1)) / row.length;
-                      return _square(style, it, tw, height(tw), big);
+                      return _square(style, it, tw, height(tw), big, r);
                     }(),
                   ),
                 ],
@@ -237,17 +296,17 @@ class StyledCategoryCard extends StatelessWidget {
     );
   }
 
-  /// اسم القسم بمساحة سطرين ثابتة، حتى تبقى الصفوف متوازنة لو اسم التف
-  Widget _name(Map<String, dynamic> it, double tw, double fs, Color color, FontWeight weight) => _FitText(
+  /// اسم القسم بأسطر صفه ([nameLines])، حتى لا يبقى سطر فارغ تحت الأسماء القصيرة وتبقى الصفوف المتجاورة متوازنة
+  Widget _name(String style, Map<String, dynamic> it, double tw, bool big, int row) => _FitText(
     toS(it['name']),
     width: tw,
-    lines: wide && toList(card['items']).length == 1 ? 1 : 2, // لوحده بعرض الشاشة: سطر يكفي
+    lines: row < nameLines.length ? nameLines[row] : 2,
     minScale: 0.82,
     align: TextAlign.center,
-    style: TextStyle(fontSize: fs, height: 1.3, fontWeight: weight, color: color),
+    style: _nameStyle(style, big).copyWith(color: style == 'dark' ? const Color(0xFFE3E6E6) : AppColors.text),
   );
 
-  Widget _square(String style, Map<String, dynamic> it, double tw, double h, bool big) {
+  Widget _square(String style, Map<String, dynamic> it, double tw, double h, bool big, int row) {
     final dark = AppColors.dark;
     return _tapItem(
       it,
@@ -282,19 +341,13 @@ class StyledCategoryCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 6),
-          _name(
-            it,
-            tw,
-            style == 'feature' ? (big ? 12.5 : 11) : (big ? 13.5 : 12.5),
-            style == 'dark' ? const Color(0xFFE3E6E6) : AppColors.text,
-            style == 'pastel' ? FontWeight.w700 : FontWeight.w600,
-          ),
+          _name(style, it, tw, big, row),
         ],
       ),
     );
   }
 
-  Widget _circle(Map<String, dynamic> it, double tw, double d, bool big) => _tapItem(
+  Widget _circle(Map<String, dynamic> it, double tw, double d, bool big, int row) => _tapItem(
     it,
     radius: 12,
     child: Column(
@@ -322,7 +375,7 @@ class StyledCategoryCard extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 7),
-        _name(it, tw, big ? 13.5 : 12.5, AppColors.text, FontWeight.w700),
+        _name('circles', it, tw, big, row),
       ],
     ),
   );
@@ -388,7 +441,7 @@ class StyledCategoryCard extends StatelessWidget {
       children: [
         for (final (i, it) in rest.indexed) ...[
           if (i > 0) SizedBox(width: g),
-          Expanded(child: _square('feature', it, tw, th, big)),
+          Expanded(child: _square('feature', it, tw, th, big, 0)),
         ],
       ],
     );

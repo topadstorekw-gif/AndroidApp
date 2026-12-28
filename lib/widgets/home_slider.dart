@@ -300,7 +300,9 @@ class CategoryCardsRow extends StatelessWidget {
   const CategoryCardsRow({super.key, required this.cards, required this.tileBuilder});
 
   final List<Map<String, dynamic>> cards;
-  final Widget Function(Map<String, dynamic> item) tileBuilder;
+
+  /// بلاطة القسم، وأسطر اسمه (1 أو 2)
+  final Widget Function(Map<String, dynamic> item, int lines) tileBuilder;
 
   @override
   Widget build(BuildContext context) {
@@ -315,6 +317,21 @@ class CategoryCardsRow extends StatelessWidget {
           final cardW = (c.maxWidth - gap * (cols - 1)) / cols;
           // البطاقة الأخيرة لوحدها في سطرها تأخذ العرض كامل (صورها الأربع في سطر واحد) بدل فراغ بجانبها
           bool wide(int i) => cols == 1 || (i == n - 1 && n % cols == 1);
+          // أسطر أسماء الأقسام لكل صف: الأكثر بين بطاقات السطر المتجاورة حتى تبقى صورها على مستوى واحد
+          List<int> lines(int i) {
+            final from = i - i % cols;
+            final out = <int>[];
+            for (var k = from; k < math.min(from + cols, n); k++) {
+              // «صورة كبيرة + صغيرة» توزيعها مختلف: تُقارن بمثلها فقط
+              if ((cards[k]['style'] == 'feature') != (cards[i]['style'] == 'feature')) continue;
+              final own = StyledCategoryCard.linesOf(context, cards[k], wide(k) ? c.maxWidth : cardW, wide(k));
+              for (final (r, v) in own.indexed) {
+                r < out.length ? out[r] = math.max(out[r], v) : out.add(v);
+              }
+            }
+            return out;
+          }
+
           Widget card(int i, {bool fill = false}) {
             final width = wide(i) ? c.maxWidth : cardW;
             return SizedBox(
@@ -325,9 +342,17 @@ class CategoryCardsRow extends StatelessWidget {
                       index: i,
                       width: width,
                       wide: wide(i),
+                      nameLines: lines(i),
                       onOpen: (link) => openLink(context, link),
                     )
-                  : _Card(card: cards[i], tileBuilder: tileBuilder, width: width, wide: wide(i), fill: fill),
+                  : _Card(
+                      card: cards[i],
+                      tileBuilder: tileBuilder,
+                      nameLines: lines(i),
+                      width: width,
+                      wide: wide(i),
+                      fill: fill,
+                    ),
             );
           }
 
@@ -365,13 +390,15 @@ class _Card extends StatelessWidget {
   const _Card({
     required this.card,
     required this.tileBuilder,
+    required this.nameLines,
     required this.width,
     required this.wide,
     required this.fill,
   });
 
   final Map<String, dynamic> card;
-  final Widget Function(Map<String, dynamic> item) tileBuilder;
+  final Widget Function(Map<String, dynamic> item, int lines) tileBuilder;
+  final List<int> nameLines;
   final double width;
   final bool wide;
 
@@ -428,7 +455,9 @@ class _Card extends StatelessWidget {
           Wrap(
             spacing: g,
             runSpacing: 12,
-            children: [for (final it in items) SizedBox(width: tw, child: tileBuilder(it))],
+            children: [
+              for (final (i, it) in items.indexed) SizedBox(width: tw, child: tileBuilder(it, nameLines[i ~/ perRow])),
+            ],
           ),
           if (fill) const Spacer(),
           if (link.isNotEmpty)

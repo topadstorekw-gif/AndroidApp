@@ -182,7 +182,7 @@ class _HomeScreenState extends State<HomeScreen> {
         if (s['style'] == 'tiles') return CategoryTiles(cards: cards);
         return CategoryCardsRow(
           cards: cards,
-          tileBuilder: (it) => _CardTile(item: it),
+          tileBuilder: (it, lines) => _CardTile(item: it, lines: lines),
         );
       case 'products':
         final products = toList(s['products']).map(Product.fromJson).toList();
@@ -451,14 +451,15 @@ class _Hero extends StatelessWidget {
 
 /// قسم داخل بطاقة الأقسام: صورة في مربع بإطار خفيف واسم تحته (مثل الموقع)
 class _CardTile extends StatelessWidget {
-  const _CardTile({required this.item});
+  const _CardTile({required this.item, required this.lines});
   final Map<String, dynamic> item;
+  final int lines;
 
   @override
   Widget build(BuildContext context) {
-    // الاسم بارتفاع ثابت سطرين وفي الوسط، حتى تبقى الصفوف متوازنة لو اسم طويل التف (0.11.37)
+    // الاسم بارتفاع أسطر صفه وفي الوسط، حتى تبقى الصفوف متوازنة لو اسم طويل التف (0.11.37)
     const fs = 12.5, lh = 1.3;
-    final nameH = MediaQuery.textScalerOf(context).scale(fs) * lh * 2 + 2;
+    final nameH = MediaQuery.textScalerOf(context).scale(fs) * lh * lines + 2;
     return InkWell(
       onTap: () => openLink(context, toS(item['link'])),
       borderRadius: BorderRadius.circular(14),
@@ -482,7 +483,7 @@ class _CardTile extends StatelessWidget {
             height: nameH,
             child: Text(
               toS(item['name']),
-              maxLines: 2,
+              maxLines: lines,
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: fs, height: lh, fontWeight: FontWeight.w700, color: AppColors.text),

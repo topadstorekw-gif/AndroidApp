@@ -34,7 +34,7 @@ Map<String, dynamic> card(String? style, int k, {int n = 4, String? name}) => {
 };
 
 /// بديل بلاطة الرئيسية العادية (classic)
-Widget tile(Map<String, dynamic> it) => Column(
+Widget tile(Map<String, dynamic> it, int lines) => Column(
   key: ValueKey('classic-${it['link']}'),
   children: [
     const AspectRatio(aspectRatio: 1, child: ColoredBox(color: Colors.white)),
@@ -266,6 +266,44 @@ void main() {
       expect(find.text('عرض المزيد'), findsNothing);
       expect(find.text('الكل'), findsNothing);
     }
+  });
+
+  testWidgets('أسماء من سطر واحد: لا سطر فارغ تحتها، والاسم الطويل يطوّل صفه فقط وفي البطاقتين معاً', (t) async {
+    Map<String, dynamic> named(String style, int k, List<String> names) => {
+      ...card(style, k),
+      'items': [
+        for (final n in names) {'name': n, 'image': '', 'thumb': '', 'link': '/c/x'},
+      ],
+    };
+    const right = ['مراوح تبريد', 'سماعات جيمنج', 'كيابل شحن', 'الوصلات'];
+    const left = ['هواتف جيمنج', 'تابلت جيمنج', 'بلاكات شحن', 'حمايات شاشه'];
+    for (final style in ['soft', 'dark', 'pastel']) {
+      // باستيل خطه أعرض: «سماعات جيمنج» تحتاج سطرين فعلاً على عرض 393
+      for (final w in [if (style != 'pastel') 393.0, 412.0, 440.0]) {
+        final size = Size(w, 956), more = style == 'dark' ? 'تسوّق الآن' : 'عرض المزيد';
+        await row(t, size, [named(style, 0, right), named(style, 1, left)]);
+        final short = t.getRect(styled(0));
+        // من أسفل الكلام نفسه إلى الصف الثاني وإلى الزر
+        final text = t.getRect(find.text('مراوح تبريد')), last = t.getRect(find.text('الوصلات'));
+        expect(area(t, 'كيابل شحن').top - text.bottom, inInclusiveRange(8, 18), reason: '$style $w');
+        expect(area(t, '$more: بطاقة 0').top - last.bottom, inInclusiveRange(5, 18), reason: '$style $w');
+
+        await row(t, size, [
+          named(style, 0, [...right.take(3), 'الوصلات والادبترات']),
+          named(style, 1, left),
+        ]);
+        expect(area(t, 'كيابل شحن').top, moreOrLessEquals(area(t, 'بلاكات شحن').top, epsilon: 0.01));
+        expect(area(t, 'كيابل شحن').top - t.getRect(find.text('مراوح تبريد')).bottom, lessThan(18));
+        expect(t.getRect(styled(0)).height - short.height, inInclusiveRange(14, 18), reason: '$style $w');
+        expect(t.getRect(styled(1)).height, t.getRect(styled(0)).height);
+      }
+    }
+    // في الصف الأول: صور الصف الثاني تبقى على مستوى واحد بين البطاقتين
+    await row(t, const Size(440, 956), [
+      named('soft', 0, ['الوصلات والادبترات', ...right.skip(1)]),
+      named('soft', 1, left),
+    ]);
+    expect(area(t, 'كيابل شحن').top, moreOrLessEquals(area(t, 'بلاكات شحن').top, epsilon: 0.01));
   });
 
   testWidgets('خط الجوال مكبّر 1.3: عناوين وأسماء المتجر كاملة بدون نقاط ولا كلمة مكسورة', (t) async {
