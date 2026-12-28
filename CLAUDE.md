@@ -138,7 +138,7 @@
   - فلتر متقدم `widgets/filter_sheet.dart`، أسئلة المنتج `widgets/questions.dart`، الإلغاء/الإرجاع `widgets/order_requests.dart` (image_picker)،
     الاستلام من المحل والحد الأدنى في checkout/cart، الحجز المسبق (preorder في Product/CartItem)، مزامنة المفضلة `Push.watchFavorites` (تنبيه نزول السعر).
   - مكتبات جديدة: image_picker، quick_actions. **IPA 0.11 بُني (12 ديسمبر، run 48961056468)**؛ APK 0.11 لم يُبنَ بعد.
-  - مراقبة الموقع: `.github/workflows/uptime.yml` كل 10 دقائق (فشل = بريد من GitHub؛ ntfy اختياري بـ secret NTFY_TOPIC).
+  - مراقبة الموقع: `.github/workflows/uptime.yml` مرة كل يوم 9:17 صباحاً بالكويت، بطلب المالك (فشل = بريد من GitHub؛ ntfy اختياري بـ secret NTFY_TOPIC).
 
 - **الإصدار 0.11.1 (ديسمبر 2026) — طلبات المالك:**
   - الخط: كان IBM Plex Sans Arabic، و**في 0.11.2 صار Cairo** (طلب المالك) — `assets/fonts/Cairo-*.ttf` (400/500/600/700، رخصة OFL).
