@@ -561,7 +561,13 @@ class _StoryViewerState extends State<StoryViewer> with SingleTickerProviderStat
     );
   }
 
-  double get _headHeight => MediaQuery.paddingOf(context).top + 76;
+  double get _headHeight => MediaQuery.paddingOf(context).top + 72;
+
+  /// بعد زر «زيارة» عن آخر الشاشة
+  double get _visitBottom {
+    final safe = MediaQuery.paddingOf(context).bottom;
+    return safe > 0 ? safe + 4 : 24;
+  }
 
   Widget _coverBody(bool still, Size size) {
     final tone = _light ? Colors.black : Colors.white;
@@ -713,7 +719,7 @@ class _StoryViewerState extends State<StoryViewer> with SingleTickerProviderStat
   /// الشاشة الطولية (جوال أو آيباد): الصورة تعبّيها. بالعرض أو القريبة من المربع: الصورة كاملة وحدها
   static bool _full(Size s) => s.width <= s.height * .8;
 
-  /// صورة المالك: بعرض الشاشة كاملاً وتعبّي المكان بدون فراغ أبيض (FillPhoto)،
+  /// صورة المالك: كاملة بدون قص، ولون أطرافها يعبّي باقي الشاشة (FillPhoto)،
   /// والشاشة بالعرض: كاملة بدون قص بأطراف دائرية
   Widget _picture() {
     if (_cover) {
@@ -723,6 +729,7 @@ class _StoryViewerState extends State<StoryViewer> with SingleTickerProviderStat
           _s.image,
           fill: true,
           head: _headHeight,
+          foot: _visitBottom + 50 + 12,
           onHead: (dark) {
             if (mounted && dark != _dark.contains(id)) setState(() => dark ? _dark.add(id) : _dark.remove(id));
           },
@@ -742,9 +749,8 @@ class _StoryViewerState extends State<StoryViewer> with SingleTickerProviderStat
 
   /// يطفو فوق الصورة مرفوعاً عن آخر الشاشة (طلب المالك)
   Widget _floatingVisit() {
-    final safe = MediaQuery.paddingOf(context).bottom;
     return Padding(
-      padding: EdgeInsets.fromLTRB(24, 0, 24, safe > 0 ? safe + 14 : 28),
+      padding: EdgeInsets.fromLTRB(24, 0, 24, _visitBottom),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 480),
         child: DecoratedBox(

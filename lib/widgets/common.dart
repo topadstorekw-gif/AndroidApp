@@ -22,6 +22,7 @@ class NetImage extends StatelessWidget {
     this.trim = false,
     this.fill = false,
     this.head = 0,
+    this.foot = 0,
     this.onHead,
   });
 
@@ -37,11 +38,11 @@ class NetImage extends StatelessWidget {
   /// بدون الفراغ الأبيض الزائد حول المنتج (صور البطاقات)
   final bool trim;
 
-  /// تعبّي المكان كله بدون فراغ (صور الستوري)
+  /// كاملة بدون قص، ولون أطرافها يكمل المكان (صور الستوري)
   final bool fill;
 
-  /// مع [fill] فقط: ارتفاع ما يطفو فوق أول الصورة، وهل الصورة تحته غامقة
-  final double head;
+  /// مع [fill] فقط: ارتفاع ما يطفو فوق أول الشاشة وآخرها، وهل اللي تحت أولها غامق
+  final double head, foot;
   final ValueChanged<bool>? onHead;
 
   @override
@@ -63,7 +64,7 @@ class NetImage extends StatelessWidget {
       colorBlendMode: colorBlendMode,
       fadeInDuration: const Duration(milliseconds: 150),
       imageBuilder: fill
-          ? (_, image) => FillPhoto(image, head: head, onHead: onHead)
+          ? (_, image) => FillPhoto(image, head: head, foot: foot, onHead: onHead)
           : (trim ? (_, image) => TrimmedPhoto(image) : null),
       // دائرة تحميل صغيرة خفيفة لين تتحمّل الصورة (طلب المالك بدل الشعار الباهت)
       placeholder: (_, _) => const _ImageLoading(),

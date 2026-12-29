@@ -3,11 +3,10 @@ import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
 
-/// صورة الستوري تعبّي المكان كله بدون فراغ أبيض (طلب المالك):
-/// القريبة من شكل المكان تغطيه (ينقص من أطرافها القليل)، والأقصر بعرضه كاملاً ويكمل لون طرفها لفوق وتحت،
-/// والأطول بكثير (بوستر الجوال على الآيباد) بطوله كاملاً ويكمل لونها على الجانبين.
+/// صورة الستوري كاملة بدون أي قص (طلب المالك): تحت الاسم والخطوط حتى ما تغطي كلامها،
+/// بعرض الشاشة كاملاً (والأطول من الباقي بطوله كاملاً)، ولون أطرافها يكمل باقي الشاشة.
 class FillPhoto extends StatefulWidget {
-  const FillPhoto(this.image, {super.key, this.head = 0, this.onHead});
+  const FillPhoto(this.image, {super.key, this.head = 0, this.foot = 0, this.onHead});
 
   final ImageProvider image;
 
@@ -15,15 +14,16 @@ class FillPhoto extends StatefulWidget {
   final double head;
   final ValueChanged<bool>? onHead;
 
-  /// أكثر ما ينقص من عرض الصورة ومن طولها (العنوان غالباً فوق) حتى تغطي المكان
-  static const cropWidth = .25, cropHeight = .12;
+  /// ارتفاع ما يطفو فوق آخرها (الزر)
+  final double foot;
 
-  /// مكان رسم الصورة داخل [box] (قد يطلع عنه، والزائد يُقص)
-  static Rect place(Size img, Size box) {
-    final x = box.width / img.width, y = box.height / img.height;
-    final cover = math.max(x, y), whole = math.min(x, y);
-    final k = whole / cover >= 1 - (y > x ? cropWidth : cropHeight) ? cover : whole;
-    return Rect.fromCenter(center: box.center(Offset.zero), width: img.width * k, height: img.height * k);
+  /// مكان رسم الصورة كاملة داخل [box]
+  static Rect place(Size img, Size box, {double head = 0, double foot = 0}) {
+    final k = math.min(box.width / img.width, (box.height - head) / img.height);
+    final w = img.width * k, h = img.height * k;
+    final free = box.height - head - foot - h; // الباقي بين الاسم والزر
+    final top = free >= 0 ? head + free / 2 : head;
+    return Rect.fromLTWH((box.width - w) / 2, top, w, h);
   }
 
   @override
@@ -37,14 +37,17 @@ class _FillPhotoState extends State<FillPhoto> {
     setState(() {
       _free();
       _info = info;
+      _edges = [
+        for (final (at, sides) in const [(0.0, false), (1.0, false), (0.0, true), (1.0, true)])
+          _edge(info.image, at, sides),
+      ];
       _told = null;
     });
   }, onError: (_, _) {});
   ImageInfo? _info;
 
-  /// ألوان طرفي الصورة: فوق وتحت، أو يسار ويمين إذا كان الفراغ على الجانبين
-  ui.Image? _start, _end;
-  bool _sides = false;
+  /// ألوان أطراف الصورة: فوق، تحت، يسار، يمين
+  List<ui.Image> _edges = const [];
   Size? _told;
 
   @override
@@ -68,9 +71,11 @@ class _FillPhotoState extends State<FillPhoto> {
 
   void _free() {
     _info?.dispose();
-    _start?.dispose();
-    _end?.dispose();
-    _info = _start = _end = null;
+    for (final e in _edges) {
+      e.dispose();
+    }
+    _edges = const [];
+    _info = null;
   }
 
   @override
@@ -108,15 +113,6 @@ class _FillPhotoState extends State<FillPhoto> {
     }
   }
 
-  void _edges(bool sides) {
-    if (_start != null && _sides == sides) return;
-    _start?.dispose();
-    _end?.dispose();
-    _sides = sides;
-    _start = _edge(_info!.image, 0, sides);
-    _end = _edge(_info!.image, 1, sides);
-  }
-
   /// ألوان طرف الصورة (0 البداية، 1 النهاية) في 8 نقاط: تتمدد ناعمة بدون خطوط
   static ui.Image _edge(ui.Image img, double at, bool sides) {
     int thin(int n) => math.max(1, (n * .012).round());
@@ -151,9 +147,13 @@ class _FillPhotoState extends State<FillPhoto> {
       : LayoutBuilder(
           builder: (_, c) {
             final img = _info!.image;
-            final to = FillPhoto.place(Size(img.width * 1.0, img.height * 1.0), c.biggest);
-            _edges(to.left > .5);
-            final painter = _FillPainter(img, _start!, _end!, to, _sides);
+            final to = FillPhoto.place(
+              Size(img.width * 1.0, img.height * 1.0),
+              c.biggest,
+              head: widget.head,
+              foot: widget.foot,
+            );
+            final painter = _FillPainter(img, _edges, to);
             _tell(painter, c.biggest);
             return CustomPaint(size: c.biggest, painter: painter);
           },
@@ -161,30 +161,29 @@ class _FillPhotoState extends State<FillPhoto> {
 }
 
 class _FillPainter extends CustomPainter {
-  const _FillPainter(this.image, this.start, this.end, this.to, this.sides);
+  const _FillPainter(this.image, this.edges, this.to);
 
-  final ui.Image image, start, end;
+  final ui.Image image;
+  final List<ui.Image> edges;
   final Rect to;
-  final bool sides;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final box = Offset.zero & size;
     final paint = Paint()..filterQuality = FilterQuality.medium;
-    final edge = Rect.fromLTWH(0, 0, start.width * 1.0, start.height * 1.0);
-    canvas.clipRect(box);
-    // نقطة زيادة تحت الصورة حتى لا يبان خط بينهما
-    if (sides) {
-      canvas.drawImageRect(start, edge, Rect.fromLTRB(0, 0, to.left + 1, size.height), paint);
-      canvas.drawImageRect(end, edge, Rect.fromLTRB(to.right - 1, 0, size.width, size.height), paint);
-    } else if (to.top > 0) {
-      canvas.drawImageRect(start, edge, Rect.fromLTRB(0, 0, size.width, to.top + 1), paint);
-      canvas.drawImageRect(end, edge, Rect.fromLTRB(0, to.bottom - 1, size.width, size.height), paint);
+    void band(ui.Image e, Rect at) {
+      if (at.width <= 1 || at.height <= 1) return;
+      canvas.drawImageRect(e, Rect.fromLTWH(0, 0, e.width * 1.0, e.height * 1.0), at, paint);
     }
+
+    canvas.clipRect(Offset.zero & size);
+    // نقطة زيادة تحت الصورة حتى لا يبان خط بينهما
+    band(edges[2], Rect.fromLTRB(0, to.top, to.left + 1, to.bottom));
+    band(edges[3], Rect.fromLTRB(to.right - 1, to.top, size.width, to.bottom));
+    band(edges[0], Rect.fromLTRB(0, 0, size.width, to.top + 1));
+    band(edges[1], Rect.fromLTRB(0, to.bottom - 1, size.width, size.height));
     canvas.drawImageRect(image, Offset.zero & Size(image.width * 1.0, image.height * 1.0), to, paint);
   }
 
   @override
-  bool shouldRepaint(_FillPainter old) =>
-      old.image != image || old.start != start || old.end != end || old.to != to || old.sides != sides;
+  bool shouldRepaint(_FillPainter old) => old.image != image || old.edges != edges || old.to != to;
 }

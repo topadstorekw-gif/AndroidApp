@@ -359,7 +359,7 @@ void main() {
         final full = size.width <= size.height * .8;
         if (full) {
           expect(photo, Offset.zero & size, reason: 'الشاشة كلها');
-          expect(size.height - see.bottom, greaterThanOrEqualTo(28), reason: 'مرفوع شوي');
+          expect(size.height - see.bottom, greaterThanOrEqualTo(24), reason: 'مرفوع شوي');
         } else {
           expect(photo.overlaps(see), isFalse, reason: '$size $photo $see');
         }
@@ -370,23 +370,32 @@ void main() {
     }
   });
 
-  test('الصورة تعبّي المكان: الطولية تغطيه، والأقصر بعرضه كاملاً في الوسط', () {
-    const box = Size(393, 740);
-    for (final img in const [Size(1080, 2100), Size(1080, 1920), Size(1080, 1800)]) {
-      final r = FillPhoto.place(img, box);
-      expect(r.left < .01 && r.top < .01 && r.right > 392.99 && r.bottom > 739.99, isTrue, reason: '$img $r');
-      expect(393 / r.width, greaterThanOrEqualTo(.75 - 1e-9), reason: '$img $r');
+  test('الصورة كاملة بدون قص أبداً، بعرض الشاشة أو طولها كامل', () {
+    for (final box in const [Size(393, 852), Size(430, 932), Size(360, 800), Size(360, 640), Size(820, 1180)]) {
+      for (final img in const [
+        Size(1080, 1920),
+        Size(1080, 2340),
+        Size(1080, 1600),
+        Size(800, 800),
+        Size(900, 500),
+        Size(100, 900),
+      ]) {
+        final r = FillPhoto.place(img, box, head: 131, foot: 100);
+        expect(r.left >= -.01 && r.top >= 131 - .01, isTrue, reason: '$box $img $r');
+        expect(r.right <= box.width + .01 && r.bottom <= box.height + .01, isTrue, reason: '$box $img $r');
+        expect(
+          (r.width - box.width).abs() < .01 || (r.height - box.height + 131).abs() < .01,
+          isTrue,
+          reason: '$box $img $r',
+        );
+        expect(r.width / r.height, closeTo(img.width / img.height, .001));
+      }
     }
-    for (final img in const [Size(800, 800), Size(900, 500), Size(341, 400)]) {
-      final r = FillPhoto.place(img, box);
-      expect(r.left, closeTo(0, .01));
-      expect(r.width, closeTo(393, .01));
-      expect(r.top, closeTo(740 - r.bottom, .01));
-    }
-    // بوستر الجوال على الآيباد: كامل بطوله ولا ينقص عنوانه
-    final pad = FillPhoto.place(const Size(1080, 1920), const Size(820, 1180));
-    expect(pad.height, closeTo(1180, .01));
-    expect(pad.left, greaterThan(50));
+    // صورة ستوري عادية على آيفون: تبدأ تحت الاسم والخطوط
+    expect(FillPhoto.place(const Size(1080, 1920), const Size(393, 852), head: 131, foot: 100).top, 131);
+    // مربعة: بنص المسافة بين الاسم والزر
+    final q = FillPhoto.place(const Size(800, 800), const Size(393, 852), head: 131, foot: 100);
+    expect(q.top - 131, closeTo(852 - 100 - q.bottom, .01));
   });
 
   testWidgets('لون الاسم فوق الصورة: يعرف الغامقة من الفاتحة حسب أولها فقط', (t) async {
