@@ -316,6 +316,13 @@ class _StoryViewerState extends State<StoryViewer> with SingleTickerProviderStat
   _Add _add = _Add.idle;
 
   int get _i => widget.at.value;
+
+  /// الصور الغامقة من فوق: الاسم والخطوط فوقها بالأبيض
+  final _dark = <String>{};
+
+  /// صورة المالك بعرض الشاشة وطولها كاملين، والاسم والخطوط والزر تطفو فوقها (طلبه)
+  bool get _cover => _s.isImage && _full(MediaQuery.sizeOf(context));
+  bool get _light => _cover && _dark.contains(_s.id);
   StoryItem get _s => widget.items[_i];
   Product get _p => _s.product;
 
@@ -452,7 +459,7 @@ class _StoryViewerState extends State<StoryViewer> with SingleTickerProviderStat
   Widget build(BuildContext context) {
     final still = MediaQuery.disableAnimationsOf(context);
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.dark,
+      value: _light ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
       child: MediaQuery.withClampedTextScaling(
         maxScaleFactor: 1.2,
         child: TweenAnimationBuilder<double>(
@@ -486,7 +493,11 @@ class _StoryViewerState extends State<StoryViewer> with SingleTickerProviderStat
                 color: Color.alphaBlend(_shade, Colors.white),
                 child: DefaultTextStyle.merge(
                   style: const TextStyle(color: _ink),
-                  child: SafeArea(child: LayoutBuilder(builder: (context, c) => _body(c.biggest, still))),
+                  child: SafeArea(
+                    top: !_cover,
+                    bottom: !_cover,
+                    child: LayoutBuilder(builder: (context, c) => _body(c.biggest, still)),
+                  ),
                 ),
               ),
             ),
@@ -500,6 +511,7 @@ class _StoryViewerState extends State<StoryViewer> with SingleTickerProviderStat
   static const _shade = Color(0x14131921);
 
   Widget _body(Size size, bool still) {
+    if (_cover) return _coverBody(still, size);
     final side = size.width > size.height; // الجوال بالعرض والآيباد بالعرض: الصورة بجانب الكرت
     final card = Center(
       heightFactor: 1,
@@ -549,6 +561,52 @@ class _StoryViewerState extends State<StoryViewer> with SingleTickerProviderStat
     );
   }
 
+  double get _headHeight => MediaQuery.paddingOf(context).top + 76;
+
+  Widget _coverBody(bool still, Size size) {
+    final tone = _light ? Colors.black : Colors.white;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        const ColoredBox(color: Colors.white),
+        _photo(still, size),
+        // ظل ناعم تحت الاسم والخطوط حتى تنقرأ فوق أي صورة
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          height: _headHeight + 34,
+          child: IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [tone.withValues(alpha: .42), tone.withValues(alpha: .26), tone.withValues(alpha: 0)],
+                  stops: const [0, .55, 1],
+                ),
+              ),
+            ),
+          ),
+        ),
+        Row(
+          children: [
+            Expanded(child: _tap(tr('السابق'), -1)),
+            Expanded(child: _tap(tr('التالي'), 1)),
+          ],
+        ),
+        Align(alignment: Alignment.bottomCenter, child: _floatingVisit()),
+        Align(
+          alignment: Alignment.topCenter,
+          child: Padding(
+            padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top),
+            child: _head(),
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _tap(String label, int d) => Semantics(
     button: true,
     label: label,
@@ -571,11 +629,15 @@ class _StoryViewerState extends State<StoryViewer> with SingleTickerProviderStat
                     borderRadius: BorderRadius.circular(2),
                     child: Container(
                       height: 3,
-                      color: const Color(0x260F1111),
+                      color: _light ? const Color(0x59FFFFFF) : const Color(0x260F1111),
                       alignment: AlignmentDirectional.centerStart,
                       child: FractionallySizedBox(
                         widthFactor: k < _i ? 1 : (k == _i ? _time.value : 0),
-                        child: const ColoredBox(color: Color(0xFFFF9900), child: SizedBox.expand()),
+                        // البرتقالي يضيع فوق صورة برتقالية
+                        child: ColoredBox(
+                          color: _light ? Colors.white : const Color(0xFFFF9900),
+                          child: const SizedBox.expand(),
+                        ),
                       ),
                     ),
                   ),
@@ -596,19 +658,22 @@ class _StoryViewerState extends State<StoryViewer> with SingleTickerProviderStat
                 L.en ? 'King Future' : AppConfig.appName,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: _light ? Colors.white : _ink),
               ),
             ),
             Semantics(
               button: true,
               label: tr('إغلاق'),
               child: Material(
-                color: const Color(0x0F0F1111),
+                color: _light ? const Color(0x40000000) : const Color(0x0F0F1111),
                 shape: const CircleBorder(),
                 clipBehavior: Clip.antiAlias,
                 child: InkWell(
                   onTap: _close,
-                  child: const SizedBox.square(dimension: 44, child: Icon(Icons.close_rounded, color: _ink, size: 24)),
+                  child: SizedBox.square(
+                    dimension: 44,
+                    child: Icon(Icons.close_rounded, color: _light ? Colors.white : _ink, size: 24),
+                  ),
                 ),
               ),
             ),
@@ -621,7 +686,7 @@ class _StoryViewerState extends State<StoryViewer> with SingleTickerProviderStat
   Widget _photo(bool still, Size size) => Padding(
     padding: !_s.isImage
         ? const EdgeInsets.fromLTRB(20, 6, 20, 10)
-        : (_wide(size) ? const EdgeInsets.fromLTRB(12, 4, 12, 12) : EdgeInsets.zero),
+        : (_cover ? EdgeInsets.zero : const EdgeInsets.fromLTRB(12, 4, 12, 12)),
     child: Center(
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: _s.isImage ? double.infinity : (size.shortestSide >= 600 ? 560 : 380)),
@@ -633,24 +698,37 @@ class _StoryViewerState extends State<StoryViewer> with SingleTickerProviderStat
           builder: (_, v, child) => Opacity(
             opacity: v,
             // الصورة المعبّية المكان تظهر بدون تكبير، وإلا يبان طرف أبيض حولها
-            child: Transform.scale(scale: _s.isImage && !_wide(size) ? 1 : .94 + .06 * v, child: child),
+            child: Transform.scale(scale: _cover ? 1 : .94 + .06 * v, child: child),
           ),
           child: Semantics(
             image: true,
             label: _s.name,
-            child: _s.isImage ? _picture(size) : SizedBox.expand(child: NetImage(_p.image)),
+            child: _s.isImage ? _picture() : SizedBox.expand(child: NetImage(_p.image)),
           ),
         ),
       ),
     ),
   );
 
-  static bool _wide(Size s) => s.width > s.height || s.shortestSide >= 600;
+  /// الشاشة الطولية (جوال أو آيباد): الصورة تعبّيها. بالعرض أو القريبة من المربع: الصورة كاملة وحدها
+  static bool _full(Size s) => s.width <= s.height * .8;
 
-  /// صورة المالك: على الجوال بعرض الشاشة كاملاً وتعبّي المكان بدون فراغ أبيض (FillPhoto)،
-  /// وعلى الآيباد والجوال بالعرض كاملة بدون قص بأطراف دائرية
-  Widget _picture(Size size) {
-    if (!_wide(size)) return SizedBox.expand(child: NetImage(_s.image, fill: true));
+  /// صورة المالك: بعرض الشاشة كاملاً وتعبّي المكان بدون فراغ أبيض (FillPhoto)،
+  /// والشاشة بالعرض: كاملة بدون قص بأطراف دائرية
+  Widget _picture() {
+    if (_cover) {
+      final id = _s.id;
+      return SizedBox.expand(
+        child: NetImage(
+          _s.image,
+          fill: true,
+          head: _headHeight,
+          onHead: (dark) {
+            if (mounted && dark != _dark.contains(id)) setState(() => dark ? _dark.add(id) : _dark.remove(id));
+          },
+        ),
+      );
+    }
     final r = _s.ratio;
     if (r == null) return SizedBox.expand(child: NetImage(_s.image));
     return AspectRatio(
@@ -658,6 +736,24 @@ class _StoryViewerState extends State<StoryViewer> with SingleTickerProviderStat
       child: ClipRRect(
         borderRadius: BorderRadius.circular(18),
         child: NetImage(_s.image, fit: BoxFit.cover),
+      ),
+    );
+  }
+
+  /// يطفو فوق الصورة مرفوعاً عن آخر الشاشة (طلب المالك)
+  Widget _floatingVisit() {
+    final safe = MediaQuery.paddingOf(context).bottom;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(24, 0, 24, safe > 0 ? safe + 14 : 28),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 480),
+        child: DecoratedBox(
+          decoration: const ShapeDecoration(
+            shape: StadiumBorder(),
+            shadows: [BoxShadow(color: Color(0x47000000), blurRadius: 22, offset: Offset(0, 8))],
+          ),
+          child: AmazonButton(label: tr('زيارة'), onTap: _visit),
+        ),
       ),
     );
   }

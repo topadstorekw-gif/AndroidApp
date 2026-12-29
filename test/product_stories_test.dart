@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -333,7 +335,7 @@ void main() {
     expect((await SharedPreferences.getInstance()).getStringList('stories_seen_v1'), ['sabc1234', '1']);
   });
 
-  testWidgets('الصورة: بعرض الشاشة على الجوال وبدون قص على الآيباد، ولا شيء يطلع برّا', (t) async {
+  testWidgets('الصورة: تعبّي الشاشة الطولية والزر فوقها، وبدون قص بالعرض، ولا شيء يطلع برّا', (t) async {
     for (final size in const [
       Size(320, 568), Size(360, 640), Size(393, 852), Size(844, 390), Size(667, 375), //
       Size(820, 1180), Size(1180, 820), Size(1376, 1032), Size(780, 800),
@@ -353,11 +355,15 @@ void main() {
         final see = t.getRect(find.byType(AmazonButton));
         final photo = t.getRect(find.descendant(of: _viewer, matching: find.byType(NetImage)));
         expect(see.bottom <= size.height && see.left >= 0 && see.right <= size.width, isTrue, reason: '$size $see');
-        expect(photo.overlaps(see), isFalse, reason: '$size $photo $see');
         expect(photo.left >= 0 && photo.right <= size.width && photo.height > 5, isTrue, reason: '$size $photo');
-        final phone = size.width < size.height && size.width < 600;
-        if (phone) expect((photo.left, photo.width), (0, size.width), reason: 'عرض الشاشة كامل');
-        if (w > 0 && !phone) expect(photo.width / photo.height, closeTo(w / h, w / h * .02), reason: '$size');
+        final full = size.width <= size.height * .8;
+        if (full) {
+          expect(photo, Offset.zero & size, reason: 'الشاشة كلها');
+          expect(size.height - see.bottom, greaterThanOrEqualTo(28), reason: 'مرفوع شوي');
+        } else {
+          expect(photo.overlaps(see), isFalse, reason: '$size $photo $see');
+        }
+        if (w > 0 && !full) expect(photo.width / photo.height, closeTo(w / h, w / h * .02), reason: '$size');
         await t.tap(find.byIcon(Icons.close_rounded));
         await _closed(t);
       }
@@ -365,17 +371,55 @@ void main() {
   });
 
   test('الصورة تعبّي المكان: الطولية تغطيه، والأقصر بعرضه كاملاً في الوسط', () {
-    const box = Size(393, 640);
-    for (final img in const [Size(1080, 1600), Size(1080, 1920), Size(1080, 2400)]) {
+    const box = Size(393, 740);
+    for (final img in const [Size(1080, 2100), Size(1080, 1920), Size(1080, 1800)]) {
       final r = FillPhoto.place(img, box);
-      expect(r.left < .01 && r.top < .01 && r.right > 392.99 && r.bottom > 639.99, isTrue, reason: '$img $r');
-      expect(393 / r.width, greaterThanOrEqualTo(.8 - 1e-9), reason: '$img $r');
+      expect(r.left < .01 && r.top < .01 && r.right > 392.99 && r.bottom > 739.99, isTrue, reason: '$img $r');
+      expect(393 / r.width, greaterThanOrEqualTo(.75 - 1e-9), reason: '$img $r');
     }
     for (final img in const [Size(800, 800), Size(900, 500), Size(341, 400)]) {
       final r = FillPhoto.place(img, box);
       expect(r.left, closeTo(0, .01));
       expect(r.width, closeTo(393, .01));
-      expect(r.top, closeTo(640 - r.bottom, .01));
+      expect(r.top, closeTo(740 - r.bottom, .01));
+    }
+    // بوستر الجوال على الآيباد: كامل بطوله ولا ينقص عنوانه
+    final pad = FillPhoto.place(const Size(1080, 1920), const Size(820, 1180));
+    expect(pad.height, closeTo(1180, .01));
+    expect(pad.left, greaterThan(50));
+  });
+
+  testWidgets('لون الاسم فوق الصورة: يعرف الغامقة من الفاتحة حسب أولها فقط', (t) async {
+    for (final (top, bottom, dark) in const [
+      (Color(0xFF131921), Colors.white, true),
+      (Colors.white, Colors.black, false),
+      (Color(0x00000000), Color(0x00000000), false), // شفافة = على أبيض
+    ]) {
+      bool? told;
+      await t.runAsync(() async {
+        final rec = ui.PictureRecorder();
+        Canvas(rec)
+          ..drawRect(const Rect.fromLTWH(0, 0, 90, 40), Paint()..color = top)
+          ..drawRect(const Rect.fromLTWH(0, 40, 90, 120), Paint()..color = bottom);
+        final img = await rec.endRecording().toImage(90, 160);
+        final png = (await img.toByteData(format: ui.ImageByteFormat.png))!.buffer.asUint8List();
+        final provider = MemoryImage(png);
+        await t.pumpWidget(
+          Center(
+            child: SizedBox(
+              width: 360,
+              height: 640,
+              child: FillPhoto(provider, key: UniqueKey(), head: 100, onHead: (d) => told = d),
+            ),
+          ),
+        );
+        await precacheImage(provider, t.element(find.byType(FillPhoto)));
+        for (var i = 0; i < 20 && told == null; i++) {
+          await t.pump();
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+        }
+      });
+      expect(told, dark, reason: '$top');
     }
   });
 }
