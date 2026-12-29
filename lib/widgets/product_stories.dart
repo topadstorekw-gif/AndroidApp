@@ -632,7 +632,8 @@ class _StoryViewerState extends State<StoryViewer> with SingleTickerProviderStat
           curve: Curves.easeOutCubic,
           builder: (_, v, child) => Opacity(
             opacity: v,
-            child: Transform.scale(scale: .94 + .06 * v, child: child),
+            // الصورة المعبّية المكان تظهر بدون تكبير، وإلا يبان طرف أبيض حولها
+            child: Transform.scale(scale: _s.isImage && !_wide(size) ? 1 : .94 + .06 * v, child: child),
           ),
           child: Semantics(
             image: true,
@@ -646,10 +647,10 @@ class _StoryViewerState extends State<StoryViewer> with SingleTickerProviderStat
 
   static bool _wide(Size s) => s.width > s.height || s.shortestSide >= 600;
 
-  /// صورة المالك: على الجوال بعرض الشاشة كاملاً (طلبه؛ والأطول من المكان ينقص من فوق وتحت)،
+  /// صورة المالك: على الجوال بعرض الشاشة كاملاً وتعبّي المكان بدون فراغ أبيض (FillPhoto)،
   /// وعلى الآيباد والجوال بالعرض كاملة بدون قص بأطراف دائرية
   Widget _picture(Size size) {
-    if (!_wide(size)) return SizedBox.expand(child: NetImage(_s.image, fit: BoxFit.fitWidth));
+    if (!_wide(size)) return SizedBox.expand(child: NetImage(_s.image, fill: true));
     final r = _s.ratio;
     if (r == null) return SizedBox.expand(child: NetImage(_s.image));
     return AspectRatio(

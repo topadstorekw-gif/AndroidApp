@@ -10,6 +10,7 @@ import 'package:topad/core/theme.dart';
 import 'package:topad/screens/listing_screen.dart';
 import 'package:topad/screens/product_screen.dart';
 import 'package:topad/widgets/common.dart';
+import 'package:topad/widgets/fill_photo.dart';
 import 'package:topad/widgets/product_stories.dart';
 
 const _long = 'سماعه هايبر اكس ابره كلاود III 3 الاصدار الجديد المصغر Hyperx EarBuds Cloud III 3.5mm';
@@ -360,6 +361,21 @@ void main() {
         await t.tap(find.byIcon(Icons.close_rounded));
         await _closed(t);
       }
+    }
+  });
+
+  test('الصورة تعبّي المكان: الطولية تغطيه، والأقصر بعرضه كاملاً في الوسط', () {
+    const box = Size(393, 640);
+    for (final img in const [Size(1080, 1600), Size(1080, 1920), Size(1080, 2400)]) {
+      final r = FillPhoto.place(img, box);
+      expect(r.left < .01 && r.top < .01 && r.right > 392.99 && r.bottom > 639.99, isTrue, reason: '$img $r');
+      expect(393 / r.width, greaterThanOrEqualTo(.8 - 1e-9), reason: '$img $r');
+    }
+    for (final img in const [Size(800, 800), Size(900, 500), Size(341, 400)]) {
+      final r = FillPhoto.place(img, box);
+      expect(r.left, closeTo(0, .01));
+      expect(r.width, closeTo(393, .01));
+      expect(r.top, closeTo(640 - r.bottom, .01));
     }
   });
 }
