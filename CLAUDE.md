@@ -60,7 +60,7 @@
 - `build-apk.yml` ← ملف `topad-apk` (أندرويد، arm64).
 - `build-ipa.yml` ← ملف `topad-ipa` غير موقّع، على `macos-15-intel` (أجهزة arm64 كانت مزدحمة وتُلغى). يثبّته على جواله بـ **Sideloadly**
   بحساب Apple ID مجاني (يعمل 7 أيام). لا يوجد حساب Apple Developer بعد.
-- المستودع صار **عاماً** (ديسمبر 2026): دقائق Actions مجانية. البناء يبقى يدوياً.
+- المستودع صار **عاماً** (ديسمبر 2026): دقائق Actions مجانية. البناء يبقى يدوياً. جُرّب تحويله إلى خاص 29 ديسمبر فتوقفت كل أوامر Actions (البناء والمراقبة) ورجّعه المالك عاماً؛ لا يُحوّل matjari ولا هذا قبل التأكد أن Actions تعمل في مستودع خاص.
 - Firebase (firebase-ios-sdk 13) يحتاج **Xcode 26**: الـ workflow يختار أحدث Xcode مثبّت (خطوة Select newest Xcode). أجهزة macos-15 (arm64) كثيراً «not acquired» — macos-15-intel يعمل. (22–23 ديسمبر: macos-15-intel علّق بالطابور أيضاً، و**macos-26-intel حصل جهاز فوراً ونجح** بـ Xcode 26.6.)
 - أبل تنبّه: من أبريل 2027 لازم البناء بـ iOS 27 SDK (Xcode 27؛ جهاز GitHub: `xcode-27`)، وهو نفسه المطلوب لملء شاشة iPhone Duo المفتوحة (27.1+).
 - **إرسال ملف IPA للمالك داخل المحادثة:** تنزيل الـ Artifact نفسه محجوب في الجلسة (خادم blob.core.windows.net). الحل: `publish-ipa.yml`
