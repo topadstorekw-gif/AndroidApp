@@ -16,6 +16,7 @@ import 'package:topad/core/models.dart';
 import 'package:topad/core/theme.dart';
 import 'package:topad/screens/product_screen.dart';
 import 'package:topad/widgets/app_gate.dart';
+import 'package:topad/widgets/brand_card.dart';
 import 'package:topad/widgets/questions.dart';
 import 'package:topad/widgets/reviews.dart';
 
@@ -156,6 +157,7 @@ void main() {
     L.en = false;
     AppColors.dark = false;
     ProductDesigns.style.value = 0;
+    BrandDesigns.style.value = 0;
     HttpOverrides.global = null;
   });
 
@@ -208,6 +210,51 @@ void main() {
   Future<void> show(WidgetTester t, Finder f) async {
     unawaited(Scrollable.ensureVisible(t.element(f), alignment: 0.5));
     await settle(t);
+  }
+
+  // 1.0.21: بطاقة العلامة المختارة تظهر في كل أشكال الصفحة، و«الحالي» يترك لكل شكل شعاره الصغير
+  for (final v in [1, 2, 3]) {
+    testWidgets('بطاقة العلامة في الشكل $v: كل أشكالها على الجوال والآيباد، والتبديل والصفحة مفتوحة', (t) async {
+      ProductDesigns.style.value = v;
+      final p = _bare({
+        'brand': {
+          'name': 'RedMagic',
+          'name_ar': 'ريد ماجيك',
+          'slug': 'rm',
+          'logo': null,
+          'color': '#d0040e',
+          'count': 19,
+          'products': [
+            for (var i = 20; i < 30; i++)
+              {'id': i, 'slug': 'p$i', 'name': 'منتج من العلامة $i', 'price': 5, 'stock': 2},
+          ],
+        },
+      });
+      for (final (size, scale) in [
+        (const Size(320, 640), 1.0),
+        (const Size(393, 852), 1.6),
+        (const Size(852, 393), 1.0),
+        (const Size(820, 1180), 1.0),
+      ]) {
+        BrandDesigns.style.value = 0;
+        await open(t, p, size: size, scale: scale);
+        expect(find.byType(BrandCard), findsNothing);
+        expect(find.text('ريد ماجيك', skipOffstage: false), findsOneWidget);
+        for (final b in [1, 2, 3, 4]) {
+          AppColors.dark = b.isOdd;
+          BrandDesigns.style.value = b;
+          await settle(t);
+          expect(t.takeException(), isNull, reason: '$v $b $size');
+          expect(find.byType(BrandCard, skipOffstage: false), findsOneWidget, reason: '$v $b $size');
+          expect(find.text('ريد ماجيك', skipOffstage: false), findsOneWidget); // بدون تكرار الشعار الصغير
+        }
+        AppColors.dark = false;
+      }
+      // منتج بدون علامة
+      await open(t, _bare());
+      expect(find.byType(BrandCard), findsNothing);
+      expect(t.takeException(), isNull);
+    });
   }
 
   test('الشكل من إعدادات المتجر ويُحفظ، والقيمة الغريبة تُضبط، وخادم قديم بدون المفتاح لا يغيّره', () async {

@@ -309,6 +309,11 @@ extension _PdPage on _ProductScreenState {
         return [
           const SizedBox(height: 10),
           _pdBox(_pdStage3(context, images, product), pad: 10),
+          if (_pdHasCard(p))
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              child: BrandCard(product: p),
+            ),
           for (final w in _pdInfo3(context, p)) _pdBox(w),
           ..._pdSuper(p),
           for (final w in _pdPanels3(p)) _pdBox(w),
@@ -368,6 +373,7 @@ extension _PdPage on _ProductScreenState {
           row(
             _pdBox(_pdStage3(context, images, product), pad: 12, margin: false),
             col([
+              if (_pdHasCard(p)) BrandCard(product: p),
               for (final (i, w) in _pdInfo3(context, p).indexed) ...[
                 if (i > 0) const SizedBox(height: 12),
                 _pdBox(w, margin: false),
@@ -769,9 +775,13 @@ extension _PdPage on _ProductScreenState {
   Widget _pdQty(ProductDetail p) =>
       _PdStepper(value: _qty, max: p.isPreorder ? 10 : p.stock.clamp(1, 99), onChanged: (v) => _update(() => _qty = v));
 
+  /// بطاقة العلامة المختارة من اللوحة (1–4) تظهر فوق اسم المنتج بدل الشعار الصغير،
+  /// ومع «الحالي» (0) يبقى لكل شكل شعاره الصغير الخاص (1.0.21)
+  bool _pdHasCard(ProductDetail p) => BrandDesigns.style.value != 0 && (p.brandName ?? '').isNotEmpty;
+
   /// العلامة (تفتح منتجاتها) ورمز المنتج (الضغط ينسخه)
   Widget? _pdMeta(ProductDetail p) {
-    final brand = (p.brandName ?? '').isNotEmpty;
+    final brand = (p.brandName ?? '').isNotEmpty && !_pdHasCard(p);
     if (!brand && p.sku.isEmpty) return null;
     return LayoutBuilder(
       builder: (context, c) => Row(
@@ -812,6 +822,7 @@ extension _PdPage on _ProductScreenState {
     // الحشوة على كل عنصر لوحده، وصف الأرقام يبقى بعرض الشاشة ويُسحب من الحافة
     Widget? strip;
     final list = [
+      if (_pdHasCard(p)) BrandCard(product: p),
       if (meta != null) ...[meta, const SizedBox(height: 12)],
       _pdTitle(p.name, 19.5),
       ..._pdUnderTitle(p),
@@ -880,8 +891,9 @@ extension _PdPage on _ProductScreenState {
 
   List<Widget> _pdInfo2(BuildContext context, ProductDetail p) {
     final figures = ProductDesigns.keyFigures(p.specs);
-    final brand = (p.brandName ?? '').isNotEmpty;
+    final brand = (p.brandName ?? '').isNotEmpty && !_pdHasCard(p);
     return [
+      if (_pdHasCard(p)) BrandCard(product: p),
       Row(
         children: [
           Expanded(

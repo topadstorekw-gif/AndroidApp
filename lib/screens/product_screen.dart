@@ -144,6 +144,7 @@ class _ProductScreenState extends State<ProductScreen> with SingleTickerProvider
   @override
   void dispose() {
     ProductDesigns.style.removeListener(_styleChanged);
+    BrandDesigns.style.removeListener(_brandChanged);
     _shake.dispose();
     _imageAt.dispose();
     _compactOn.dispose();
@@ -192,7 +193,13 @@ class _ProductScreenState extends State<ProductScreen> with SingleTickerProvider
   void initState() {
     super.initState();
     ProductDesigns.style.addListener(_styleChanged);
+    BrandDesigns.style.addListener(_brandChanged);
     _load();
+  }
+
+  /// الأشكال 1–3: البطاقة تأخذ مكان الشعار الصغير. الأساسي تبني فيه البطاقة نفسها فقط
+  void _brandChanged() {
+    if (mounted && ProductDesigns.style.value != 0) setState(() {});
   }
 
   void _retry() {
