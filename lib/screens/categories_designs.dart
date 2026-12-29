@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -327,95 +329,116 @@ class _C1State extends State<_C1> {
   }
 }
 
-// ═════════════════════════ 2 · البطاقات الملوّنة: بطاقتان بالسطر بألوان هادئة، والعلامات شريط يمرّ أفقياً
+// ═════════════════════════ 2 · البطاقات الملوّنة: بطاقتان بالسطر بألوان هادئة، والعلامات شبكة: 4 بالسطر وأكثر على الآيباد (1.0.17)
 class _C2 extends StatelessWidget {
   const _C2(this.cats, this.brands);
   final List<Category> cats;
   final List<Brand> brands;
 
+  static const _name = TextStyle(fontSize: 15.5, height: 1.3, fontWeight: FontWeight.w800, color: _ink);
+
+  /// ارتفاع اسم القسم (سطر أو سطرين) حتى تبدأ الصورة تحته مباشرة
+  static double _nameHeight(BuildContext context, String name, double cardW) {
+    final t = TextPainter(
+      text: TextSpan(text: name, style: DefaultTextStyle.of(context).style.merge(_name)),
+      maxLines: 2,
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout(maxWidth: math.max(0, cardW - 26));
+    final h = t.height;
+    t.dispose();
+    return h;
+  }
+
   @override
-  Widget build(BuildContext context) => ListView(
-    padding: EdgeInsets.fromLTRB(0, 16, 0, 16 + MediaQuery.paddingOf(context).bottom),
-    children: [
-      Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14),
-        child: _Head(tr('أقسام المتجر'), count: tr('{0} قسم', [cats.length])),
-      ),
-      GridView.count(
-        crossAxisCount: _fit(_w(context), 2, 390),
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        padding: const EdgeInsets.symmetric(horizontal: 14),
-        mainAxisSpacing: 12,
-        crossAxisSpacing: 12,
-        childAspectRatio: 1.02,
-        children: [
-          for (var i = 0; i < cats.length; i++)
-            GestureDetector(
-              onTap: () => _openCat(context, cats[i]),
-              child: Container(
-                decoration: BoxDecoration(color: _pastel(i), borderRadius: BorderRadius.circular(22)),
-                clipBehavior: Clip.antiAlias,
-                child: Stack(
-                  children: [
-                    PositionedDirectional(
-                      end: -8,
-                      bottom: -6,
-                      width: 112,
-                      height: 112,
-                      child: _tinted(cats[i].image, _pastel(i)),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.all(13),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            cats[i].name,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 15.5,
-                              height: 1.3,
-                              fontWeight: FontWeight.w800,
-                              color: _ink,
-                            ),
-                          ),
-                          const Spacer(),
-                          Container(
-                            width: 32,
-                            height: 32,
-                            decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
-                            child: const Icon(Icons.arrow_forward_rounded, size: 17, color: _ink),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-        ],
-      ),
-      if (brands.isNotEmpty) ...[
-        const SizedBox(height: 22),
+  Widget build(BuildContext context) {
+    final cols = _fit(_w(context), 2, 390);
+    final cardW = (_w(context) - 28 - 12 * (cols - 1)) / cols;
+    return ListView(
+      padding: EdgeInsets.fromLTRB(0, 16, 0, 16 + MediaQuery.paddingOf(context).bottom),
+      children: [
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14),
-          child: _Head(tr('العلامات التجارية'), count: tr('{0} علامة', [brands.length])),
+          child: _Head(tr('أقسام المتجر'), count: tr('{0} قسم', [cats.length])),
         ),
-        SizedBox(
-          height: 122,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.fromLTRB(14, 2, 14, 2),
-            itemCount: brands.length,
-            separatorBuilder: (_, _) => const SizedBox(width: 12),
-            itemBuilder: (context, i) => _BrandTile2(brands[i]),
+        GridView(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: cols,
+            mainAxisSpacing: 12,
+            crossAxisSpacing: 12,
+            // أقصر من قبل (كانت 1.02) حتى تقرب الصورة من الاسم (طلب المالك، 1.0.17)، ومع الخط الكبير تكفي سطرين والسهم
+            mainAxisExtent: math.max(cardW / 1.2, 64 + _nameHeight(context, 'س\nس', cardW)),
           ),
+          children: [
+            for (var i = 0; i < cats.length; i++)
+              GestureDetector(
+                onTap: () => _openCat(context, cats[i]),
+                child: Container(
+                  decoration: BoxDecoration(color: _pastel(i), borderRadius: BorderRadius.circular(22)),
+                  clipBehavior: Clip.antiAlias,
+                  child: LayoutBuilder(
+                    builder: (context, k) {
+                      final side = math.min(
+                        k.maxWidth - 40,
+                        k.maxHeight - 13 - _nameHeight(context, cats[i].name, k.maxWidth),
+                      );
+                      return Stack(
+                        children: [
+                          PositionedDirectional(
+                            end: -8,
+                            bottom: -6,
+                            width: side,
+                            height: side,
+                            child: _tinted(cats[i].image, _pastel(i)),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.all(13),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(cats[i].name, maxLines: 2, overflow: TextOverflow.ellipsis, style: _name),
+                                const Spacer(),
+                                Container(
+                                  width: 32,
+                                  height: 32,
+                                  decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+                                  child: const Icon(Icons.arrow_forward_rounded, size: 17, color: _ink),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      );
+                    },
+                  ),
+                ),
+              ),
+          ],
         ),
+        if (brands.isNotEmpty) ...[
+          const SizedBox(height: 22),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: _Head(tr('العلامات التجارية'), count: tr('{0} علامة', [brands.length])),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: LayoutBuilder(
+              builder: (context, k) {
+                const gap = 10.0;
+                final n = (_w(context) / 98).floor().clamp(4, 12);
+                final size = ((k.maxWidth - gap * (n - 1)) / n * 10).floorToDouble() / 10;
+                return Wrap(spacing: gap, runSpacing: 14, children: [for (final b in brands) _BrandTile2(b, size)]);
+              },
+            ),
+          ),
+        ],
       ],
-    ],
-  );
+    );
+  }
 }
 
 // ═════════════════════════ 3 · القائمة الأنيقة: كل قسم سطر أبيض بصورة ملوّنة وسهم، والعلامات بطاقات بشريط بلونها
@@ -1079,8 +1102,11 @@ class _C6 extends StatelessWidget {
 /// بطاقة علامة في الشكل 2 (0.11.31، طلب المالك): لون العلامة خفيف جداً كخلفية مع إطار رفيع هادئ وظل بالكاد يُرى،
 /// والشعار في مربع أبيض بزوايا داخل البطاقة بمسافة أمان من الأطراف (بدل التدرّج والتوهج الصاخب)
 class _BrandTile2 extends StatefulWidget {
-  const _BrandTile2(this.brand);
+  const _BrandTile2(this.brand, this.size);
   final Brand brand;
+
+  /// عرض البطاقة: نفس التصميم (المقاس الأصلي 84) بنسبته مع عرض الخانة
+  final double size;
 
   @override
   State<_BrandTile2> createState() => _BrandTile2State();
@@ -1096,6 +1122,7 @@ class _BrandTile2State extends State<_BrandTile2> {
   @override
   Widget build(BuildContext context) {
     final b = widget.brand;
+    final f = widget.size / 84;
     final dark = AppColors.dark;
     final c = _brandColor(b, const Color(0xFF8A94A6));
     final bg = Color.lerp(AppColors.card, c, dark ? 0.16 : 0.08)!;
@@ -1108,16 +1135,16 @@ class _BrandTile2State extends State<_BrandTile2> {
         scale: _down ? 0.96 : 1,
         duration: const Duration(milliseconds: 110),
         child: SizedBox(
-          width: 84,
+          width: widget.size,
           child: Column(
             children: [
               Container(
-                width: 84,
-                height: 84,
-                padding: const EdgeInsets.all(11),
+                width: widget.size,
+                height: widget.size,
+                padding: EdgeInsets.all(11 * f),
                 decoration: BoxDecoration(
                   color: bg,
-                  borderRadius: BorderRadius.circular(22),
+                  borderRadius: BorderRadius.circular(22 * f),
                   border: Border.all(color: c.withValues(alpha: dark ? 0.30 : 0.16)),
                   boxShadow: dark
                       ? null
@@ -1127,7 +1154,7 @@ class _BrandTile2State extends State<_BrandTile2> {
                   clipBehavior: Clip.antiAlias,
                   decoration: BoxDecoration(
                     color: Colors.white, // الشعارات مصممة على أبيض (حتى في الليلي)
-                    borderRadius: BorderRadius.circular(15),
+                    borderRadius: BorderRadius.circular(15 * f),
                     border: Border.all(color: dark ? const Color(0x00000000) : const Color(0xFFEDEFF1)),
                   ),
                   padding: const EdgeInsets.all(4),
@@ -1141,7 +1168,7 @@ class _BrandTile2State extends State<_BrandTile2> {
                           style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 11.5, color: _ink),
                         )
                       : ClipRRect(
-                          borderRadius: BorderRadius.circular(11),
+                          borderRadius: BorderRadius.circular(11 * f),
                           child: NetImage(b.logo, fit: BoxFit.contain, width: double.infinity, height: double.infinity),
                         ),
                 ),

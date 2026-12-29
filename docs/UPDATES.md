@@ -13,7 +13,8 @@
   - التمرير (كل الصفحات من `CalmScrollBehavior`): كان يوقف فجأة، السبب `_slow = 500`، صار 60.
   - الهيدر (AppBar) أبيض في النهاري وداكن في الليلي من `buildTheme`؛ أي نص أو أيقونة فوقه بلون `AppColors.text` وليس أبيض ثابت.
   - «اسأل عن المنتج على واتساب» توأم بطاقة الضمان بأخضر واتساب وزر «راسلنا».
-  - الملفات: home_screen.dart، product_stories.dart، trimmed_photo.dart، common.dart، touch_feel.dart، theme.dart، product_screen.dart، cart_screen.dart، order_screen.dart
+  - صفحة الأقسام، التصميم 2 (`_C2`): البطاقة أقصر (1.2 بدل 1.02) والصورة تبدأ تحت الاسم مباشرة، والعلامات شبكة 4 بالسطر و8–12 على الآيباد بنفس تصميم `_BrandTile2` (test/categories_design2_test.dart)
+  - الملفات: home_screen.dart، product_stories.dart، trimmed_photo.dart، common.dart، touch_feel.dart، categories_designs.dart، theme.dart، product_screen.dart، cart_screen.dart، order_screen.dart
 
 - **الستوري: الصورة كاملة بدون قص** (بلاغ المالك من 1.0.15، أُصلح في 1.0.16+92)
   - المشكلة: صورة 9:16 على آيفون طويل ينقص من يمينها ويسارها، والاسم والخطوط فوق عنوانها.
