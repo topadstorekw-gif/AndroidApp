@@ -16,6 +16,7 @@
   - إذا فشل أول اتصال عند الفتح يعيد التطبيق المحاولة مرة وحدة بنفسه (`AppGate`)، وإذا ما تحمّلت الصورة الكاملة تبقى صورة البطاقة.
   - القياس كان على جهاز الاختبار، لا على جوال حقيقي.
   - المراجعة: 135 صورة قبل وبعد (جوال وآيباد وبالعرض وليلي) بدون تغيير في الشكل، و320 اختبار نجحت.
+  - على TestFlight (Xcode Cloud بناء 11، IN_BETA_TESTING). البناء أخذ 30 دقيقة (بناء 10 أخذ 7) ونجح بدون أخطاء، وسبب البطء غير معروف.
   - الملفات: lib/widgets/common.dart (NetImage وPressPreload وReveal)، lib/screens/{home,product,search,listing}_screen.dart، lib/widgets/{splash,image_viewer,deals_box}.dart، lib/core/prefs.dart، والاختبار test/smoothness_test.dart
 
 - **أندرويد: 64 بت فقط** (طلب المالك 29 ديسمبر، لنسخة التجربة ونسخة هواوي)
