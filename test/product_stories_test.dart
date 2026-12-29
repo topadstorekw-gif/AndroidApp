@@ -7,6 +7,7 @@ import 'package:topad/core/cart.dart';
 import 'package:topad/core/i18n.dart';
 import 'package:topad/core/library.dart';
 import 'package:topad/core/theme.dart';
+import 'package:topad/screens/listing_screen.dart';
 import 'package:topad/screens/product_screen.dart';
 import 'package:topad/widgets/common.dart';
 import 'package:topad/widgets/product_stories.dart';
@@ -27,6 +28,32 @@ Map<String, dynamic> _data({int n = 3, int stock = 5, int seconds = 6}) => {
         'image': 'https://x.test/$i.webp',
         'thumb': 'https://x.test/$i-t.webp',
       },
+  ],
+};
+
+/// صورة، منتج، صورة: كما يرسلها الخادم من 1.0.15
+Map<String, dynamic> _mixed({String link = '/c/audio', int w = 1080, int h = 1920}) => {
+  ..._data(n: 1),
+  'items': [
+    {
+      'type': 'image',
+      'id': 'sabc1234',
+      'name': 'عروض الشتاء',
+      'image': 'https://x.test/a.webp',
+      'w': w,
+      'h': h,
+      'link': link,
+    },
+    {'type': 'product', ...(_data(n: 1)['products'] as List).first as Map},
+    {
+      'type': 'image',
+      'id': 'sdef5678',
+      'name': 'انستا',
+      'image': 'https://x.test/b.webp',
+      'link': 'https://instagram.com/x',
+    },
+    {'type': 'video', 'id': 'x', 'slug': 'x', 'name': 'نوع جديد'},
+    {'type': 'image', 'id': 'sbad', 'name': 'بدون رابط', 'image': 'https://x.test/c.webp', 'link': ''},
   ],
 };
 
@@ -274,5 +301,63 @@ void main() {
     }
     expect(top(), lessThan(y * .5), reason: 'يرجع لدائرته ولا يختفي تحتها');
     await _closed(t);
+  });
+
+  testWidgets('صورة بقسم: زر «زيارة» فقط، يفتح القسم داخل التطبيق ثم يكمل بعد الرجوع', (t) async {
+    await _show(t, _mixed());
+    expect(find.text('نوع جديد'), findsNothing);
+    expect(find.text('بدون رابط'), findsNothing);
+    await t.tap(find.text('عروض الشتاء'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 400));
+    await t.pump();
+    expect(_in('زيارة'), findsOneWidget);
+    expect(_in('أضف للسلة'), findsNothing);
+    expect(_in('رؤية المنتج بالكامل'), findsNothing);
+    await t.tap(_in('زيارة'));
+    await t.pump();
+    await t.pump(const Duration(seconds: 1));
+    final page = t.widget<ListingScreen>(find.byType(ListingScreen));
+    expect((page.kind, page.slug), (ListingKind.category, 'audio'));
+    await t.pump(const Duration(seconds: 15));
+    t.state<NavigatorState>(find.byType(Navigator).first).pop();
+    await t.pump();
+    await t.pump(const Duration(seconds: 1));
+    expect(_in('زيارة'), findsOneWidget, reason: 'نفس الصورة بعد الرجوع');
+    await t.pump(const Duration(milliseconds: 6100));
+    await t.pump();
+    expect(_in('أضف للسلة'), findsOneWidget, reason: 'التالي منتج');
+    await t.tap(find.byIcon(Icons.close_rounded));
+    await _closed(t);
+    expect((await SharedPreferences.getInstance()).getStringList('stories_seen_v1'), ['sabc1234', '1']);
+  });
+
+  testWidgets('الصورة: كل المقاسات بدون قص ولا شيء يطلع برّا', (t) async {
+    for (final size in const [
+      Size(320, 568), Size(360, 640), Size(393, 852), Size(844, 390), Size(667, 375), //
+      Size(820, 1180), Size(1180, 820), Size(1376, 1032), Size(780, 800),
+    ]) {
+      for (final (w, h) in [(1080, 1920), (900, 500), (0, 0), (100, 3000), (3000, 100)]) {
+        await _show(
+          t,
+          _mixed(w: w, h: h),
+          size: size,
+          text: 1.6,
+        );
+        await t.tap(find.text('عروض الشتاء'));
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 400));
+        await t.pump(const Duration(milliseconds: 400));
+        expect(t.takeException(), isNull, reason: '$size $w×$h');
+        final see = t.getRect(find.byType(AmazonButton));
+        final photo = t.getRect(find.descendant(of: _viewer, matching: find.byType(NetImage)));
+        expect(see.bottom <= size.height && see.left >= 0 && see.right <= size.width, isTrue, reason: '$size $see');
+        expect(photo.overlaps(see), isFalse, reason: '$size $photo $see');
+        expect(photo.left >= 0 && photo.right <= size.width && photo.height > 5, isTrue, reason: '$size $photo');
+        if (w > 0) expect(photo.width / photo.height, closeTo(w / h, w / h * .02), reason: '$size');
+        await t.tap(find.byIcon(Icons.close_rounded));
+        await _closed(t);
+      }
+    }
   });
 }

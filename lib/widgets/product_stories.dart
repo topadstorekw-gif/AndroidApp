@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../core/cart.dart';
 import '../core/config.dart';
 import '../core/i18n.dart';
+import '../core/links.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
 import '../core/touch_feel.dart';
@@ -18,6 +19,7 @@ import 'common.dart';
 /// «ستوري المنتجات» تحت البحث في الرئيسية (1.0.13، اعتمد المالك تصميمه): دوائر بصور منتجات يختارها ويرتبها من
 /// لوحة التحكم ← التطبيق: تحكم وإحصاءات (/api/home ← stories {seconds, products[]}؛ بدونه لا يظهر شيء).
 /// الضغط على الدائرة يفتح المنتج بملء الشاشة: السعر و«أضف للسلة» و«رؤية المنتج بالكامل»، وينتقل للتالي لحاله.
+/// ومن 1.0.15 صورة يختارها المالك برابط أو قسم: الصورة وتحتها زر «زيارة» فقط (stories.items بالترتيب، وبدونها products).
 class ProductStories extends StatefulWidget {
   const ProductStories({super.key, required this.items, this.seconds = 6});
 
@@ -27,9 +29,11 @@ class ProductStories extends StatefulWidget {
   /// null إذا موقف من اللوحة أو خادم قديم
   static Widget? maybe(Object? raw) {
     if (raw is! Map) return null;
-    final items = [for (final j in toList(raw['products'])) StoryItem(j)]
-        .where((s) => s.product.slug.isNotEmpty)
-        .toList();
+    final mixed = raw['items'] is List;
+    final items = [
+      for (final j in toList(raw[mixed ? 'items' : 'products']))
+        if (!mixed || j['type'] == 'product' || j['type'] == 'image') StoryItem(j),
+    ].where((s) => s.isImage ? s.image.isNotEmpty && s.link.isNotEmpty : s.product.slug.isNotEmpty).toList();
     if (items.isEmpty) return null;
     final s = toI(raw['seconds']);
     return ProductStories(items: items, seconds: s <= 0 ? 6 : s.clamp(3, 15));
@@ -40,9 +44,29 @@ class ProductStories extends StatefulWidget {
 }
 
 class StoryItem {
-  StoryItem(Map<String, dynamic> j) : product = Product.fromJson(j), thumb = toS(j['thumb']);
+  StoryItem(Map<String, dynamic> j)
+    : isImage = j['type'] == 'image',
+      id = toS(j['id']),
+      product = Product.fromJson(j['type'] == 'image' ? const {} : j),
+      _name = toS(j['name']),
+      _image = toS(j['image']),
+      thumb = toS(j['thumb']),
+      link = toS(j['link']),
+      ratio = toD(j['w']) > 0 && toD(j['h']) > 0 ? toD(j['w']) / toD(j['h']) : null;
 
+  /// صورة برابط أو قسم (وليست منتجاً)
+  final bool isImage;
+
+  /// رقم المنتج، أو رقم الصورة (s…) ← لحفظ «شافها»
+  final String id;
   final Product product;
+  final String _name, _image, link;
+
+  /// العرض ÷ الطول للصورة (null = غير معروف)
+  final double? ratio;
+
+  String get name => isImage ? _name : product.name;
+  String get image => isImage ? _image : product.image;
 
   /// النسخة الصغيرة من الصورة للدائرة (فاضية = الصورة نفسها)
   final String thumb;
@@ -56,7 +80,7 @@ class _ProductStoriesState extends State<ProductStories> {
   static const _item = 76.0, _gap = 12.0, _side = 14.0, _top = 12.0, _ring = 72.0;
 
   final _scroll = ScrollController();
-  final _seen = <int>{};
+  final _seen = <String>{};
   int? _down;
 
   @override
@@ -64,7 +88,7 @@ class _ProductStoriesState extends State<ProductStories> {
     super.initState();
     SharedPreferences.getInstance()
         .then((p) {
-          final ids = (p.getStringList(_seenKey) ?? const []).map(int.tryParse).nonNulls;
+          final ids = p.getStringList(_seenKey) ?? const <String>[];
           if (mounted) setState(() => _seen.addAll(ids));
         })
         .catchError((_) {});
@@ -79,11 +103,11 @@ class _ProductStoriesState extends State<ProductStories> {
   /// يظهر في العارض الآن: حلقته تصير رمادية، والصف يتحرك حتى تبقى دائرته ظاهرة (الإغلاق يرجع لها)
   void _shown(int i) {
     if (!mounted || i >= widget.items.length) return;
-    if (_seen.add(widget.items[i].product.id)) {
+    if (_seen.add(widget.items[i].id)) {
       setState(() {});
-      final now = {for (final s in widget.items) s.product.id};
+      final now = {for (final s in widget.items) s.id};
       SharedPreferences.getInstance()
-          .then((p) => p.setStringList(_seenKey, [for (final id in _seen.where(now.contains)) '$id']))
+          .then((p) => p.setStringList(_seenKey, [for (final id in _seen.where(now.contains)) id]))
           .catchError((_) => false);
     }
     if (!_scroll.hasClients) return;
@@ -164,16 +188,16 @@ class _ProductStoriesState extends State<ProductStories> {
 
   Widget _circle(int i, double textHeight) {
     final s = widget.items[i];
-    final seen = _seen.contains(s.product.id);
+    final seen = _seen.contains(s.id);
     return Semantics(
       button: true,
-      label: s.product.name,
+      label: s.name,
       excludeSemantics: true,
       onTap: () => _open(i),
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTapDown: (_) {
-          preloadImage(context, s.product.image);
+          preloadImage(context, s.image);
           setState(() => _down = i);
         },
         onTapUp: (_) => setState(() => _down = null),
@@ -201,13 +225,20 @@ class _ProductStoriesState extends State<ProductStories> {
                           ),
                   ),
                   child: Container(
-                    padding: const EdgeInsets.all(7),
+                    padding: EdgeInsets.all(s.isImage ? 0 : 7), // صورة المالك تملأ الدائرة
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       color: Colors.white, // صور المنتجات على أبيض حتى في الليلي
                       border: Border.all(color: _railColor, width: 3),
                     ),
-                    child: ClipOval(child: NetImage(s.thumb.isEmpty ? s.product.image : s.thumb)),
+                    child: ClipOval(
+                      child: SizedBox.expand(
+                        child: NetImage(
+                          s.thumb.isEmpty ? s.image : s.thumb,
+                          fit: s.isImage ? BoxFit.cover : BoxFit.contain,
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -215,7 +246,7 @@ class _ProductStoriesState extends State<ProductStories> {
               SizedBox(
                 height: textHeight,
                 child: Text(
-                  s.product.name,
+                  s.name,
                   // سطر واحد بالكلمات الكاملة التي تدخل فيه، بدون نقط (طلب المالك): يلتف عند الكلمة ويظهر أول سطر فقط
                   maxLines: 1,
                   softWrap: true,
@@ -285,7 +316,8 @@ class _StoryViewerState extends State<StoryViewer> with SingleTickerProviderStat
   _Add _add = _Add.idle;
 
   int get _i => widget.at.value;
-  Product get _p => widget.items[_i].product;
+  StoryItem get _s => widget.items[_i];
+  Product get _p => _s.product;
 
   @override
   void initState() {
@@ -335,14 +367,21 @@ class _StoryViewerState extends State<StoryViewer> with SingleTickerProviderStat
   void _sync() {
     if (!mounted) return;
     final run =
-        (_route?.isCompleted ?? true) && _fingers == 0 && !_away && !_hidden && !_dragging && !_reader && _wait == null;
+        (_route?.isCompleted ?? true) &&
+        (ModalRoute.of(context)?.isCurrent ?? true) && // «زيارة» فتحت صفحة فوقه
+        _fingers == 0 &&
+        !_away &&
+        !_hidden &&
+        !_dragging &&
+        !_reader &&
+        _wait == null;
     if (run == _time.isAnimating) return;
     run ? _time.forward() : _time.stop();
   }
 
   void _shown() {
     widget.onShown(_i);
-    if (_i + 1 < widget.items.length) preloadImage(context, widget.items[_i + 1].product.image);
+    if (_i + 1 < widget.items.length) preloadImage(context, widget.items[_i + 1].image);
   }
 
   void _go(int d) {
@@ -390,6 +429,11 @@ class _StoryViewerState extends State<StoryViewer> with SingleTickerProviderStat
       ),
     );
     if (mounted) _pause(() => _away = false);
+  }
+
+  /// زر «زيارة»: روابط المتجر والأقسام داخل التطبيق، وغيرها في المتصفح
+  void _visit() {
+    if (ModalRoute.of(context)?.isCurrent ?? true) openLink(context, _s.link);
   }
 
   void _dragEnd(DragEndDetails d) {
@@ -459,7 +503,10 @@ class _StoryViewerState extends State<StoryViewer> with SingleTickerProviderStat
     final side = size.width > size.height; // الجوال بالعرض والآيباد بالعرض: الصورة بجانب الكرت
     final card = Center(
       heightFactor: 1,
-      child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 560), child: _card()),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 560),
+        child: _s.isImage ? _visitButton() : _card(),
+      ),
     );
     Widget half(Widget start, Widget end) => Row(
       children: [
@@ -477,19 +524,20 @@ class _StoryViewerState extends State<StoryViewer> with SingleTickerProviderStat
             children: [
               const ColoredBox(color: Colors.white),
               area(_photo(still, size)),
-              // التدرّج فوق الصورة أيضاً، فلا يبان مربع خلفيتها البيضاء
-              const IgnorePointer(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [_shade, Color(0x00131921), Color(0x00131921), _shade],
-                      stops: [0, .3, .65, 1],
+              if (!_s.isImage)
+                // التدرّج فوق الصورة أيضاً، فلا يبان مربع خلفيتها البيضاء
+                const IgnorePointer(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [_shade, Color(0x00131921), Color(0x00131921), _shade],
+                        stops: [0, .3, .65, 1],
+                      ),
                     ),
                   ),
                 ),
-              ),
               // بالعربي: اليسار التالي واليمين السابق (وبالإنجليزي العكس)
               area(half(_tap(tr('السابق'), -1), _tap(tr('التالي'), 1))),
               if (side) half(const SizedBox.shrink(), Center(child: SingleChildScrollView(child: card))),
@@ -571,10 +619,10 @@ class _StoryViewerState extends State<StoryViewer> with SingleTickerProviderStat
   );
 
   Widget _photo(bool still, Size size) => Padding(
-    padding: const EdgeInsets.fromLTRB(20, 6, 20, 10),
+    padding: _s.isImage ? const EdgeInsets.fromLTRB(12, 4, 12, 12) : const EdgeInsets.fromLTRB(20, 6, 20, 10),
     child: Center(
       child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: size.shortestSide >= 600 ? 560 : 380),
+        constraints: BoxConstraints(maxWidth: _s.isImage ? double.infinity : (size.shortestSide >= 600 ? 560 : 380)),
         child: TweenAnimationBuilder<double>(
           key: ValueKey(_i),
           tween: Tween(begin: still ? 1 : 0, end: 1),
@@ -586,12 +634,30 @@ class _StoryViewerState extends State<StoryViewer> with SingleTickerProviderStat
           ),
           child: Semantics(
             image: true,
-            label: _p.name,
-            child: SizedBox.expand(child: NetImage(_p.image)),
+            label: _s.name,
+            child: _s.isImage ? _picture() : SizedBox.expand(child: NetImage(_p.image)),
           ),
         ),
       ),
     ),
+  );
+
+  /// صورة المالك كاملة بدون قص، وأطرافها دائرية إذا عُرف مقاسها
+  Widget _picture() {
+    final r = _s.ratio;
+    if (r == null) return SizedBox.expand(child: NetImage(_s.image));
+    return AspectRatio(
+      aspectRatio: r,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(18),
+        child: NetImage(_s.image, fit: BoxFit.cover),
+      ),
+    );
+  }
+
+  Widget _visitButton() => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+    child: AmazonButton(label: tr('زيارة'), onTap: _visit),
   );
 
   Widget _card() {

@@ -664,4 +664,5 @@ const Map<String, String> enStrings = {
   'التالي': 'Next',
   'تمت الإضافة': 'Added',
   'رؤية المنتج بالكامل': 'View full product',
+  'زيارة': 'Visit',
 };
