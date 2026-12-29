@@ -1,4 +1,4 @@
-# نسخة AppGallery (هواوي): ملف APK واحد لأجهزة 32 و64 بت + تجربة على أندرويد بدون خدمات قوقل
+# نسخة AppGallery (هواوي): ملف APK لأجهزة 64 بت فقط (المالك طلب إزالة 32 بت) + تجربة على أندرويد بدون خدمات قوقل
 # يدوي فقط وبطلب المالك. التوقيع الثابت من السر ANDROID_SIGNING (كلمة السر:المفتاح base64)؛ بدونه يخرج الملف بمفتاح debug ويجب توقيعه قبل الرفع
 name: Build AppGallery APK
 
@@ -32,7 +32,12 @@ jobs:
           printf '%s' "${SIGNING#*:}" | base64 -d > "$RUNNER_TEMP/k.p12"
           echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/k.p12" >> "$GITHUB_ENV"
           echo "ANDROID_KEYSTORE_PASSWORD=$P" >> "$GITHUB_ENV"
-      - run: flutter build apk --release --target-platform android-arm,android-arm64
+      - run: flutter build apk --release --target-platform android-arm64
+        env: { ANDROID_64_ONLY: '1' }
+      - name: Only 64-bit files inside
+        run: |
+          L=$(unzip -l build/app/outputs/flutter-apk/app-release.apk | grep -o 'lib/[^/]*/' | sort -u); echo "$L"
+          [ "$L" = "lib/arm64-v8a/" ]
       - if: always()
         run: rm -f "$RUNNER_TEMP/k.p12"
       - uses: actions/upload-artifact@v4

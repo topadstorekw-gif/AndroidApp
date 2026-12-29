@@ -28,6 +28,12 @@ android {
         versionName = flutter.versionName
     }
 
+    // نسخة 64 بت فقط (build-appgallery.yml): بعض الإضافات تضيف ملفات ناقصة لأنواع ثانية،
+    // ولو بقيت لتركّب التطبيق على جوال 32 بت ثم توقف عند الفتح
+    if (System.getenv("ANDROID_64_ONLY") == "1") {
+        packaging.jniLibs.excludes += setOf("lib/armeabi-v7a/**", "lib/armeabi/**", "lib/x86/**", "lib/x86_64/**")
+    }
+
     // توقيع النشر الثابت (AppGallery): المفتاح من متغيرات البيئة فقط، ولا يُحفظ في المستودع أبداً.
     // بدونه يُوقّع بمفتاح debug (للتجربة، ولا يُقبل في المتاجر)
     val releaseKey = System.getenv("ANDROID_KEYSTORE_PATH").orEmpty()
