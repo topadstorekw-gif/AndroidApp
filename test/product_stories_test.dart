@@ -193,6 +193,41 @@ void main() {
     }
   });
 
+  testWidgets('الجوال بالعرض: كل المكان الفارغ جهة الكرت ينقل للتالي، ويمين الصورة السابق، والأزرار كما هي', (t) async {
+    for (final size in const [Size(844, 390), Size(667, 375), Size(1180, 820)]) {
+      for (final en in [false, true]) {
+        L.en = en;
+        await _show(t, _data(), size: size);
+        double x(double v) => en ? size.width - v : v;
+        final name = find.descendant(of: _viewer, matching: find.text('$_long 1'));
+        for (final p in [
+          (WidgetTester _) => Offset(x(6), size.height * .6),
+          (WidgetTester _) => Offset(x(size.width * .25), size.height - 6),
+          (WidgetTester _) => Offset(x(size.width * .6), size.height * .6),
+          (WidgetTester t) => t.getCenter(name),
+        ]) {
+          await _open(t);
+          await t.tapAt(p(t));
+          await t.pump();
+          expect(_in('$_long 2'), findsOneWidget, reason: '$size $en');
+          await t.tapAt(Offset(x(size.width * .92), size.height * .6));
+          await t.pump();
+          expect(_in('$_long 1'), findsOneWidget, reason: 'السابق $size $en');
+          await t.tap(find.byIcon(Icons.close_rounded));
+          await _closed(t);
+        }
+        await _open(t);
+        await t.tap(find.descendant(of: _viewer, matching: find.byType(AmazonButton)));
+        await t.pump();
+        expect(_in('$_long 1'), findsOneWidget, reason: 'زر السلة لا ينقل');
+        expect(_cart.count, 1);
+        await t.pump(const Duration(seconds: 2));
+        await t.tap(find.byIcon(Icons.close_rounded));
+        await _closed(t);
+      }
+    }
+  });
+
   testWidgets('السحب لتحت: القصير يرجع والطويل يغلق', (t) async {
     await _show(t, _data());
     await _open(t);

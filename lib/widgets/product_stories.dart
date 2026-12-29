@@ -566,8 +566,26 @@ class _StoryViewerState extends State<StoryViewer> with SingleTickerProviderStat
                   ),
                 ),
               // بالعربي: اليسار التالي واليمين السابق (وبالإنجليزي العكس)
-              area(half(_tap(tr('السابق'), -1), _tap(tr('التالي'), 1))),
-              if (side) half(const SizedBox.shrink(), Center(child: SingleChildScrollView(child: card))),
+              // والشاشة بالعرض: اللمس في كل الشاشة، ربع لجهة الصورة = السابق والباقي حتى حول الكرت = التالي
+              Row(
+                children: [
+                  Expanded(child: _tap(tr('السابق'), -1)),
+                  Expanded(flex: side ? 3 : 1, child: _tap(tr('التالي'), 1)),
+                ],
+              ),
+              if (side)
+                half(
+                  const SizedBox.shrink(),
+                  Center(
+                    // فوق الاسم والسعر = التالي أيضاً، والأزرار كما هي
+                    child: GestureDetector(
+                      excludeFromSemantics: true,
+                      onLongPress: () {},
+                      onTap: () => _go(1),
+                      child: SingleChildScrollView(child: card),
+                    ),
+                  ),
+                ),
             ],
           ),
         ),
