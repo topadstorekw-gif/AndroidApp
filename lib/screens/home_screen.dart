@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
@@ -91,8 +92,16 @@ class _HomeScreenState extends State<HomeScreen> {
   /// كم نزلت الصفحة: الرأس وحده يسمعها ويتحرك معها نقطة بنقطة (بدون إعادة بناء الأقسام ولا تغيير مكانها)
   final _y = ValueNotifier<double>(0);
 
+  Object? _madeFor;
+  List<Widget> _made = const [];
+
+  /// حركة دخول الأقسام لأول فتح فقط: بعدها القسم اللي توصله الشاشة يكون جاهزاً (كان يدخل باهتاً مع التمرير السريع)
+  Timer? _settle;
+  bool _settled = false;
+
   @override
   void dispose() {
+    _settle?.cancel();
     _y.dispose();
     super.dispose();
   }
@@ -132,21 +141,6 @@ class _HomeScreenState extends State<HomeScreen> {
                   top: head.full,
                   load: _load,
                   builder: (context, data, reload) {
-                    final hero = data.home['hero'] is Map ? Map<String, dynamic>.from(data.home['hero'] as Map) : null;
-                    final stories = ProductStories.maybe(data.home['stories']);
-                    final slider = HomeSlider.maybe(data.home['slider']);
-                    final rawWeek = data.home['product_week']; // «منتج الأسبوع» من اللوحة
-                    final weekCard = ProductWeekCard.maybe(rawWeek);
-                    // البطاقة العادية تقرأ منتجاتها وعدّادها مرة واحدة: بيانات جديدة = بطاقة جديدة (والصفراء تحدّث نفسها)
-                    final week = weekCard == null
-                        ? null
-                        : KeyedSubtree(
-                            key: ValueKey(weekCard is ProductWeekCard ? 'week $rawWeek' : 'week'),
-                            child: weekCard,
-                          );
-                    final blocks = homeBlocks(data.home, week: week != null);
-                    final keys = homeKeys(blocks);
-                    final weekFirst = !blocks.any((s) => s['type'] == 'week');
                     return RefreshIndicator(
                       color: AppColors.orange,
                       onRefresh: reload,
@@ -156,29 +150,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           900,
                         ), // الأقسام اللي تحت تتحمل صورها قبل ما توصلها الشاشة
                         padding: EdgeInsets.only(top: head.full, bottom: 24 + MediaQuery.paddingOf(context).bottom),
-                        children: [
-                          // ستوري المنتجات تحت البحث (لوحة التحكم ← التطبيق: تحكم وإحصاءات)
-                          if (stories != null) KeyedSubtree(key: const ValueKey('stories'), child: stories),
-                          // شريط الشحن (تشغيل/إيقاف من لوحة التحكم ← واجهة المتجر)
-                          ValueListenableBuilder<bool>(
-                            valueListenable: ShipBar.enabled,
-                            builder: (context, on, _) => on ? const ShipBar() : const SizedBox.shrink(),
-                          ),
-                          if (slider != null)
-                            Padding(
-                              key: const ValueKey('slider'),
-                              padding: const EdgeInsets.only(top: 10),
-                              child: slider,
-                            ),
-                          if (weekFirst) ?week,
-                          // الأقسام تظهر بحركة ناعمة من تحت
-                          for (final (i, s) in blocks.indexed)
-                            Reveal(
-                              key: keys[i],
-                              delay: 60 * i.clamp(0, 4),
-                              child: s['type'] == 'week' ? week! : _section(context, s, hero, data.brands),
-                            ),
-                        ],
+                        children: _sections(context, data),
                       ),
                     );
                   },
@@ -195,6 +167,51 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       ),
     );
+  }
+
+  /// نفس القائمة ما دامت البيانات والألوان واللغة والخط كما هي: الكيبورد والشريط السفلي يغيّران المسافات
+  /// حول الصفحة فقط، فلا تنبني الأقسام كلها من جديد (1.0.19). أي شيء تقرؤه الأقسام وقت بنائها لازم يكون في المفتاح.
+  List<Widget> _sections(BuildContext context, HomeData data) {
+    final key = (data, AppColors.dark, L.en, AppFont.style.value);
+    if (key == _madeFor) return _made;
+    _settle ??= Timer(const Duration(milliseconds: 800), () => _settled = true);
+    _madeFor = key;
+    return _made = _build(context, data);
+  }
+
+  List<Widget> _build(BuildContext context, HomeData data) {
+    final hero = data.home['hero'] is Map ? Map<String, dynamic>.from(data.home['hero'] as Map) : null;
+    final stories = ProductStories.maybe(data.home['stories']);
+    final slider = HomeSlider.maybe(data.home['slider']);
+    final rawWeek = data.home['product_week']; // «منتج الأسبوع» من اللوحة
+    final weekCard = ProductWeekCard.maybe(rawWeek);
+    // البطاقة العادية تقرأ منتجاتها وعدّادها مرة واحدة: بيانات جديدة = بطاقة جديدة (والصفراء تحدّث نفسها)
+    final week = weekCard == null
+        ? null
+        : KeyedSubtree(key: ValueKey(weekCard is ProductWeekCard ? 'week $rawWeek' : 'week'), child: weekCard);
+    final blocks = homeBlocks(data.home, week: week != null);
+    final keys = homeKeys(blocks);
+    final weekFirst = !blocks.any((s) => s['type'] == 'week');
+    return [
+      // ستوري المنتجات تحت البحث (لوحة التحكم ← التطبيق: تحكم وإحصاءات)
+      if (stories != null) KeyedSubtree(key: const ValueKey('stories'), child: stories),
+      // شريط الشحن (تشغيل/إيقاف من لوحة التحكم ← واجهة المتجر)
+      ValueListenableBuilder<bool>(
+        valueListenable: ShipBar.enabled,
+        builder: (context, on, _) => on ? const ShipBar() : const SizedBox.shrink(),
+      ),
+      if (slider != null)
+        Padding(key: const ValueKey('slider'), padding: const EdgeInsets.only(top: 10), child: slider),
+      if (weekFirst) ?week,
+      // الأقسام تظهر بحركة ناعمة من تحت
+      for (final (i, s) in blocks.indexed)
+        Reveal(
+          key: keys[i],
+          delay: 60 * i.clamp(0, 4),
+          skip: () => _settled,
+          child: s['type'] == 'week' ? week! : _section(context, s, hero, data.brands),
+        ),
+    ];
   }
 
   Widget _section(BuildContext context, Map<String, dynamic> s, Map<String, dynamic>? hero, List<Brand> brands) {

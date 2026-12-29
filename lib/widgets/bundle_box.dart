@@ -353,7 +353,7 @@ Widget _pic(Product p, {double? size, double pad = 3}) => Container(
   height: size,
   padding: EdgeInsets.all(pad),
   decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
-  child: NetImage(p.image),
+  child: NetImage(p.image, decode: NetImage.card),
 );
 
 /// كمالية في صف: الصورة، الاسم والسعر، وزر «+»

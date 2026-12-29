@@ -295,7 +295,7 @@ class _OrderScreenState extends State<OrderScreen> {
                         children: [
                           Row(
                             children: [
-                              SizedBox(width: 56, height: 56, child: NetImage(toS(i['image']))),
+                              SizedBox(width: 56, height: 56, child: NetImage(toS(i['image']), decode: NetImage.card)),
                               const SizedBox(width: 10),
                               Expanded(
                                 child: Column(

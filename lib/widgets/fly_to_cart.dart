@@ -57,6 +57,7 @@ class _Flyer extends StatefulWidget {
 }
 
 class _FlyerState extends State<_Flyer> with SingleTickerProviderStateMixin {
+  late final _size = smallSize(widget.image);
   late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 720))
     ..forward().whenComplete(widget.onDone);
 
@@ -93,7 +94,7 @@ class _FlyerState extends State<_Flyer> with SingleTickerProviderStateMixin {
                     border: Border.all(color: AppColors.accent, width: 2),
                     boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 10, offset: Offset(0, 4))],
                   ),
-                  child: ClipOval(child: NetImage(widget.image)),
+                  child: ClipOval(child: NetImage(widget.image, decode: _size)),
                 ),
               ),
             ),

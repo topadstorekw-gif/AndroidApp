@@ -61,8 +61,8 @@ class CalmTap extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if ((MediaQuery.gestureSettingsOf(context).touchSlop ?? kTouchSlop) <= slop) return child;
     final mq = MediaQuery.of(context);
-    if ((mq.gestureSettings.touchSlop ?? kTouchSlop) <= slop) return child;
     return MediaQuery(
       data: mq.copyWith(gestureSettings: const DeviceGestureSettings(touchSlop: slop)),
       child: child,

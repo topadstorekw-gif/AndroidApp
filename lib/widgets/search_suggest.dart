@@ -714,7 +714,7 @@ class _ImageBox extends StatelessWidget {
       borderRadius: BorderRadius.circular(radius),
       border: border || !AppColors.dark ? Border.all(color: const Color(0xFFEEF0F2)) : null,
     ),
-    child: NetImage(p.image),
+    child: NetImage(p.image, decode: NetImage.card),
   );
 }
 

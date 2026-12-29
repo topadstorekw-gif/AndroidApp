@@ -68,7 +68,14 @@ class _Tap extends StatefulWidget {
 
 class _TapState extends State<_Tap> {
   final _tag = Object();
+  final _photos = PressPreload();
   bool _down = false;
+
+  @override
+  void dispose() {
+    _photos.cancel();
+    super.dispose();
+  }
 
   void _press(bool v) {
     if (_down != v) setState(() => _down = v);
@@ -80,12 +87,19 @@ class _TapState extends State<_Tap> {
     return CardScope(
       tag: _tag,
       child: Listener(
-        onPointerDown: (_) {
+        onPointerDown: (e) {
           _press(true);
-          preloadProduct(context, p);
+          _photos.down(e, context, p);
         },
-        onPointerUp: (_) => _press(false),
-        onPointerCancel: (_) => _press(false),
+        onPointerMove: _photos.move,
+        onPointerUp: (_) {
+          _press(false);
+          _photos.up();
+        },
+        onPointerCancel: (_) {
+          _press(false);
+          _photos.cancel();
+        },
         child: AnimatedScale(
           scale: _down ? 0.985 : 1,
           duration: const Duration(milliseconds: 120),
@@ -139,7 +153,7 @@ class _BigPhoto extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Stack(
     children: [
-      Positioned.fill(child: gallery ? CardImage(p, pad: 12) : _Photo(p, radius: 14, pad: 14)),
+      Positioned.fill(child: gallery ? CardImage(p, pad: 12, decode: NetImage.full) : _Photo(p, radius: 14, pad: 14)),
       if (p.onSale)
         PositionedDirectional(
           top: 8,

@@ -53,8 +53,16 @@ class AppPrefs extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   @override
-  void didChangePlatformBrightness() {
-    if (themeMode != ThemeMode.system) return;
+  void didChangePlatformBrightness() => _followSystem();
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) => _followSystem();
+
+  /// الآيفون يقلب الوضع لحظة (نهاري وليلي) وهو يصوّر التطبيق في الخلفية: ننتظر الرجوع، ولا نعيد بناء الشاشات إلا إذا تغيّر فعلاً
+  void _followSystem() {
+    final life = WidgetsBinding.instance.lifecycleState;
+    final away = life != null && life != AppLifecycleState.resumed && life != AppLifecycleState.inactive;
+    if (themeMode != ThemeMode.system || away || AppColors.dark == _systemDark) return;
     _apply();
     notifyListeners();
   }

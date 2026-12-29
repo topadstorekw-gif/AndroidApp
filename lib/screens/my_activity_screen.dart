@@ -122,7 +122,7 @@ class _Card extends StatelessWidget {
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(color: AppColors.border),
                       ),
-                      child: NetImage(toS(product['image'])),
+                      child: NetImage(toS(product['image']), decode: NetImage.card),
                     ),
                     const SizedBox(width: 12),
                     Expanded(

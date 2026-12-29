@@ -142,8 +142,9 @@ class _ListingScreenState extends State<ListingScreen> {
                 child: RefreshIndicator(color: AppColors.orange, onRefresh: _load, child: _body(context, cat, title)),
               ),
             ),
+      // isFirstOf وليس of: الثانية تعيد بناء القائمة كلها عند فتح منتج والرجوع
       // الشريط السفلي يبقى ظاهراً لما تُفتح القائمة فوق التبويبات (وليس في تبويب التخفيضات نفسه — فيه شريط الشاشة الرئيسية)
-      bottomNavigationBar: ModalRoute.of(context)?.isFirst == false ? const ShellNavBar() : null,
+      bottomNavigationBar: ModalRoute.isFirstOf(context) == false ? const ShellNavBar() : null,
     );
   }
 

@@ -46,7 +46,11 @@ class _ImageViewerState extends State<ImageViewer> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _center(_i, animate: false));
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _center(_i, animate: false);
+      _near(_i);
+    });
   }
 
   @override
@@ -81,6 +85,14 @@ class _ImageViewerState extends State<ImageViewer> {
       _zoomed = false;
     });
     _center(i);
+    _near(i);
+  }
+
+  /// الصورة التالية والسابقة تتحمل قبل ما يسحب العميل
+  void _near(int i) {
+    for (final k in [i + 1, i - 1]) {
+      if (k >= 0 && k < widget.images.length) preloadImage(context, widget.images[k]);
+    }
   }
 
   void _doubleTap(TapDownDetails d) {
@@ -184,7 +196,10 @@ class _ImageViewerState extends State<ImageViewer> {
                                 },
                                 child: Padding(
                                   padding: const EdgeInsets.all(14),
-                                  child: Center(child: NetImage(images[i])),
+                                  child: Center(
+                                    // الشاشة الكبيرة: صورة أصغر من المربع تظهر بحجمها، والمصغّرة تملأه فتقفز
+                                    child: NetImage(images[i], under: many && side <= 450 ? NetImage.thumb : null),
+                                  ),
                                 ),
                               ),
                             ),
@@ -286,7 +301,10 @@ class _Thumb extends StatelessWidget {
             border: Border.all(color: active ? color : Colors.transparent, width: 2.5),
             boxShadow: active ? [BoxShadow(color: color.withValues(alpha: 0.35), blurRadius: 10)] : null,
           ),
-          child: ClipRRect(borderRadius: BorderRadius.circular(7), child: NetImage(url)),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(7),
+            child: NetImage(url, decode: NetImage.thumb),
+          ),
         ),
       ),
     ),

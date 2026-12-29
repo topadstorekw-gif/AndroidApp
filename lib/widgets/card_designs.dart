@@ -1,4 +1,3 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -167,12 +166,15 @@ class CardBadge extends StatelessWidget {
 
 /// صورة المنتج في البطاقة: على أبيض (حتى في الليلي)، مع الشارة وحركة Hero لصفحة المنتج
 class CardImage extends StatelessWidget {
-  const CardImage(this.p, {super.key, this.radius = 12, this.pad = 8, this.border});
+  const CardImage(this.p, {super.key, this.radius = 12, this.pad = 8, this.border, this.decode = NetImage.card});
 
   final Product p;
   final double radius;
   final double pad;
   final Border? border;
+
+  /// حجم الصورة في الذاكرة ([NetImage.full] للبطاقة الكبيرة)
+  final int decode;
 
   @override
   Widget build(BuildContext context) {
@@ -188,7 +190,7 @@ class CardImage extends StatelessWidget {
                   border: border,
                 ),
                 clipBehavior: Clip.antiAlias,
-                child: CardGallery(p, pad: pad, key: ValueKey(p.id)),
+                child: CardGallery(p, pad: pad, decode: decode, key: ValueKey(p.id)),
               )
             : _single(context),
       );
@@ -198,8 +200,8 @@ class CardImage extends StatelessWidget {
 
   Widget _single(BuildContext context) {
     final tag = CardScope.tagOf(context);
-    Widget img = NetImage(p.image, trim: true);
-    if (tag != null) img = _photoHero(tag, p.image, img);
+    Widget img = NetImage(p.image, trim: true, decode: decode);
+    if (tag != null) img = _photoHero(tag, p.image, img, decode);
     return Container(
       decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(radius), border: border),
       clipBehavior: Clip.antiAlias,
@@ -216,11 +218,11 @@ class CardImage extends StatelessWidget {
 }
 
 /// انتقال صورة البطاقة لصفحة المنتج والرجوع: تتحول بالتدريج من «بدون فراغ» (البطاقة) إلى الصورة كاملة (الصفحة) بلا قفزة
-Widget _photoHero(Object tag, String path, Widget child) => Hero(
+Widget _photoHero(Object tag, String path, Widget child, int decode) => Hero(
   tag: tag,
   flightShuttleBuilder: Api.img(path).isEmpty
       ? null
-      : (_, animation, _, _, _) => TrimmedPhoto(CachedNetworkImageProvider(Api.img(path)), toFull: animation),
+      : (_, animation, _, _, _) => TrimmedPhoto(photoOf(Api.img(path), decode), toFull: animation),
   child: child,
 );
 
@@ -1321,10 +1323,11 @@ class _D12 extends StatelessWidget {
 /// تقليب صور المنتج داخل البطاقة (0.11.58، الشكل 1 «نقاط صفراء» الذي اعتمده المالك):
 /// السحب يمين/يسار بين صور المنتج، والضغط يفتح المنتج كالعادة؛ نقاط صغيرة على كبسولة بيضاء أسفل الصورة والحالية خط أصفر أطول.
 class CardGallery extends StatefulWidget {
-  const CardGallery(this.p, {super.key, this.pad = 8});
+  const CardGallery(this.p, {super.key, this.pad = 8, this.decode = NetImage.card});
 
   final Product p;
   final double pad;
+  final int decode;
 
   @override
   State<CardGallery> createState() => _CardGalleryState();
@@ -1365,7 +1368,7 @@ class _CardGalleryState extends State<CardGallery> {
   /// الصورة التالية تتحمل في الخلفية، فلما يسحب العميل تطلع فوراً (0.11.62)
   void _preloadNext(int i) {
     final g = widget.p.images;
-    if (i + 1 < g.length) preloadImage(context, g[i + 1]);
+    if (i + 1 < g.length) preloadImage(context, g[i + 1], decode: widget.decode);
   }
 
   @override
@@ -1399,9 +1402,11 @@ class _CardGalleryState extends State<CardGallery> {
         _preloadNext(v);
       },
       itemBuilder: (_, k) {
-        Widget img = NetImage(g[k], trim: true);
+        Widget img = NetImage(g[k], trim: true, decode: widget.decode);
         // طيران الصورة لصفحة المنتج من الصورة الظاهرة فقط
-        if (k == _i && tag != null) img = k == 0 ? _photoHero(tag, g[0], img) : Hero(tag: tag, child: img);
+        if (k == _i && tag != null) {
+          img = k == 0 ? _photoHero(tag, g[0], img, widget.decode) : Hero(tag: tag, child: img);
+        }
         return Padding(padding: EdgeInsets.all(widget.pad), child: img);
       },
     );

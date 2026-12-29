@@ -412,6 +412,7 @@ extension _PdPage on _ProductScreenState {
       // (على الآيفون الحقيقي طبقته بلا حدود وتلوّن الشاشة كلها — 0.11.25)
       Widget img = NetImage(
         images[i],
+        under: i == 0 ? NetImage.card : null,
         color: tint ? _Pd.stage : null,
         colorBlendMode: tint ? BlendMode.multiply : null,
       );

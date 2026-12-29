@@ -261,13 +261,13 @@ class _SearchScreenState extends State<SearchScreen> {
           NavAutoHide.onScroll(n);
           return false;
         },
-        child: _body(),
+        child: Builder(builder: _body),
       ),
       bottomNavigationBar: const ShellNavBar(), // الشريط السفلي يبقى ظاهراً (طلب المالك)
     );
   }
 
-  Widget _body() {
+  Widget _body(BuildContext context) {
     final text = _controller.text.trim();
     if (text.isEmpty) return _historyView();
     if (_suggest) return _suggestView(text);
@@ -285,54 +285,67 @@ class _SearchScreenState extends State<SearchScreen> {
     final shown = _filter.apply(_products);
     final listMode = ListingView.list.value;
     final side = wideSide(context, 760, 10);
-    return ListView(
+    return CustomScrollView(
       scrollCacheExtent: const ScrollCacheExtent.pixels(900),
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-      children: [
-        if (_loading) LinearProgressIndicator(color: AppColors.orange, minHeight: 2),
+      slivers: [
+        if (_loading) SliverToBoxAdapter(child: LinearProgressIndicator(color: AppColors.orange, minHeight: 2)),
         if (_categories.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
-            child: Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final c in _categories)
-                  ActionChip(
-                    avatar: const Icon(Icons.category_outlined, size: 18),
-                    label: Text(toS(c['name'])),
-                    onPressed: () => openListing(context, ListingKind.category, toS(c['slug']), title: toS(c['name'])),
-                  ),
-              ],
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final c in _categories)
+                    ActionChip(
+                      avatar: const Icon(Icons.category_outlined, size: 18),
+                      label: Text(toS(c['name'])),
+                      onPressed: () =>
+                          openListing(context, ListingKind.category, toS(c['slug']), title: toS(c['name'])),
+                    ),
+                ],
+              ),
             ),
           ),
         // نفس شكل شريط التصفية/الترتيب/العرض الذي اختاره المالك لصفحات الأقسام (0.11.59)، بدون مربع البحث
-        ValueListenableBuilder<int>(
-          valueListenable: ToolbarDesigns.style,
-          builder: (context, style, _) => ListingToolbar(
-            style: style,
-            count: shown.length,
-            filter: _filter,
-            all: _products,
-            onChanged: () => setState(() {}),
-            listMode: listMode,
-            onView: ListingView.toggle,
+        SliverToBoxAdapter(
+          child: ValueListenableBuilder<int>(
+            valueListenable: ToolbarDesigns.style,
+            builder: (context, style, _) => ListingToolbar(
+              style: style,
+              count: shown.length,
+              filter: _filter,
+              all: _products,
+              onChanged: () => setState(() {}),
+              listMode: listMode,
+              onView: ListingView.toggle,
+            ),
           ),
         ),
         if (listMode)
-          Padding(
-            padding: EdgeInsets.fromLTRB(side, 10, side, 10),
-            child: Column(
-              children: [
-                for (var i = 0; i < shown.length; i++) ...[
-                  if (i > 0) const SizedBox(height: 10),
-                  ProductRow(product: shown[i]),
-                ],
-              ],
+          SliverPadding(
+            padding: EdgeInsets.fromLTRB(side, 10, side, 10 + MediaQuery.paddingOf(context).bottom),
+            sliver: SliverList.separated(
+              itemCount: shown.length,
+              separatorBuilder: (_, _) => const SizedBox(height: 10),
+              itemBuilder: (_, i) => ProductRow(product: shown[i]),
             ),
           )
         else
-          ProductGrid(products: shown, shrink: true),
+          SliverPadding(
+            padding: EdgeInsets.fromLTRB(10, 10, 10, 10 + MediaQuery.paddingOf(context).bottom),
+            sliver: SliverGrid(
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: productColumns(MediaQuery.sizeOf(context).width),
+                mainAxisSpacing: 10,
+                crossAxisSpacing: 10,
+                childAspectRatio: 0.66,
+              ),
+              delegate: SliverChildBuilderDelegate((_, i) => ProductCard(product: shown[i]), childCount: shown.length),
+            ),
+          ),
       ],
     );
   }
@@ -662,7 +675,10 @@ class _ProductSuggestion extends StatelessWidget {
                 borderRadius: BorderRadius.circular(10),
                 border: Border.all(color: AppColors.border.withValues(alpha: 0.7)),
               ),
-              child: ClipRRect(borderRadius: BorderRadius.circular(7), child: NetImage(p.image)),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(7),
+                child: NetImage(p.image, decode: NetImage.card),
+              ),
             ),
             const SizedBox(width: 12),
             Expanded(

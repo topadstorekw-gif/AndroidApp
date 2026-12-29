@@ -217,7 +217,7 @@ class _ProductWeekHeroState extends State<ProductWeekHero> with AutomaticKeepAli
 
   /// صورة البطاقة القادمة تتحمّل قبل دورها
   void _ready(int i) {
-    if (mounted && _items.length > 1) preloadImage(context, _items[i % _items.length].image);
+    if (mounted && _items.length > 1) preloadImage(context, _items[i % _items.length].image, decode: NetImage.card);
   }
 
   @override
@@ -487,7 +487,7 @@ class _HeroCardState extends State<_HeroCard> {
                                   top: (d - pic) / 2,
                                   width: pic,
                                   height: pic,
-                                  child: NetImage(p.image),
+                                  child: NetImage(p.image, decode: NetImage.card),
                                 ),
                               ],
                             ),

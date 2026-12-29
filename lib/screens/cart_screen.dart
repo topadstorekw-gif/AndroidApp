@@ -285,7 +285,7 @@ class _CartRow extends StatelessWidget {
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(color: AppColors.dark ? Colors.transparent : const Color(0xFFEEF0F2)),
                 ),
-                child: NetImage(item.image),
+                child: NetImage(item.image, decode: NetImage.card),
               ),
             ),
             const SizedBox(width: 10),

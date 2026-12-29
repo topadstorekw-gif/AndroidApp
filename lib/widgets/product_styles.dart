@@ -260,7 +260,14 @@ class PsCard extends StatefulWidget {
 
 class _PsCardState extends State<PsCard> {
   final _tag = Object();
+  final _photos = PressPreload();
   bool _down = false;
+
+  @override
+  void dispose() {
+    _photos.cancel();
+    super.dispose();
+  }
 
   void _press(bool v) {
     if (_down != v) setState(() => _down = v);
@@ -278,12 +285,19 @@ class _PsCardState extends State<PsCard> {
     return CardScope(
       tag: _tag,
       child: Listener(
-        onPointerDown: (_) {
+        onPointerDown: (e) {
           _press(true);
-          preloadProduct(context, p);
+          _photos.down(e, context, p);
         },
-        onPointerUp: (_) => _press(false),
-        onPointerCancel: (_) => _press(false),
+        onPointerMove: _photos.move,
+        onPointerUp: (_) {
+          _press(false);
+          _photos.up();
+        },
+        onPointerCancel: (_) {
+          _press(false);
+          _photos.cancel();
+        },
         child: AnimatedScale(
           scale: _down ? 0.97 : 1,
           duration: const Duration(milliseconds: 120),

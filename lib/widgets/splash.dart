@@ -34,64 +34,66 @@ class _SplashOverlayState extends State<SplashOverlay> with SingleTickerProvider
 
   @override
   Widget build(BuildContext context) {
-    if (_done) return widget.child;
+    // التطبيق يبقى في نفس مكانه بعد ما تختفي: لو تغيّر مكانه تنبني الرئيسية كلها من جديد
     return Stack(
+      fit: StackFit.passthrough,
       children: [
         widget.child,
-        Positioned.fill(
-          child: AnimatedBuilder(
-            animation: _c,
-            builder: (_, _) {
-              final t = _c.value;
-              final logoIn = _seg(t, 0, 0.45, Curves.easeOutBack);
-              final out = _seg(t, 0.75, 1, Curves.easeIn);
-              return IgnorePointer(
-                ignoring: t > 0.75,
-                child: Opacity(
-                  opacity: 1 - out,
-                  child: ColoredBox(
-                    color: AppColors.card,
-                    child: Center(
-                      child: Transform.scale(
-                        scale: (0.7 + 0.3 * logoIn) * (1 + 0.08 * out),
-                        child: Opacity(
-                          opacity: _seg(t, 0, 0.3),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Container(
-                                width: 96,
-                                height: 96,
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(24),
-                                  boxShadow: const [
-                                    BoxShadow(color: Color(0x26000000), blurRadius: 24, offset: Offset(0, 10)),
-                                  ],
+        if (!_done)
+          Positioned.fill(
+            child: AnimatedBuilder(
+              animation: _c,
+              builder: (_, _) {
+                final t = _c.value;
+                final logoIn = _seg(t, 0, 0.45, Curves.easeOutBack);
+                final out = _seg(t, 0.75, 1, Curves.easeIn);
+                return IgnorePointer(
+                  ignoring: t > 0.75,
+                  child: Opacity(
+                    opacity: 1 - out,
+                    child: ColoredBox(
+                      color: AppColors.card,
+                      child: Center(
+                        child: Transform.scale(
+                          scale: (0.7 + 0.3 * logoIn) * (1 + 0.08 * out),
+                          child: Opacity(
+                            opacity: _seg(t, 0, 0.3),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Container(
+                                  width: 96,
+                                  height: 96,
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(24),
+                                    boxShadow: const [
+                                      BoxShadow(color: Color(0x26000000), blurRadius: 24, offset: Offset(0, 10)),
+                                    ],
+                                  ),
+                                  clipBehavior: Clip.antiAlias,
+                                  child: Image.asset('assets/logo.png', fit: BoxFit.cover),
                                 ),
-                                clipBehavior: Clip.antiAlias,
-                                child: Image.asset('assets/logo.png', fit: BoxFit.cover),
-                              ),
-                              const SizedBox(height: 18),
-                              // خط أصفر صغير يتمدد تحت الشعار
-                              Container(
-                                width: 46 * _seg(t, 0.25, 0.6, Curves.easeOutCubic),
-                                height: 4,
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFFFC107),
-                                  borderRadius: BorderRadius.circular(2),
+                                const SizedBox(height: 18),
+                                // خط أصفر صغير يتمدد تحت الشعار
+                                Container(
+                                  width: 46 * _seg(t, 0.25, 0.6, Curves.easeOutCubic),
+                                  height: 4,
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFFFC107),
+                                    borderRadius: BorderRadius.circular(2),
+                                  ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                         ),
                       ),
                     ),
                   ),
-                ),
-              );
-            },
+                );
+              },
+            ),
           ),
-        ),
       ],
     );
   }

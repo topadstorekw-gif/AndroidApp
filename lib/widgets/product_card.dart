@@ -31,7 +31,14 @@ class ProductCard extends StatefulWidget {
 
 class _ProductCardState extends State<ProductCard> {
   final _tag = Object();
+  final _photos = PressPreload();
   bool _down = false;
+
+  @override
+  void dispose() {
+    _photos.cancel();
+    super.dispose();
+  }
 
   void _press(bool v) {
     if (_down != v) setState(() => _down = v);
@@ -41,12 +48,19 @@ class _ProductCardState extends State<ProductCard> {
   Widget build(BuildContext context) => CardScope(
     tag: _tag,
     child: Listener(
-      onPointerDown: (_) {
+      onPointerDown: (e) {
         _press(true);
-        preloadProduct(context, widget.product);
+        _photos.down(e, context, widget.product);
       },
-      onPointerUp: (_) => _press(false),
-      onPointerCancel: (_) => _press(false),
+      onPointerMove: _photos.move,
+      onPointerUp: (_) {
+        _press(false);
+        _photos.up();
+      },
+      onPointerCancel: (_) {
+        _press(false);
+        _photos.cancel();
+      },
       child: AnimatedScale(
         scale: _down ? 0.97 : 1,
         duration: const Duration(milliseconds: 120),
@@ -392,7 +406,14 @@ class ProductRow extends StatefulWidget {
 
 class _ProductRowState extends State<ProductRow> {
   final _tag = Object();
+  final _photos = PressPreload();
   bool _down = false;
+
+  @override
+  void dispose() {
+    _photos.cancel();
+    super.dispose();
+  }
 
   void _press(bool v) {
     if (_down != v) setState(() => _down = v);
@@ -404,12 +425,19 @@ class _ProductRowState extends State<ProductRow> {
     return CardScope(
       tag: _tag,
       child: Listener(
-        onPointerDown: (_) {
+        onPointerDown: (e) {
           _press(true);
-          preloadProduct(context, p);
+          _photos.down(e, context, p);
         },
-        onPointerUp: (_) => _press(false),
-        onPointerCancel: (_) => _press(false),
+        onPointerMove: _photos.move,
+        onPointerUp: (_) {
+          _press(false);
+          _photos.up();
+        },
+        onPointerCancel: (_) {
+          _press(false);
+          _photos.cancel();
+        },
         child: AnimatedScale(
           scale: _down ? 0.985 : 1,
           duration: const Duration(milliseconds: 120),

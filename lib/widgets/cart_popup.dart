@@ -65,6 +65,7 @@ class _CartPopupView extends StatefulWidget {
 }
 
 class _CartPopupViewState extends State<_CartPopupView> with TickerProviderStateMixin {
+  late final _photo = smallSize(widget.product.image);
   late final _enter = AnimationController(vsync: this, duration: const Duration(milliseconds: 320));
   late final _timer = AnimationController(vsync: this, duration: const Duration(seconds: 5));
   bool _closing = false;
@@ -167,7 +168,7 @@ class _CartPopupViewState extends State<_CartPopupView> with TickerProviderState
                               height: 58,
                               padding: const EdgeInsets.all(4),
                               decoration: BoxDecoration(color: AppColors.soft, borderRadius: BorderRadius.circular(10)),
-                              child: NetImage(p.image),
+                              child: NetImage(p.image, decode: _photo),
                             ),
                             const SizedBox(width: 10),
                             Expanded(

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -56,6 +58,8 @@ enum _Block { none, offline, maintenance, update }
 class _AppGateState extends State<AppGate> with WidgetsBindingObserver {
   _Block _block = _Block.none;
   bool _checking = false;
+  Timer? _again; // إعادة وحدة تلقائية بعد فتح التطبيق
+  bool _retried = false;
   bool _popupShown = false; // في هذه الجلسة
   DateTime _lastCheck = DateTime(2000);
   Map<String, dynamic> _app = {};
@@ -70,6 +74,7 @@ class _AppGateState extends State<AppGate> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _again?.cancel();
     super.dispose();
   }
 
@@ -109,6 +114,13 @@ class _AppGateState extends State<AppGate> with WidgetsBindingObserver {
         _block = e is ApiException && e.status == null ? _Block.offline : _Block.none;
         _checking = false;
       });
+      // الشبكة تتأخر أحياناً أول ما ينفتح التطبيق: نجرب مرة ثانية وحدة بدون ما يضغط العميل
+      if (_block == _Block.offline && !_retried) {
+        _retried = true;
+        _again = Timer(const Duration(milliseconds: 1400), () {
+          if (_block == _Block.offline) _check();
+        });
+      }
     }
   }
 

@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'dart:math' as math;
 
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter_widget_from_html_core/flutter_widget_from_html_core.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -74,7 +73,10 @@ class _ProductScreenState extends State<ProductScreen> with SingleTickerProvider
   List<Map<String, dynamic>> _blocks = [];
   String? _error;
   int _qty = 1;
-  int _image = 0;
+  // الصورة الحالية والشريط العلوي يسمعهما الجزء اللي يتغيّر فقط، حتى لا تنبني الصفحة كلها أثناء السحب (1.0.19)
+  final _imageAt = ValueNotifier<int>(0);
+  int get _image => _imageAt.value;
+  set _image(int i) => _imageAt.value = i;
 
   /// نسبة عرض/ارتفاع الصورة الأولى: المعرض يأخذ شكل الصورة بدل مربع ثابت (حتى لا يبقى فراغ أبيض)
   double _ratio = 1;
@@ -82,7 +84,9 @@ class _ProductScreenState extends State<ProductScreen> with SingleTickerProvider
   double? _rateAvg;
   int? _rateCount;
   bool _scrolled = false;
-  bool _compact = false; // بعد النزول تحت الصورة: اسم المنتج وسعره في الشريط العلوي
+  final _compactOn = ValueNotifier<bool>(false); // بعد النزول تحت الصورة: اسم المنتج وسعره في الشريط العلوي
+  bool get _compact => _compactOn.value;
+  set _compact(bool v) => _compactOn.value = v;
 
   /// «أضف للسلة»: الزر يهتز والمنتج يطير لأيقونة السلة أعلى الصفحة
   final _addKey = GlobalKey();
@@ -140,6 +144,8 @@ class _ProductScreenState extends State<ProductScreen> with SingleTickerProvider
   void dispose() {
     ProductDesigns.style.removeListener(_styleChanged);
     _shake.dispose();
+    _imageAt.dispose();
+    _compactOn.dispose();
     _pages.dispose();
     _thumbs.dispose();
     super.dispose();
@@ -204,10 +210,11 @@ class _ProductScreenState extends State<ProductScreen> with SingleTickerProvider
       });
       context.read<Library>().viewed(p.toProduct()); // «شاهدتها مؤخراً»
       _measure(p.images.isEmpty ? '' : p.images.first);
+      if (ProductDesigns.style.value == 0) _preloadNear(p.images, _image);
       StoreSettings.get()
           .then((st) {
             final w = toS(st['whatsapp']);
-            if (mounted) setState(() => _whatsapp = w.isEmpty ? null : w);
+            if (mounted && w != (_whatsapp ?? '')) setState(() => _whatsapp = w.isEmpty ? null : w);
           })
           .catchError((_) {});
       try {
@@ -222,12 +229,15 @@ class _ProductScreenState extends State<ProductScreen> with SingleTickerProvider
   void _measure(String path) {
     final url = Api.img(path);
     if (url.isEmpty) return;
-    final stream = CachedNetworkImageProvider(url).resolve(ImageConfiguration.empty);
+    // نسخة البطاقة إذا جاهزة: نفس الشكل، ونعرفه من أول لحظة
+    final size = photoReady(url, NetImage.card) ? NetImage.card : null;
+    final stream = photoOf(url, size).resolve(ImageConfiguration.empty);
     late final ImageStreamListener l;
     l = ImageStreamListener((info, _) {
-      final r = info.image.width / info.image.height;
-      if (mounted && r.isFinite && r > 0) setState(() => _ratio = r.clamp(0.8, 1.8));
+      final r = (info.image.width / info.image.height).clamp(0.8, 1.8).toDouble();
       stream.removeListener(l);
+      info.dispose(); // النسخة هذي لنا: بدونها تبقى الصورة الكبيرة في الذاكرة
+      if (mounted && r != _ratio) setState(() => _ratio = r);
     }, onError: (_, _) => stream.removeListener(l));
     stream.addListener(l);
   }
@@ -245,54 +255,57 @@ class _ProductScreenState extends State<ProductScreen> with SingleTickerProvider
         titleSpacing: 0,
         title: p == null
             ? null
-            : AnimatedSwitcher(
-                duration: const Duration(milliseconds: 220),
-                transitionBuilder: (c, a) => FadeTransition(
-                  opacity: a,
-                  child: SlideTransition(
-                    position: Tween(begin: const Offset(0, 0.4), end: Offset.zero).animate(a),
-                    child: c,
+            : ValueListenableBuilder<bool>(
+                valueListenable: _compactOn,
+                builder: (_, compact, _) => AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 220),
+                  transitionBuilder: (c, a) => FadeTransition(
+                    opacity: a,
+                    child: SlideTransition(
+                      position: Tween(begin: const Offset(0, 0.4), end: Offset.zero).animate(a),
+                      child: c,
+                    ),
                   ),
-                ),
-                child: !_compact
-                    ? const SizedBox.shrink()
-                    : Row(
-                        key: const ValueKey('bar'),
-                        children: [
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(8),
-                            child: Container(
-                              color: Colors.white,
-                              width: 36,
-                              height: 36,
-                              child: p.images.isEmpty ? null : NetImage(p.images.first, width: 36, height: 36),
+                  child: !compact
+                      ? const SizedBox.shrink()
+                      : Row(
+                          key: const ValueKey('bar'),
+                          children: [
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(8),
+                              child: Container(
+                                color: Colors.white,
+                                width: 36,
+                                height: 36,
+                                child: p.images.isEmpty ? null : NetImage(p.images.first, width: 36, height: 36),
+                              ),
                             ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  p.name,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
-                                ),
-                                Text(
-                                  kwd(p.price),
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w700,
-                                    color: AppColors.dark ? AppColors.accent : AppColors.text,
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    p.name,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
                                   ),
-                                ),
-                              ],
+                                  Text(
+                                    kwd(p.price),
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.dark ? AppColors.accent : AppColors.text,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
-                          ),
-                        ],
-                      ),
+                          ],
+                        ),
+                ),
               ),
         actions: [
           if (p != null)
@@ -318,11 +331,13 @@ class _ProductScreenState extends State<ProductScreen> with SingleTickerProvider
                 NavAutoHide.onScroll(n); // الشريط السفلي يختفي أثناء النزول (0.11.56)
                 if (n.depth == 0) {
                   final c = n.metrics.pixels > _galleryHeight() * 0.85;
-                  if (c != _compact) setState(() => _compact = c);
+                  _compact = c;
                 }
                 return false;
               },
-              child: RefreshIndicator(color: AppColors.orange, onRefresh: _load, child: _content(p)),
+              child: _BarGap(
+                child: RefreshIndicator(color: AppColors.orange, onRefresh: _load, child: _content(p)),
+              ),
             ),
       // أزرار الشراء فوق الشريط السفلي (الشريط يبقى ظاهراً في صفحة المنتج — طلب المالك)
       bottomNavigationBar: Column(
@@ -347,16 +362,11 @@ class _ProductScreenState extends State<ProductScreen> with SingleTickerProvider
   }
 
   Widget _content(ProductDetail p) {
-    // Builder: مسافة الشريط السفلي تُقرأ من داخل الـ body (extendBody يضيفها لـ MediaQuery)
+    // مسافة الشريط السفلي آخر القائمة (_BarSpace)
     return Builder(
       builder: (context) => ListView(
         // الآيباد: الصفحة بعرض 820 في الوسط (على الجوال كما هي)
-        padding: EdgeInsets.fromLTRB(
-          wideSide(context, 820),
-          0,
-          wideSide(context, 820),
-          24 + MediaQuery.paddingOf(context).bottom,
-        ),
+        padding: EdgeInsets.fromLTRB(wideSide(context, 820), 0, wideSide(context, 820), 0),
         // كل الأقسام تُبنى مسبقاً حتى يعمل الانتقال للتقييمات من النجوم أعلى الصفحة
         scrollCacheExtent: const ScrollCacheExtent.pixels(50000),
         children: [
@@ -486,7 +496,8 @@ class _ProductScreenState extends State<ProductScreen> with SingleTickerProvider
                   _scrolled = true;
                   WidgetsBinding.instance.addPostFrameCallback((_) => _toReviews());
                 }
-                if (mounted && (avg != _rateAvg || count != _rateCount)) {
+                // نفس الأرقام الظاهرة أعلى الصفحة: لا داعي نبنيها من جديد
+                if (mounted && (avg != (_rateAvg ?? p.ratingAvg) || count != (_rateCount ?? p.ratingCount))) {
                   setState(() {
                     _rateAvg = avg;
                     _rateCount = count;
@@ -512,6 +523,7 @@ class _ProductScreenState extends State<ProductScreen> with SingleTickerProvider
                   ],
                 ),
               ),
+          const _BarSpace(),
         ],
       ),
     );
@@ -555,9 +567,15 @@ class _ProductScreenState extends State<ProductScreen> with SingleTickerProvider
     return size.width >= 600 ? math.min(h, size.height * 0.55) : h;
   }
 
+  /// الصورة التالية والسابقة تتحمل قبل ما يسحب العميل
+  void _preloadNear(List<String> images, int i) {
+    for (final k in [i + 1, i - 1]) {
+      if (k >= 0 && k < images.length) preloadImage(context, images[k]);
+    }
+  }
+
   Widget _gallery(ProductDetail p) {
     final images = p.images.isEmpty ? [''] : p.images;
-    final cur = _image.clamp(0, images.length - 1);
     return AnimatedSize(
       duration: const Duration(milliseconds: 200),
       child: Column(
@@ -573,11 +591,12 @@ class _ProductScreenState extends State<ProductScreen> with SingleTickerProvider
                     controller: _pages,
                     itemCount: images.length,
                     onPageChanged: (i) {
-                      setState(() => _image = i);
+                      _image = i;
                       _showThumb(i);
+                      _preloadNear(images, i);
                     },
                     itemBuilder: (_, i) {
-                      Widget img = NetImage(images[i]);
+                      Widget img = NetImage(images[i], under: i == 0 ? NetImage.card : NetImage.thumb);
                       if (i == 0 && widget.heroTag != null) img = Hero(tag: widget.heroTag!, child: img);
                       return GestureDetector(
                         onTap: () => _zoom(images, i, gallery: true),
@@ -596,14 +615,17 @@ class _ProductScreenState extends State<ProductScreen> with SingleTickerProvider
                           color: const Color(0xB30F1111),
                           borderRadius: BorderRadius.circular(20),
                         ),
-                        child: Text(
-                          '${cur + 1}/${images.length}',
-                          textDirection: TextDirection.ltr,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w700,
-                            height: 1.2,
+                        child: ValueListenableBuilder<int>(
+                          valueListenable: _imageAt,
+                          builder: (_, i, _) => Text(
+                            '${i.clamp(0, images.length - 1) + 1}/${images.length}',
+                            textDirection: TextDirection.ltr,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                              height: 1.2,
+                            ),
                           ),
                         ),
                       ),
@@ -623,45 +645,52 @@ class _ProductScreenState extends State<ProductScreen> with SingleTickerProvider
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                 itemCount: images.length,
                 separatorBuilder: (_, _) => const SizedBox(width: _thumbGap),
-                itemBuilder: (_, i) {
-                  final on = i == cur;
-                  return Semantics(
-                    button: true,
-                    selected: on,
-                    label: tr('صورة {0}', [i + 1]),
-                    child: GestureDetector(
-                      onTap: () => _pages.animateToPage(
-                        i,
-                        duration: const Duration(milliseconds: 300),
-                        curve: Curves.easeOutCubic,
-                      ),
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 180),
-                        width: _thumbSize,
-                        height: _thumbSize,
-                        padding: const EdgeInsets.all(4),
-                        decoration: BoxDecoration(
-                          color: Colors.white, // الصور على أبيض حتى في الليلي
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: on
-                                ? AppColors.orange
-                                : (AppColors.dark ? AppColors.border : const Color(0xFFE6E8EB)),
-                            width: on ? 2 : 1,
-                          ),
-                          boxShadow: on
-                              ? [BoxShadow(color: AppColors.orange.withValues(alpha: 0.25), blurRadius: 8)]
-                              : null,
+                itemBuilder: (_, i) => ValueListenableBuilder<int>(
+                  valueListenable: _imageAt,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: NetImage(images[i], decode: NetImage.thumb),
+                  ),
+                  builder: (_, cur, photo) {
+                    final on = i == cur.clamp(0, images.length - 1);
+                    return Semantics(
+                      button: true,
+                      selected: on,
+                      label: tr('صورة {0}', [i + 1]),
+                      child: GestureDetector(
+                        onTap: () => _pages.animateToPage(
+                          i,
+                          duration: const Duration(milliseconds: 300),
+                          curve: Curves.easeOutCubic,
                         ),
-                        child: AnimatedOpacity(
+                        child: AnimatedContainer(
                           duration: const Duration(milliseconds: 180),
-                          opacity: on ? 1 : 0.7,
-                          child: ClipRRect(borderRadius: BorderRadius.circular(8), child: NetImage(images[i])),
+                          width: _thumbSize,
+                          height: _thumbSize,
+                          padding: const EdgeInsets.all(4),
+                          decoration: BoxDecoration(
+                            color: Colors.white, // الصور على أبيض حتى في الليلي
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: on
+                                  ? AppColors.orange
+                                  : (AppColors.dark ? AppColors.border : const Color(0xFFE6E8EB)),
+                              width: on ? 2 : 1,
+                            ),
+                            boxShadow: on
+                                ? [BoxShadow(color: AppColors.orange.withValues(alpha: 0.25), blurRadius: 8)]
+                                : null,
+                          ),
+                          child: AnimatedOpacity(
+                            duration: const Duration(milliseconds: 180),
+                            opacity: on ? 1 : 0.7,
+                            child: photo,
+                          ),
                         ),
                       ),
-                    ),
-                  );
-                },
+                    );
+                  },
+                ),
               ),
             ),
         ],
@@ -671,7 +700,7 @@ class _ProductScreenState extends State<ProductScreen> with SingleTickerProvider
 
   /// أثناء التحميل: صورة البطاقة نفسها (تكمل حركة Hero) وهيكل خفيف تحتها
   Widget _loadingPreview(Product pv) {
-    Widget img = NetImage(pv.image);
+    Widget img = NetImage(pv.image, under: NetImage.card);
     if (widget.heroTag != null) img = Hero(tag: widget.heroTag!, child: img);
     return ListView(
       physics: const NeverScrollableScrollPhysics(),
@@ -1173,7 +1202,7 @@ class _BrandRow extends StatelessWidget {
                   ),
                   child: logo.isEmpty
                       ? Icon(Icons.verified_outlined, color: AppColors.muted)
-                      : NetImage(logo, fit: BoxFit.cover, width: 48, height: 48),
+                      : NetImage(logo, decode: NetImage.logo, fit: BoxFit.cover, width: 48, height: 48),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
@@ -1480,4 +1509,41 @@ class ProductBlockItems extends StatelessWidget {
     if (StyledProducts.has(style)) return StyledProducts(style: style, grid: grid, products: products);
     return grid ? ProductGrid(products: products, shrink: true) : ProductStrip(products: products);
   }
+}
+
+/// الشريط السفلي ينزل ويطلع أثناء التمرير فتتغيّر المسافة تحته كل لحظة: تصل لآخر القائمة وحده (_BarSpace)،
+/// وباقي صفحة المنتج لا تنبني معها (1.0.19)
+class _BarGap extends StatelessWidget {
+  const _BarGap({required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final mq = MediaQuery.of(context);
+    return _BarGapScope(
+      gap: mq.padding.bottom,
+      child: MediaQuery(
+        data: mq.copyWith(padding: mq.padding.copyWith(bottom: 0)),
+        child: child,
+      ),
+    );
+  }
+}
+
+class _BarGapScope extends InheritedWidget {
+  const _BarGapScope({required this.gap, required super.child});
+  final double gap;
+
+  @override
+  bool updateShouldNotify(_BarGapScope old) => old.gap != gap;
+}
+
+class _BarSpace extends StatelessWidget {
+  const _BarSpace();
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    key: const ValueKey('bar-space'),
+    height: 24 + (context.dependOnInheritedWidgetOfExactType<_BarGapScope>()?.gap ?? 0),
+  );
 }

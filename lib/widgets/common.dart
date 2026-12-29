@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -6,6 +8,7 @@ import '../core/api.dart';
 import '../core/i18n.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
+import '../core/touch_feel.dart';
 import 'fill_photo.dart';
 import 'trimmed_photo.dart';
 
@@ -19,6 +22,8 @@ class NetImage extends StatelessWidget {
     this.height,
     this.color,
     this.colorBlendMode,
+    this.decode,
+    this.under,
     this.trim = false,
     this.round = false,
     this.fill = false,
@@ -35,6 +40,17 @@ class NetImage extends StatelessWidget {
   /// لون يُمزج مع بكسلات الصورة نفسها فقط (وليس طبقة فوق الشاشة)
   final Color? color;
   final BlendMode? colorBlendMode;
+
+  /// عرض الصورة في الذاكرة بالبكسل: أماكنها الصغيرة لا تحتاج الملف كامل (1.0.19). بدونه الصورة بحجمها الأصلي.
+  /// نفس الصورة بنفس الرقم = نسخة واحدة في الذاكرة، فاستخدم [card] لكل صور المنتجات الصغيرة حتى تظهر فوراً بينها
+  final int? decode;
+  static const card = 800, logo = 400, thumb = 200;
+
+  /// بحجم الملف الأصلي حتى مع [trim] (البطاقة الكبيرة)
+  static const full = 0;
+
+  /// بدل دائرة التحميل: النسخة الأصغر من نفس الصورة (موجودة في الذاكرة) لين تجهز الكاملة
+  final int? under;
 
   /// بدون الفراغ الأبيض الزائد حول المنتج (صور البطاقات)
   final bool trim;
@@ -59,29 +75,96 @@ class NetImage extends StatelessWidget {
         child: const Icon(Icons.image_outlined, color: Colors.black26, size: 40),
       );
     }
+    final size = decode ?? (trim ? card : null);
+    const loading = _ImageLoading();
+    // النسخة الأصغر الموجودة في الذاكرة، و[none] إذا ما هي موجودة
+    Widget small(Widget none) => Image(
+      image: photoOf(url, under),
+      fit: fit,
+      width: width ?? double.infinity,
+      height: height ?? double.infinity,
+      color: color,
+      colorBlendMode: colorBlendMode,
+      frameBuilder: (_, child, frame, sync) => sync || frame != null ? child : none,
+      errorBuilder: (_, _, _) => none,
+    );
+    const broken = Icon(Icons.broken_image_outlined, color: Colors.black26);
     return CachedNetworkImage(
       imageUrl: url,
+      memCacheWidth: size == full ? null : size,
       fit: fit,
       width: width,
       height: height,
       color: color,
       colorBlendMode: colorBlendMode,
-      fadeInDuration: const Duration(milliseconds: 150),
+      // فوق النسخة الأصغر: تبديل مباشر بدون ما تبهت الصورة
+      fadeInDuration: Duration(milliseconds: under == null ? 150 : 0),
+      fadeOutDuration: Duration(milliseconds: under == null ? 150 : 0), // بدونه تبقى الدائرة ثانية كاملة فوق الصورة
       imageBuilder: fill
           ? (_, image) => FillPhoto(image, head: head, foot: foot, onHead: onHead)
-          : (trim ? (_, image) => TrimmedPhoto(image, round: round) : null),
+          : (trim ? (_, _) => TrimmedPhoto(photoOf(url, size), round: round) : null),
       // دائرة تحميل صغيرة خفيفة لين تتحمّل الصورة (طلب المالك بدل الشعار الباهت)
-      placeholder: (_, _) => const _ImageLoading(),
-      errorWidget: (_, _, _) => const Icon(Icons.broken_image_outlined, color: Colors.black26),
+      placeholder: (_, _) => under == null ? loading : small(loading),
+      // الكاملة ما تحمّلت (بدون إنترنت): تبقى الأصغر بدل أيقونة «صورة مكسورة»
+      errorWidget: (_, _, _) => under == null ? broken : small(broken),
     );
   }
 }
 
+/// نفس مفتاح NetImage في الذاكرة ([decode] مثل رقمها هناك)
+ImageProvider photoOf(String url, [int? decode]) =>
+    ResizeImage.resizeIfNeeded(decode == NetImage.full ? null : decode, null, CachedNetworkImageProvider(url));
+
+/// الصورة جاهزة في الذاكرة بهذا الحجم (تظهر فوراً)
+bool photoReady(String url, [int? decode]) {
+  var ready = false;
+  photoOf(url, decode).obtainKey(ImageConfiguration.empty).then((key) {
+    final s = PaintingBinding.instance.imageCache.statusForKey(key);
+    ready = s.keepAlive || (s.live && !s.pending);
+  });
+  return ready; // المفتاح يرجع مباشرة بدون انتظار
+}
+
+/// حجم صورة صغيرة تظهر فوراً: حجم البطاقات، أو الكاملة إذا هي وحدها الجاهزة (المنتج انفتح من مكان صورته كبيرة)
+int smallSize(String? path) {
+  final url = Api.img(path);
+  return !photoReady(url, NetImage.card) && photoReady(url) ? NetImage.full : NetImage.card;
+}
+
 /// تحميل صورة في الخلفية قبل ما تظهر (نفس مفتاح NetImage في الذاكرة، فتطلع فوراً بدون دائرة تحميل) — 0.11.62
-void preloadImage(BuildContext context, String? path) {
+void preloadImage(BuildContext context, String? path, {int? decode}) {
   final url = Api.img(path);
   if (url.isEmpty) return;
-  precacheImage(CachedNetworkImageProvider(url), context, onError: (_, _) {}).ignore();
+  precacheImage(photoOf(url, decode), context, onError: (_, _) {}).ignore();
+}
+
+/// صور المنتج تتحمل لما يضغط العميل بطاقته (أو يثبت إصبعه عليها)، وليس لما يلمسها وهو يمرر الصفحة (1.0.19)
+class PressPreload {
+  Timer? _wait;
+  Offset? _from;
+  VoidCallback? _load;
+
+  void down(PointerDownEvent e, BuildContext context, Product p) {
+    cancel();
+    _from = e.position;
+    _load = () {
+      cancel();
+      if (context.mounted) preloadProduct(context, p);
+    };
+    _wait = Timer(const Duration(milliseconds: 90), _load!);
+  }
+
+  void move(PointerMoveEvent e) {
+    if (_wait != null && (e.position - _from!).distance > CalmTap.slop) cancel();
+  }
+
+  /// ضغطة سريعة: يبدأ عند رفع الإصبع
+  void up() => _wait == null ? null : _load!();
+
+  void cancel() {
+    _wait?.cancel();
+    _wait = null;
+  }
 }
 
 /// أول ما يلمس العميل بطاقة المنتج: صور المنتج تبدأ تتحمل قبل ما تفتح صفحته
@@ -530,11 +613,14 @@ class _AsyncLoaderState<T> extends State<AsyncLoader<T>> {
 
 /// يظهر المحتوى بحركة ناعمة من تحت (مرة واحدة أول ما يُبنى)
 class Reveal extends StatefulWidget {
-  const Reveal({super.key, required this.child, this.delay = 0});
+  const Reveal({super.key, required this.child, this.delay = 0, this.skip});
   final Widget child;
 
   /// تأخير بالملّي ثانية (لتتابع الأقسام)
   final int delay;
+
+  /// true وقت الظهور = بدون حركة (أقسام توصلها الشاشة أثناء التمرير: لا تدخل باهتة)
+  final bool Function()? skip;
 
   @override
   State<Reveal> createState() => _RevealState();
@@ -546,7 +632,9 @@ class _RevealState extends State<Reveal> with SingleTickerProviderStateMixin {
   @override
   void initState() {
     super.initState();
-    if (widget.delay <= 0) {
+    if (widget.skip?.call() ?? false) {
+      _c.value = 1;
+    } else if (widget.delay <= 0) {
       _c.forward();
     } else {
       Future.delayed(Duration(milliseconds: widget.delay), () {

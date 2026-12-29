@@ -232,7 +232,7 @@ class _Logo extends StatelessWidget {
               )
             : ColoredBox(
                 color: Colors.white, // الشعارات الشفافة (ابل) تبقى واضحة في الليلي
-                child: NetImage(brand.logo, fit: BoxFit.cover, width: size, height: size),
+                child: NetImage(brand.logo, decode: NetImage.logo, fit: BoxFit.cover, width: size, height: size),
               ),
       ),
     );

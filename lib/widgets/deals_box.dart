@@ -137,7 +137,10 @@ class _DealCard extends StatelessWidget {
                 aspectRatio: 1,
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(8),
-                  child: ColoredBox(color: Colors.white, child: NetImage(p.image)),
+                  child: ColoredBox(
+                    color: Colors.white,
+                    child: NetImage(p.image, decode: NetImage.card),
+                  ),
                 ),
               ),
               const SizedBox(height: 6),
@@ -210,7 +213,9 @@ class _CountdownState extends State<_Countdown> {
   void initState() {
     super.initState();
     _t = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) setState(() {});
+      // تبويب ثاني أو صفحة فوقها: لا يشتغل وهو مخفي، ويرجع للوقت الصحيح لما يظهر
+      if (!mounted || !TickerMode.valuesOf(context).enabled || !Visibility.of(context)) return;
+      setState(() {});
     });
   }
 

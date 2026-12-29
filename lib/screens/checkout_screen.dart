@@ -843,7 +843,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             padding: const EdgeInsets.only(bottom: 8),
             child: Row(
               children: [
-                SizedBox(width: 48, height: 48, child: NetImage(i.image)),
+                SizedBox(width: 48, height: 48, child: NetImage(i.image, decode: NetImage.card)),
                 const SizedBox(width: 10),
                 Expanded(child: Text('${i.name} × ${i.qty}', maxLines: 2, overflow: TextOverflow.ellipsis)),
                 const SizedBox(width: 8),

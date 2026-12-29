@@ -114,7 +114,7 @@ Widget _logo(Brand b, double size, {double radius = 14, Color? border}) => Conta
             style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12, color: _ink),
           ),
         )
-      : NetImage(b.logo, fit: BoxFit.cover, width: size, height: size),
+      : NetImage(b.logo, decode: NetImage.logo, fit: BoxFit.cover, width: size, height: size),
 );
 
 /// عنوان قسم بخط أصفر (مثل الرئيسية)
@@ -1169,7 +1169,13 @@ class _BrandTile2State extends State<_BrandTile2> {
                         )
                       : ClipRRect(
                           borderRadius: BorderRadius.circular(11 * f),
-                          child: NetImage(b.logo, fit: BoxFit.contain, width: double.infinity, height: double.infinity),
+                          child: NetImage(
+                            b.logo,
+                            decode: NetImage.logo,
+                            fit: BoxFit.contain,
+                            width: double.infinity,
+                            height: double.infinity,
+                          ),
                         ),
                 ),
               ),
