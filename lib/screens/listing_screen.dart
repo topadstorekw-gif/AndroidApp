@@ -5,6 +5,7 @@ import '../core/i18n.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
 import '../widgets/bottom_bar.dart';
+import '../widgets/brand_cats.dart';
 import '../widgets/common.dart';
 import '../widgets/device_picker.dart';
 import '../widgets/filter_sheet.dart';
@@ -174,7 +175,17 @@ class _ListingScreenState extends State<ListingScreen> {
               child: Text(description, style: TextStyle(color: AppColors.muted, height: 1.5)),
             ),
           ),
-        if (children.isNotEmpty)
+        // أقسام العلامة: صورة واسم وعدد (1.0.22)
+        if (children.isNotEmpty && widget.kind == ListingKind.brand)
+          SliverToBoxAdapter(
+            child: BrandCats(
+              cats: children,
+              total: _data?['products'] is List ? (_data!['products'] as List).length : 0,
+              selected: _sub,
+              onSelect: (id) => setState(() => _sub = id),
+            ),
+          )
+        else if (children.isNotEmpty)
           SliverToBoxAdapter(
             // شريط الأقسام الفرعية (0.11.33): رقائق كبسولة بخلفية هادئة، والمختار كحلي (الليلي أصفر)، والعدد في شارة صغيرة
             child: Container(

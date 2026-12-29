@@ -45,10 +45,10 @@ class BrandCard extends StatelessWidget {
   VoidCallback? _open(BuildContext context) =>
       (product.brandSlug ?? '').isEmpty ? null : () => openListing(context, ListingKind.brand, product.brandSlug!);
 
-  /// «19 منتجاً»، وبدون عدد من الخادم: الجملة المعتادة
+  /// العدد، وبدون عدد من الخادم: الجملة المعتادة
   String get _sub => _count == 0 ? tr('تصفّح كل منتجات العلامة') : countText(_count);
 
-  @visibleForTesting
+  /// «19 منتجاً» (وفي أقسام العلامة أيضاً: BrandCats)
   static String countText(int n) => switch (n) {
     1 => tr('منتج واحد'),
     2 => tr('منتجان'),
