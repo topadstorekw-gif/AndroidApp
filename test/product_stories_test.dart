@@ -332,7 +332,7 @@ void main() {
     expect((await SharedPreferences.getInstance()).getStringList('stories_seen_v1'), ['sabc1234', '1']);
   });
 
-  testWidgets('الصورة: كل المقاسات بدون قص ولا شيء يطلع برّا', (t) async {
+  testWidgets('الصورة: بعرض الشاشة على الجوال وبدون قص على الآيباد، ولا شيء يطلع برّا', (t) async {
     for (final size in const [
       Size(320, 568), Size(360, 640), Size(393, 852), Size(844, 390), Size(667, 375), //
       Size(820, 1180), Size(1180, 820), Size(1376, 1032), Size(780, 800),
@@ -354,7 +354,9 @@ void main() {
         expect(see.bottom <= size.height && see.left >= 0 && see.right <= size.width, isTrue, reason: '$size $see');
         expect(photo.overlaps(see), isFalse, reason: '$size $photo $see');
         expect(photo.left >= 0 && photo.right <= size.width && photo.height > 5, isTrue, reason: '$size $photo');
-        if (w > 0) expect(photo.width / photo.height, closeTo(w / h, w / h * .02), reason: '$size');
+        final phone = size.width < size.height && size.width < 600;
+        if (phone) expect((photo.left, photo.width), (0, size.width), reason: 'عرض الشاشة كامل');
+        if (w > 0 && !phone) expect(photo.width / photo.height, closeTo(w / h, w / h * .02), reason: '$size');
         await t.tap(find.byIcon(Icons.close_rounded));
         await _closed(t);
       }

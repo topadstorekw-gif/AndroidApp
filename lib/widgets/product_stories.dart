@@ -619,7 +619,9 @@ class _StoryViewerState extends State<StoryViewer> with SingleTickerProviderStat
   );
 
   Widget _photo(bool still, Size size) => Padding(
-    padding: _s.isImage ? const EdgeInsets.fromLTRB(12, 4, 12, 12) : const EdgeInsets.fromLTRB(20, 6, 20, 10),
+    padding: !_s.isImage
+        ? const EdgeInsets.fromLTRB(20, 6, 20, 10)
+        : (_wide(size) ? const EdgeInsets.fromLTRB(12, 4, 12, 12) : EdgeInsets.zero),
     child: Center(
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: _s.isImage ? double.infinity : (size.shortestSide >= 600 ? 560 : 380)),
@@ -635,15 +637,19 @@ class _StoryViewerState extends State<StoryViewer> with SingleTickerProviderStat
           child: Semantics(
             image: true,
             label: _s.name,
-            child: _s.isImage ? _picture() : SizedBox.expand(child: NetImage(_p.image)),
+            child: _s.isImage ? _picture(size) : SizedBox.expand(child: NetImage(_p.image)),
           ),
         ),
       ),
     ),
   );
 
-  /// صورة المالك كاملة بدون قص، وأطرافها دائرية إذا عُرف مقاسها
-  Widget _picture() {
+  static bool _wide(Size s) => s.width > s.height || s.shortestSide >= 600;
+
+  /// صورة المالك: على الجوال بعرض الشاشة كاملاً (طلبه؛ والأطول من المكان ينقص من فوق وتحت)،
+  /// وعلى الآيباد والجوال بالعرض كاملة بدون قص بأطراف دائرية
+  Widget _picture(Size size) {
+    if (!_wide(size)) return SizedBox.expand(child: NetImage(_s.image, fit: BoxFit.fitWidth));
     final r = _s.ratio;
     if (r == null) return SizedBox.expand(child: NetImage(_s.image));
     return AspectRatio(
