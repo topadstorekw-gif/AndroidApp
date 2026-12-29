@@ -24,6 +24,7 @@ import '../core/store_settings.dart';
 import '../core/theme.dart';
 import '../widgets/card_designs.dart';
 import '../widgets/bottom_bar.dart';
+import '../widgets/brand_card.dart';
 import '../widgets/cart_popup.dart';
 import '../widgets/common.dart';
 import '../widgets/favorite_button.dart';
@@ -376,7 +377,7 @@ class _ProductScreenState extends State<ProductScreen> with SingleTickerProvider
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (p.brandName != null && p.brandName!.isNotEmpty) _BrandRow(product: p),
+                if (p.brandName != null && p.brandName!.isNotEmpty) BrandCard(product: p),
                 Text(p.name, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800, height: 1.45)),
                 if (p.nameEn.isNotEmpty && !L.en) ...[
                   const SizedBox(height: 4),
@@ -1165,69 +1166,6 @@ class _WaPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_WaPainter old) => old.color != color;
-}
-
-/// العلامة التجارية مع شعارها (تفتح منتجات العلامة)
-class _BrandRow extends StatelessWidget {
-  const _BrandRow({required this.product});
-  final ProductDetail product;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = product;
-    final logo = p.brandLogo ?? '';
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Material(
-        color: AppColors.soft,
-        borderRadius: BorderRadius.circular(12),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(12),
-          onTap: p.brandSlug == null || p.brandSlug!.isEmpty
-              ? null
-              : () => openListing(context, ListingKind.brand, p.brandSlug!),
-          child: Padding(
-            padding: const EdgeInsets.all(8),
-            child: Row(
-              children: [
-                // الشعار يملأ المربع كله بدون حشوة بيضاء حوله
-                Container(
-                  width: 48,
-                  height: 48,
-                  clipBehavior: Clip.antiAlias,
-                  decoration: BoxDecoration(
-                    color: AppColors.card,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: AppColors.border),
-                  ),
-                  child: logo.isEmpty
-                      ? Icon(Icons.verified_outlined, color: AppColors.muted)
-                      : NetImage(logo, decode: NetImage.logo, fit: BoxFit.cover, width: 48, height: 48),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        p.brandName!,
-                        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5, height: 1.3),
-                      ),
-                      Text(
-                        tr('تصفّح كل منتجات العلامة'),
-                        style: TextStyle(color: AppColors.link, fontSize: 12, height: 1.3),
-                      ),
-                    ],
-                  ),
-                ),
-                Icon(L.en ? Icons.chevron_right_rounded : Icons.chevron_left_rounded, color: AppColors.muted),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 /// عنوان «من نفس القسم» و«الأكثر مبيعاً» بخط أصفر بجانبه (مثل عناوين الرئيسية)

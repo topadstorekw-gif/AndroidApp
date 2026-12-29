@@ -23,6 +23,7 @@ import 'package:topad/screens/product_screen.dart';
 import 'package:topad/screens/search_screen.dart';
 import 'package:topad/widgets/app_gate.dart';
 import 'package:topad/widgets/bottom_bar.dart';
+import 'package:topad/widgets/brand_card.dart';
 import 'package:topad/widgets/card_designs.dart';
 import 'package:topad/widgets/common.dart';
 import 'package:topad/widgets/product_card.dart';
@@ -310,7 +311,17 @@ void main() {
       'reviews_enabled': true,
       'rating': {'average': 4.5, 'count': 2},
       'highlights': [for (var i = 0; i < 40; i++) 'ميزة $i'],
+      'brand': {
+        'name': 'B',
+        'name_ar': 'علامة',
+        'slug': 'b',
+        'color': '#d0040e',
+        'count': 9,
+        'products': [for (var i = 30; i < 38; i++) _json(i)],
+      },
     };
+    BrandDesigns.style.value = 4; // أثقل شكل لبطاقة العلامة
+    addTearDown(() => BrandDesigns.style.value = 0);
     await open(
       t,
       const Scaffold(),
@@ -339,6 +350,8 @@ void main() {
         await t.pump(const Duration(milliseconds: 16));
       }
     });
+    expect(n['BrandCard'], isNull);
+    expect(n['_StripItem'], isNull);
     expect(n['ProductCard'], isNull, reason: 'الشريط السفلي: $n');
     expect(n['ReviewsSection'], isNull);
     // آخر الصفحة يتبع الشريط فعلاً
@@ -349,6 +362,8 @@ void main() {
       await _settle(t, 4);
     });
     expect(find.text('2/4'), findsOneWidget);
+    expect(n['BrandCard'], isNull);
+    expect(n['_StripItem'], isNull);
     expect(n['ProductCard'], isNull, reason: 'تقليب الصور: $n');
     expect(_asked('7-c'), isTrue); // التالية جاهزة
 
@@ -357,6 +372,8 @@ void main() {
       await _settle(t, 3);
     });
     expect(find.descendant(of: find.byType(AppBar), matching: find.text('منتج رقم 7')), findsOneWidget);
+    expect(n['BrandCard'], isNull);
+    expect(n['_StripItem'], isNull);
     expect(n['ProductCard'], isNull, reason: 'الاسم بالأعلى: $n');
     expect(t.takeException(), isNull);
     await close(t);

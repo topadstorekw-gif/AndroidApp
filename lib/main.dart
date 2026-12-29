@@ -28,6 +28,7 @@ import 'screens/search_screen.dart';
 import 'screens/track_screen.dart';
 import 'widgets/app_gate.dart';
 import 'widgets/bottom_bar.dart';
+import 'widgets/brand_card.dart';
 import 'widgets/listing_toolbar.dart';
 import 'widgets/card_designs.dart';
 import 'widgets/nav_designs.dart';
@@ -44,6 +45,7 @@ Future<void> main() async {
   await AppFont.load(); // خط التطبيق الذي اختاره المالك
   await NavDesigns.load(); // شكل الشريط السفلي
   await ProductDesigns.load(); // شكل صفحة المنتج
+  await BrandDesigns.load(); // شكل بطاقة العلامة في صفحة المنتج
   await CategoryDesigns.load(); // شكل صفحة الأقسام
   await ToolbarDesigns.load(); // شكل شريط البحث والتصفية في صفحات الأقسام
   await SuggestDesigns.load(); // شكل اقتراحات البحث أثناء الكتابة

@@ -111,6 +111,9 @@ class ProductDetail {
     this.brandName,
     this.brandSlug,
     this.brandLogo,
+    this.brandColor = '',
+    this.brandCount = 0,
+    this.brandProducts = const [],
     required this.categories,
     this.ratingAvg,
     this.ratingCount = 0,
@@ -137,6 +140,11 @@ class ProductDetail {
   final String? brandName;
   final String? brandSlug;
   final String? brandLogo;
+
+  /// لبطاقة العلامة (BrandCard): لونها وعدد منتجاتها ومنتجات منها، حسب الشكل المختار من اللوحة
+  final String brandColor;
+  final int brandCount;
+  final List<Product> brandProducts;
   final List<Map<String, dynamic>> categories;
 
   /// التقييمات (null = متوقفة من لوحة التحكم)
@@ -193,6 +201,9 @@ class ProductDetail {
       brandName: brand == null ? null : toS(brand['name_ar'] ?? brand['name']),
       brandSlug: brand == null ? null : toS(brand['slug']),
       brandLogo: brand == null ? null : toS(brand['logo']),
+      brandColor: toS(brand?['color']),
+      brandCount: toI(brand?['count']),
+      brandProducts: toList(brand?['products']).map(Product.fromJson).toList(),
       categories: toList(j['categories']),
       ratingAvg: j['rating'] is Map ? toD((j['rating'] as Map)['average']) : null,
       ratingCount: j['rating'] is Map ? toI((j['rating'] as Map)['count']) : 0,
