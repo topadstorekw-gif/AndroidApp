@@ -16,6 +16,7 @@ import 'package:topad/core/i18n.dart';
 import 'package:topad/core/library.dart';
 import 'package:topad/core/theme.dart';
 import 'package:topad/screens/home_screen.dart';
+import 'package:topad/screens/notifications_screen.dart';
 import 'package:topad/widgets/brands_mosaic.dart';
 import 'package:topad/widgets/brands_posters.dart';
 import 'package:topad/widgets/category_card_styles.dart';
@@ -566,6 +567,7 @@ void main() {
       // المنتجات خلف الترحيب تنضغط بعد النزول (الرأس ما يمنع اللمس إلا مربع البحث)
       p.jumpTo(300);
       await t.pump();
+      expect(find.byType(InboxBell), findsNothing);
       expect(t.takeException(), isNull);
       await close(t);
     });

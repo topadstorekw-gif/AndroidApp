@@ -1,9 +1,9 @@
-import 'dart:io' show Platform;
+import 'dart:io' show Cookie, Platform;
 
 import 'package:cookie_jar/cookie_jar.dart';
 import 'package:dio/dio.dart';
 import 'package:dio_cookie_manager/dio_cookie_manager.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
 import 'package:path_provider/path_provider.dart';
 
 import 'config.dart';
@@ -71,6 +71,20 @@ class Api {
       ),
     );
   }
+
+  /// يمسح جلسة الدخول من الجوال (خروج لم يصل للمتجر)
+  Future<void> forgetSession() async {
+    try {
+      await _jar.deleteAll();
+    } catch (_) {}
+  }
+
+  @visibleForTesting
+  Future<void> saveCookieForTest(String name, String value) => _jar.saveFromResponse(_site, [Cookie(name, value)]);
+
+  @visibleForTesting
+  Future<String?> cookieForTest(String name) async =>
+      (await _jar.loadForRequest(_site)).where((c) => c.name == name).firstOrNull?.value;
 
   Future<String?> _xsrf() async {
     final cookies = await _jar.loadForRequest(_site);

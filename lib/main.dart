@@ -10,6 +10,7 @@ import 'core/config.dart';
 import 'core/crash_report.dart';
 import 'core/deep_links.dart';
 import 'core/i18n.dart';
+import 'core/inbox.dart';
 import 'core/library.dart';
 import 'core/prefs.dart';
 import 'core/push.dart';
@@ -58,6 +59,7 @@ Future<void> main() async {
   auth.refresh(); // حالة الدخول (بدون انتظار، حتى يفتح التطبيق بسرعة)
   // إشعارات العروض والطلبات: يربط الجهاز بحساب العميل عند الدخول أو الخروج
   auth.addListener(() => Push.customerChanged(auth.customer?.id));
+  Inbox.instance.watch(); // صفحة الإشعارات (الجرس)
   Push.watchCart(cart); // تذكير السلة المتروكة
   final library = Library();
   await library.load();

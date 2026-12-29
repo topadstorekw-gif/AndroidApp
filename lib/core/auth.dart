@@ -128,7 +128,10 @@ class Auth extends ChangeNotifier {
   Future<void> logout() async {
     try {
       await Api.instance.post('account/logout', {});
-    } catch (_) {}
+    } catch (_) {
+      // بدون إنترنت: نمسح الجلسة من الجوال، حتى لا تظهر إشعارات الحساب لمن يستعمله بعده
+      await Api.instance.forgetSession();
+    }
     _set(null);
   }
 

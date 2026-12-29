@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import '../core/api.dart';
 import '../core/auth.dart';
 import '../core/i18n.dart';
+import '../core/inbox.dart';
 import '../core/links.dart';
 import '../core/models.dart';
 import '../core/store_settings.dart';
@@ -33,6 +34,7 @@ import '../widgets/tiles.dart';
 import '../widgets/voice_search.dart';
 import 'brands_screen.dart';
 import 'listing_screen.dart';
+import 'notifications_screen.dart';
 import 'search_screen.dart';
 
 class HomeData {
@@ -120,6 +122,7 @@ class _HomeScreenState extends State<HomeScreen> {
   static Future<HomeData> _load() async {
     // سحب الصفحة للتحديث يحدّث إعدادات المتجر أيضاً (شريط الشحن، شكل البطاقات…) بدون انتظارها
     StoreSettings.get(fresh: true).then(applyStoreLook, onError: (_) {});
+    if (Inbox.instance.loaded) Inbox.instance.load(); // عدد الجرس
     final results = await Future.wait([Api.instance.get('home'), Api.instance.get('brands')]);
     return HomeData(results[0], toList(results[1]['brands']).map(Brand.fromJson).toList());
   }
@@ -394,14 +397,18 @@ class _Header extends StatelessWidget {
                 Text(
                   tr('وش ودك تتسوق اليوم؟'),
                   maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(fontSize: 12.5, color: AppColors.muted, height: subLine),
                 ),
               ],
             ),
           ),
+          const SizedBox(width: InboxBell.size + 8), // مكان الجرس
         ],
       ),
     );
+    const bell = RepaintBoundary(child: InboxBell());
+    final ltr = Directionality.of(context) == TextDirection.ltr;
     final search = _SearchBox(onTap: () => openSearch(context));
     final page = AppColors.page;
     final veil = size.start + _HeadSize.boxSmall + _HeadSize.end;
@@ -458,6 +465,13 @@ class _Header extends StatelessWidget {
                     child: IgnorePointer(
                       child: Opacity(opacity: (1 - t * 1.5).clamp(0, 1), child: hello),
                     ),
+                  ),
+                // جرس الإشعارات يسار الترحيب (يمين بالإنجليزي)، ويختفي معه
+                if (t < .6)
+                  PositionedDirectional(
+                    top: size.start - up + (size.hello - InboxBell.size) / 2,
+                    end: ltr ? right : left,
+                    child: Opacity(opacity: (1 - t * 1.5).clamp(0, 1), child: bell),
                   ),
                 Positioned(
                   top: size.start + size.travel - up,

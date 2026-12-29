@@ -1,15 +1,17 @@
 import 'dart:async';
-import 'dart:io' show Platform;
+import 'dart:io' show File, Platform;
 
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../widgets/push_banner.dart';
 import 'api.dart';
 import 'cart.dart';
+import 'inbox.dart';
 import 'library.dart';
 import 'links.dart';
 import 'models.dart';
@@ -23,7 +25,7 @@ class Push {
   Push._();
 
   static final navigatorKey = GlobalKey<NavigatorState>();
-  static const version = '1.0.21';
+  static const version = '1.0.22';
   static const _prefsKey = 'push_config';
 
   static bool _started = false;
@@ -109,11 +111,11 @@ class Push {
       // الآيفون: النظام يعرض الإشعار حتى لو التطبيق مفتوح. أندرويد: نعرض شريطاً داخل التطبيق
       await fm.setForegroundNotificationPresentationOptions(alert: true, badge: true, sound: true);
       FirebaseMessaging.onMessage.listen(_foreground);
-      FirebaseMessaging.onMessageOpenedApp.listen((m) => _open(m.data['link']));
+      FirebaseMessaging.onMessageOpenedApp.listen(_opened);
       final initial = await fm.getInitialMessage();
       if (initial != null) {
         // فُتح التطبيق بالضغط على إشعار وهو مغلق: ننتظر حتى تجهز الشاشة الأولى
-        WidgetsBinding.instance.addPostFrameCallback((_) => _open(initial.data['link']));
+        WidgetsBinding.instance.addPostFrameCallback((_) => _opened(initial));
       }
 
       // رمز FCM الكلاسيكي: هو ما تقبله واجهة الإرسال HTTP v1 في المتجر (حقل token)
@@ -143,6 +145,7 @@ class Push {
     if (id == _customerId) return;
     _customerId = id;
     if (_token != null) _register();
+    Inbox.instance.customerChanged();
   }
 
   /// إعدادات Firebase من المتجر (ونحتفظ بآخر نسخة لو تعذّر الاتصال)
@@ -175,17 +178,38 @@ class Push {
     );
   }
 
+  /// آخر رمز سُجّل، في الملفات المؤقتة لأنها لا تدخل النسخ الاحتياطي: استعادة النسخة على جوال ثانٍ
+  /// لا تسحب إشعارات الجوال الأول
+  static Future<File?> _tokenFile() async {
+    try {
+      return File('${(await getTemporaryDirectory()).path}/push_token');
+    } catch (_) {
+      return null;
+    }
+  }
+
   static Future<void> _register() async {
     final t = _token;
     if (t == null || t.isEmpty) return;
     try {
-      await Api.instance.post('app/devices', {'token': t, 'platform': _platform, 'app_version': version});
+      // الرمز يتغيّر أحياناً: المتجر ينقل سجل الجهاز من الرمز السابق
+      final file = await _tokenFile();
+      final old = file != null && file.existsSync() ? file.readAsStringSync().trim() : '';
+      await Api.instance.post('app/devices', {
+        'token': t,
+        'platform': _platform,
+        'app_version': version,
+        if (old.length >= 20 && old != t) 'old': old,
+      });
+      if (old != t) file?.writeAsStringSync(t);
     } catch (e) {
       debugPrint('push register: $e');
     }
+    await Inbox.instance.load();
   }
 
   static void _foreground(RemoteMessage m) {
+    Inbox.instance.load(); // عدد الجرس
     if (Platform.isIOS) return; // يعرضه النظام
     final n = m.notification;
     if (n == null) return;
@@ -196,8 +220,14 @@ class Push {
       title: n.title ?? '',
       body: n.body ?? '',
       image: n.android?.imageUrl,
-      onTap: () => _open(m.data['link']),
+      onTap: () => _opened(m),
     );
+  }
+
+  /// ضغط على إشعار الجوال: يصير مقروءاً في صفحة الإشعارات ويفتح رابطه
+  static void _opened(RemoteMessage m) {
+    Inbox.instance.read(toS(m.data['inbox']));
+    _open(m.data['link']);
   }
 
   static void _open(dynamic link) {
