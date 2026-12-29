@@ -203,7 +203,7 @@ void main() {
     }
   }, variant: ios);
 
-  testWidgets('النزول أهدأ من الافتراضي ويوقف خلال ثانية تقريباً، والأطراف كما هي', (t) async {
+  testWidgets('النزول أهدأ شوي من الافتراضي، ونهايته ناعمة بدون وقوف مفاجئ، والأطراف كما هي', (t) async {
     const calm = CalmScrollPhysics(parent: RangeMaintainingScrollPhysics());
     const normal = BouncingScrollPhysics(parent: RangeMaintainingScrollPhysics());
     await page(t);
@@ -222,9 +222,8 @@ void main() {
       final (a, ta) = glide(calm, v);
       final (b, tb) = glide(normal, v);
       expect(a.sign, v.sign);
-      expect(a.abs(), inInclusiveRange(b.abs() * 0.45, b.abs() * 0.8), reason: '$v: $a بدل $b');
-      expect(ta, lessThan(1.3), reason: '$v: $ta بدل $tb');
-      expect(tb, greaterThan(1.9));
+      expect(a.abs(), inInclusiveRange(b.abs() * 0.8, b.abs() * 0.98), reason: '$v: $a بدل $b');
+      expect(ta, inInclusiveRange(1.1, tb - .3), reason: '$v: $ta بدل $tb');
     }
     // فيزياء الصفحة الفعلية
     expect('${vertical(t).physics}', contains('CalmScrollPhysics'));
@@ -233,6 +232,48 @@ void main() {
     at.correctPixels(-60);
     expect(calm.applyPhysicsToUserOffset(at, 10), normal.applyPhysicsToUserOffset(at, 10));
     at.correctPixels(0);
+  }, variant: ios);
+
+  testWidgets('السحبة تكمل بنعومة حتى لو تغيّر ارتفاع الصفحة أثناءها (شريط يختفي)', (t) async {
+    Future<double> fling({required bool resize}) async {
+      final bar = ValueNotifier(resize ? 90.0 : 0.0);
+      await t.pumpWidget(
+        MaterialApp(
+          key: UniqueKey(),
+          scrollBehavior: const CalmScrollBehavior(),
+          home: Column(
+            children: [
+              Expanded(
+                child: ListView.builder(
+                  itemCount: 400,
+                  itemExtent: 100,
+                  itemBuilder: (_, i) => ColoredBox(color: Colors.white, child: Text('$i')),
+                ),
+              ),
+              ValueListenableBuilder(
+                valueListenable: bar,
+                builder: (_, h, _) => SizedBox(height: h),
+              ),
+            ],
+          ),
+        ),
+      );
+      final p = vertical(t);
+      await t.fling(find.byType(ListView), const Offset(0, -200), 1500);
+      await t.pump(); // أول إطار يبدأ الحركة
+      var last = p.pixels, stuck = 0;
+      for (var i = 0; i < 180; i++) {
+        if (bar.value > 0) bar.value = (bar.value - 6).clamp(0, 90);
+        await t.pump(const Duration(milliseconds: 16));
+        if (i > 0 && i < 40 && p.pixels - last < 1) stuck++;
+        last = p.pixels;
+      }
+      expect(stuck, 0, reason: 'ما توقف بنص الطريق');
+      return p.pixels;
+    }
+
+    final plain = await fling(resize: false), moving = await fling(resize: true);
+    expect(moving, closeTo(plain, plain * .06));
   }, variant: ios);
 
   testWidgets('الأندرويد: تمرير النظام كما هو', (t) async {

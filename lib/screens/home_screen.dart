@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -77,7 +79,7 @@ List<Key> homeKeys(List<Map<String, dynamic>> blocks) {
 }
 
 /// الصفحة الرئيسية: نفس الأقسام المرتبة من لوحة التحكم
-/// الرأس فاتح بتدرّج ناعم فيه ترحيب ومربع بحث كبسولة؛ عند النزول يختفي الترحيب ويبقى البحث فقط
+/// الرأس فاتح بتدرّج ناعم فيه ترحيب ومربع بحث كبسولة؛ عند النزول يطلع الترحيب مع الصفحة ويبقى البحث طافياً فوقها
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -86,7 +88,25 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  bool _collapsed = false;
+  /// كم نزلت الصفحة: الرأس وحده يسمعها ويتحرك معها نقطة بنقطة (بدون إعادة بناء الأقسام ولا تغيير مكانها)
+  final _y = ValueNotifier<double>(0);
+
+  @override
+  void dispose() {
+    _y.dispose();
+    super.dispose();
+  }
+
+  bool _onScroll(Notification n) {
+    // الثانية: مكان الصفحة تغيّر بدون سحب (رجوع لمكانها أو محتوى أقصر بعد التحديث)
+    final m = switch (n) {
+      ScrollNotification(depth: 0) => n.metrics,
+      ScrollMetricsNotification(depth: 0) => n.metrics,
+      _ => null,
+    };
+    if (m != null && m.axis == Axis.vertical) _y.value = m.pixels;
+    return false;
+  }
 
   static Future<HomeData> _load() async {
     // سحب الصفحة للتحديث يحدّث إعدادات المتجر أيضاً (شريط الشحن، شكل البطاقات…) بدون انتظارها
@@ -98,23 +118,18 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final dark = AppColors.dark;
+    final head = _HeadSize.of(context);
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
       child: Scaffold(
-        body: Column(
+        body: Stack(
           children: [
-            _Header(collapsed: _collapsed),
-            Expanded(
-              child: NotificationListener<ScrollNotification>(
-                onNotification: (n) {
-                  if (n.depth == 0 && n.metrics.axis == Axis.vertical) {
-                    final c = n.metrics.pixels > 24;
-                    if (c != _collapsed) setState(() => _collapsed = c);
-                  }
-                  return false;
-                },
+            Positioned.fill(
+              child: NotificationListener<Notification>(
+                onNotification: _onScroll,
                 child: AsyncLoader<HomeData>(
                   skeleton: true,
+                  top: head.full,
                   load: _load,
                   builder: (context, data, reload) {
                     final hero = data.home['hero'] is Map ? Map<String, dynamic>.from(data.home['hero'] as Map) : null;
@@ -135,11 +150,12 @@ class _HomeScreenState extends State<HomeScreen> {
                     return RefreshIndicator(
                       color: AppColors.orange,
                       onRefresh: reload,
+                      edgeOffset: head.full,
                       child: ListView(
                         scrollCacheExtent: const ScrollCacheExtent.pixels(
                           900,
                         ), // الأقسام اللي تحت تتحمل صورها قبل ما توصلها الشاشة
-                        padding: EdgeInsets.only(bottom: 24 + MediaQuery.paddingOf(context).bottom),
+                        padding: EdgeInsets.only(top: head.full, bottom: 24 + MediaQuery.paddingOf(context).bottom),
                         children: [
                           // ستوري المنتجات تحت البحث (لوحة التحكم ← التطبيق: تحكم وإحصاءات)
                           if (stories != null) KeyedSubtree(key: const ValueKey('stories'), child: stories),
@@ -168,6 +184,12 @@ class _HomeScreenState extends State<HomeScreen> {
                   },
                 ),
               ),
+            ),
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: _Header(y: _y, size: head),
             ),
           ],
         ),
@@ -271,10 +293,36 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
-/// رأس الرئيسية: تدرّج من الأبيض إلى الرمادي الفاتح، ترحيب شخصي بجانب الشعار، ومربع بحث كبسولة بظل خفيف
+/// مقاسات رأس الرئيسية: ثابتة ومحسوبة قبل الرسم حتى يبدأ المحتوى تحته بالضبط
+class _HeadSize {
+  const _HeadSize(this.safe, this.hello);
+
+  factory _HeadSize.of(BuildContext context) {
+    final ts = MediaQuery.textScalerOf(context).clamp(maxScaleFactor: maxText);
+    final text = ts.scale(16.5) * _Header.titleLine + ts.scale(12.5) * _Header.subLine;
+    return _HeadSize(MediaQuery.paddingOf(context).top, math.max(38, text.ceilToDouble() + 1));
+  }
+
+  static const maxText = 1.3, gap = 10.0, box = 48.0, boxSmall = 44.0, end = 6.0;
+
+  /// ارتفاع شريط الساعة، وارتفاع سطر الترحيب
+  final double safe, hello;
+
+  double get start => safe + 6;
+
+  /// كم يطلع البحث قبل ما يثبت فوق
+  double get travel => hello + gap;
+  double get full => start + travel + box + end;
+}
+
+/// رأس الرئيسية: ترحيب شخصي بجانب الشعار ومربع بحث كبسولة. يتحرك مع الصفحة نفسها نقطة بنقطة:
+/// الترحيب يطلع معها ويخف، والبحث يثبت فوق ويطفو لحاله فوق المنتجات (اعتمده المالك، 1.0.17)
 class _Header extends StatelessWidget {
-  const _Header({required this.collapsed});
-  final bool collapsed;
+  const _Header({required this.y, required this.size});
+  final ValueNotifier<double> y;
+  final _HeadSize size;
+
+  static const titleLine = 1.45, subLine = 1.35;
 
   String _greeting(Customer? c) {
     final h = DateTime.now().hour;
@@ -287,110 +335,168 @@ class _Header extends StatelessWidget {
   Widget build(BuildContext context) {
     final customer = context.select<Auth, Customer?>((a) => a.customer);
     final dark = AppColors.dark;
-    return Container(
+    final side = MediaQuery.paddingOf(context);
+    final left = 14 + side.left, right = 14 + side.right;
+    final back = DecoratedBox(
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           colors: dark ? [AppColors.card, AppColors.page] : const [Colors.white, Color(0xFFEEF0F2)],
         ),
-        boxShadow: collapsed ? const [BoxShadow(color: Color(0x14000000), blurRadius: 10, offset: Offset(0, 3))] : null,
       ),
-      child: SafeArea(
-        bottom: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 6, 14, 10),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              AnimatedSize(
-                duration: const Duration(milliseconds: 260),
-                curve: Curves.easeOutCubic,
-                child: AnimatedOpacity(
-                  duration: const Duration(milliseconds: 200),
-                  opacity: collapsed ? 0 : 1,
-                  child: collapsed
-                      ? const SizedBox(width: double.infinity)
-                      : Padding(
-                          padding: const EdgeInsets.only(bottom: 10),
-                          child: Row(
-                            children: [
-                              Container(
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(10),
-                                  boxShadow: const [
-                                    BoxShadow(color: Color(0x1A000000), blurRadius: 8, offset: Offset(0, 2)),
-                                  ],
-                                ),
-                                clipBehavior: Clip.antiAlias,
-                                child: Image.asset('assets/logo.png', width: 38, height: 38),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      _greeting(customer),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        fontSize: 16.5,
-                                        fontWeight: FontWeight.w800,
-                                        color: AppColors.text,
-                                      ),
-                                    ),
-                                    Text(
-                                      tr('وش ودك تتسوق اليوم؟'),
-                                      maxLines: 1,
-                                      style: TextStyle(fontSize: 12.5, color: AppColors.muted, height: 1.3),
-                                    ),
-                                  ],
-                                ),
-                              ),
+    );
+    final hello = RepaintBoundary(
+      child: Row(
+        children: [
+          Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(10),
+              boxShadow: const [BoxShadow(color: Color(0x1A000000), blurRadius: 8, offset: Offset(0, 2))],
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Image.asset('assets/logo.png', width: 38, height: 38),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  _greeting(customer),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 16.5,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.text,
+                    height: titleLine,
+                  ),
+                ),
+                Text(
+                  tr('وش ودك تتسوق اليوم؟'),
+                  maxLines: 1,
+                  style: TextStyle(fontSize: 12.5, color: AppColors.muted, height: subLine),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+    final search = _SearchBox(onTap: () => openSearch(context));
+    final page = AppColors.page;
+    final veil = size.start + _HeadSize.boxSmall + _HeadSize.end;
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: _HeadSize.maxText,
+      child: SizedBox(
+        height: size.full,
+        child: AnimatedBuilder(
+          animation: y,
+          builder: (context, _) {
+            final down = math.max(0.0, y.value);
+            final up = math.min(down, size.travel), t = up / size.travel;
+            return Stack(
+              children: [
+                // خلفية الرأس تطلع مع الصفحة، فلا يبقى شريط أبيض خلف البحث (طلب المالك)
+                if (down < size.full)
+                  Positioned(
+                    top: -down,
+                    left: 0,
+                    right: 0,
+                    height: size.full,
+                    child: IgnorePointer(child: back),
+                  ),
+                // خلف الساعة لون الصفحة، ويتلاشى خلف مربع البحث
+                if (t > 0)
+                  Positioned(
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    height: veil,
+                    child: IgnorePointer(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            stops: [0, size.safe / veil, 1],
+                            colors: [
+                              page.withValues(alpha: t),
+                              page.withValues(alpha: t),
+                              page.withValues(alpha: 0),
                             ],
                           ),
                         ),
+                      ),
+                    ),
+                  ),
+                if (t < 1)
+                  Positioned(
+                    top: size.start - up,
+                    left: left,
+                    right: right,
+                    height: size.hello,
+                    child: IgnorePointer(
+                      child: Opacity(opacity: (1 - t * 1.5).clamp(0, 1), child: hello),
+                    ),
+                  ),
+                Positioned(
+                  top: size.start + size.travel - up,
+                  left: left,
+                  right: right,
+                  height: _HeadSize.box - (_HeadSize.box - _HeadSize.boxSmall) * t,
+                  child: search,
                 ),
-              ),
-              _SearchBox(onTap: () => openSearch(context)),
-            ],
-          ),
+              ],
+            );
+          },
         ),
       ),
     );
   }
 }
 
+/// مربع البحث «الناعم»: بدون خط واضح، يحدده ظل خفيف (اختيار المالك)
 class _SearchBox extends StatelessWidget {
   const _SearchBox({required this.onTap});
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => Container(
-    decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(26),
-      boxShadow: const [BoxShadow(color: Color(0x14000000), blurRadius: 12, offset: Offset(0, 4))],
-    ),
-    child: Material(
-      color: AppColors.card,
-      shape: StadiumBorder(side: BorderSide(color: AppColors.dark ? AppColors.border : const Color(0xFFE6E8EB))),
-      child: InkWell(
-        customBorder: const StadiumBorder(),
-        onTap: onTap,
-        child: SizedBox(
-          height: 46,
+  Widget build(BuildContext context) {
+    final dark = AppColors.dark;
+    final ink = dark ? const Color(0xFFE8EAED) : const Color(0xFF0F1111);
+    return DecoratedBox(
+      decoration: ShapeDecoration(
+        shape: const StadiumBorder(),
+        shadows: [
+          BoxShadow(color: Color(dark ? 0x66000000 : 0x120F1111), blurRadius: 3, offset: const Offset(0, 1)),
+          BoxShadow(color: Color(dark ? 0x66000000 : 0x1F0F1111), blurRadius: 20, offset: const Offset(0, 6)),
+        ],
+      ),
+      child: Material(
+        color: AppColors.card,
+        shape: StadiumBorder(side: BorderSide(color: Color(dark ? 0x1FFFFFFF : 0x120F1111))),
+        child: InkWell(
+          customBorder: const StadiumBorder(),
+          onTap: onTap,
           child: Row(
             children: [
-              const SizedBox(width: 16),
-              Icon(Icons.search_rounded, color: AppColors.muted, size: 22),
-              const SizedBox(width: 8),
+              const SizedBox(width: 15),
+              Icon(Icons.search_rounded, color: ink, size: 24),
+              const SizedBox(width: 9),
               Expanded(
-                child: Text(tr('ابحث عن منتج…'), style: TextStyle(color: AppColors.muted, fontSize: 15)),
+                child: Text(
+                  tr('ابحث في ملك المستقبل'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: dark ? AppColors.muted : const Color(0xFF565959), fontSize: 15.5),
+                ),
               ),
               // البحث الصوتي 🎤
               VoiceSearchButton(
-                color: AppColors.icon,
+                color: ink,
                 onText: (t) => openSearch(context, query: t),
               ),
               const SizedBox(width: 4),
@@ -398,8 +504,8 @@ class _SearchBox extends StatelessWidget {
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _Hero extends StatelessWidget {

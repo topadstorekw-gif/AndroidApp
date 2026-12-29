@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 /// إحساس اللمس والتمرير في التطبيق (1.0.10، طلب المالك): التمرير أهدأ على الآيفون،
 /// والسحبة القصيرة على بطاقة منتج لا تفتحه بالغلط.
 
-/// تمرير الآيفون يهدأ ويوقف أسرع: الافتراضي ينزلق 3 ثوانٍ بعد ترك الإصبع، وهنا ثانية تقريباً.
+/// تمرير الآيفون أهدأ شوي من الافتراضي، ونهايته ناعمة: يبطّئ بالتدريج وما يوقف فجأة (1.0.17، بلاغ المالك).
 /// حركة الإصبع نفسها والارتداد عند الأطراف والسحب للتحديث كما هي. الأندرويد كما هو (اندفاعه أقصر أصلاً).
 class CalmScrollBehavior extends MaterialScrollBehavior {
   const CalmScrollBehavior();
@@ -21,7 +21,8 @@ class CalmScrollPhysics extends BouncingScrollPhysics {
 
   /// تباطؤ ثابت فوق الاحتكاك العادي (بكسل/ث²): 0 = الافتراضي، و1400 = الأسرع توقفاً في فلاتر.
   /// لا نستخدم ScrollDecelerationRate.fast لأنه يثقّل الشد عند الطرف أيضاً (السحب للتحديث).
-  static const _slow = 500.0;
+  /// كانت 500 (1.0.10) فكانت السحبة الخفيفة توقف فجأة بعد نص ثانية.
+  static const _slow = 60.0;
 
   @override
   CalmScrollPhysics applyTo(ScrollPhysics? ancestor) => CalmScrollPhysics(parent: buildParent(ancestor));

@@ -70,7 +70,7 @@ const Map<String, String> enStrings = {
   'العنوان الافتراضي': 'Default address',
   'حفظ العنوان': 'Save address',
   'العلامات التجارية': 'Brands',
-  'ابحث عن منتج…': 'Search for a product…',
+  'ابحث في ملك المستقبل': 'Search King Future',
   'معلوماتي': 'My info',
   'الاسم الكامل': 'Full name',
   'اكتب اسمك': 'Enter your name',
@@ -665,4 +665,5 @@ const Map<String, String> enStrings = {
   'تمت الإضافة': 'Added',
   'رؤية المنتج بالكامل': 'View full product',
   'زيارة': 'Visit',
+  'راسلنا': 'Chat',
 };

@@ -215,7 +215,7 @@ class _OrderScreenState extends State<OrderScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             Flexible(child: Text(tr('الطلب {0}', [toS(o['number'])]), overflow: TextOverflow.ellipsis)),
-            if (toS(o['number']).isNotEmpty) CopyButton(text: toS(o['number']), onDark: true),
+            if (toS(o['number']).isNotEmpty) CopyButton(text: toS(o['number']), onDark: AppColors.dark),
           ],
         ),
       ),

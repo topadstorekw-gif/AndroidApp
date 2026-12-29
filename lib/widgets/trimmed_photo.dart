@@ -9,17 +9,23 @@ import 'package:material_ui/material_ui.dart';
 /// فيبدو أصغر من غيره. نعرف مكان المنتج مرة واحدة لكل صورة، ثم نكبّر العرض عليه فقط: الملف نفسه لا يتغير،
 /// ولا تُحفظ نسخة ثانية في الذاكرة. الخلفية الملوّنة أو الصورة الممتلئة أو أي خطأ = الصورة كما هي.
 class TrimmedPhoto extends StatefulWidget {
-  const TrimmedPhoto(this.image, {super.key, this.toFull});
+  const TrimmedPhoto(this.image, {super.key, this.toFull, this.round = false});
 
   final ImageProvider image;
 
   /// حركة الانتقال لصفحة المنتج: 0 = مثل البطاقة، و1 = الصورة كاملة مثل صفحة المنتج
   final Animation<double>? toFull;
 
+  /// داخل دائرة: المنتج بأكبر حجم بدون ما تنقص أطرافه
+  final bool round;
+
   static const _full = Rect.fromLTRB(0, 0, 1, 1);
 
   /// مكان المنتج في كل صورة (نسب من 0 إلى 1)
   static final _boxes = <ImageProvider, Rect>{};
+
+  /// عرض كل صورة ÷ طولها
+  static final _ratio = <ImageProvider, double>{};
   static final _busy = <ImageProvider, Future<void>>{};
 
   /// أكبر ضلع لنسخة الفحص الصغيرة (سريعة مهما كبرت الصورة)
@@ -29,6 +35,7 @@ class TrimmedPhoto extends StatefulWidget {
     var box = _full;
     try {
       final info = await _first(image);
+      _ratio[image] = info.image.width / info.image.height;
       try {
         box = await _find(info.image).timeout(const Duration(seconds: 2)) ?? _full;
       } finally {
@@ -152,6 +159,17 @@ class _TrimmedPhotoState extends State<TrimmedPhoto> {
     if (box == null) return const SizedBox.expand();
     final photo = Image(image: widget.image, gaplessPlayback: true);
     final full = widget.toFull;
+    if (widget.round) {
+      final w = box.width * (TrimmedPhoto._ratio[widget.image] ?? 1), h = box.height;
+      final k = 1.04 / math.sqrt(w * w + h * h); // القطر على قطر الدائرة، وشوي زيادة لأن الهامش أبيض
+      return Center(
+        child: FractionallySizedBox(
+          widthFactor: math.min(1, w * k),
+          heightFactor: math.min(1, h * k),
+          child: _show(photo, box),
+        ),
+      );
+    }
     if (full == null) return _show(photo, box);
     return AnimatedBuilder(
       animation: full,

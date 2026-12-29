@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -96,11 +97,16 @@ ThemeData buildTheme() {
     colorScheme: scheme,
     scaffoldBackgroundColor: AppColors.page,
     appBarTheme: AppBarTheme(
-      backgroundColor: AppColors.header,
-      foregroundColor: Colors.white,
+      // فاتح في النهاري مثل رأس الرئيسية، وداكن في الليلي (طلب المالك، 1.0.17)
+      backgroundColor: dark ? AppColors.header : AppColors.card,
+      foregroundColor: AppColors.text,
+      surfaceTintColor: Colors.transparent,
+      systemOverlayStyle: dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
       elevation: 0,
+      scrolledUnderElevation: 0,
+      shape: Border(bottom: BorderSide(color: dark ? const Color(0xFF1C222B) : const Color(0xFFE3E6E8))),
       centerTitle: false,
-      titleTextStyle: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700),
+      titleTextStyle: TextStyle(color: AppColors.text, fontSize: 18, fontWeight: FontWeight.w700),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(

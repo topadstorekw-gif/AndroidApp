@@ -49,6 +49,7 @@ class StoryItem {
       id = toS(j['id']),
       product = Product.fromJson(j['type'] == 'image' ? const {} : j),
       _name = toS(j['name']),
+      _short = toS(j['short']),
       _image = toS(j['image']),
       thumb = toS(j['thumb']),
       link = toS(j['link']),
@@ -60,12 +61,15 @@ class StoryItem {
   /// رقم المنتج، أو رقم الصورة (s…) ← لحفظ «شافها»
   final String id;
   final Product product;
-  final String _name, _image, link;
+  final String _name, _short, _image, link;
 
   /// العرض ÷ الطول للصورة (null = غير معروف)
   final double? ratio;
 
   String get name => isImage ? _name : product.name;
+
+  /// تحت الدائرة: الاسم القصير من اللوحة (من 1.0.17)، وإذا فاضي اسم المنتج
+  String get label => _short.isEmpty ? name : _short;
   String get image => isImage ? _image : product.image;
 
   /// النسخة الصغيرة من الصورة للدائرة (فاضية = الصورة نفسها)
@@ -77,7 +81,16 @@ Color get _railColor => AppColors.dark ? AppColors.page : const Color(0xFFEEF0F2
 
 class _ProductStoriesState extends State<ProductStories> {
   static const _seenKey = 'stories_seen_v1';
-  static const _item = 76.0, _gap = 12.0, _side = 14.0, _top = 12.0, _ring = 72.0;
+  static const _side = 8.0, _top = 10.0;
+
+  /// عرض الدائرة مع مسافتها: محسوب حتى يبان نص الدائرة الأخيرة، فيعرف العميل إن فيه زيادة ويسحب
+  double _item = 86, _ring = 74;
+
+  void _fit(double width) {
+    final w = width - _side;
+    _item = w / (math.max(3, (w / 82 - .5).floor()) + .5);
+    _ring = math.min(80, _item - 12);
+  }
 
   final _scroll = ScrollController();
   final _seen = <String>{};
@@ -112,7 +125,7 @@ class _ProductStoriesState extends State<ProductStories> {
     }
     if (!_scroll.hasClients) return;
     final p = _scroll.position;
-    final start = _side + i * (_item + _gap);
+    final start = _side + i * _item;
     final to = p.pixels.clamp(start + _item + _side - p.viewportDimension, math.max(start - _side, 0.0));
     final safe = to.clamp(p.minScrollExtent, p.maxScrollExtent).toDouble();
     if (safe != p.pixels) _scroll.jumpTo(safe);
@@ -122,7 +135,7 @@ class _ProductStoriesState extends State<ProductStories> {
   Offset? _centerOf(int i) {
     final box = mounted ? context.findRenderObject() : null;
     if (box is! RenderBox || !box.attached) return null;
-    final x = _side + i * (_item + _gap) + _item / 2 - (_scroll.hasClients ? _scroll.offset : 0);
+    final x = _side + i * _item + _item / 2 - (_scroll.hasClients ? _scroll.offset : 0);
     final rtl = Directionality.of(context) == TextDirection.rtl;
     return box.localToGlobal(Offset(rtl ? box.size.width - x : x, _top + _ring / 2));
   }
@@ -166,18 +179,18 @@ class _ProductStoriesState extends State<ProductStories> {
   Widget build(BuildContext context) {
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: 1.2,
-      child: Builder(
-        builder: (context) {
+      child: LayoutBuilder(
+        builder: (context, c) {
+          _fit(c.maxWidth);
           final text = (MediaQuery.textScalerOf(context).scale(13) * 1.35).ceilToDouble();
           return Container(
             color: _railColor,
             height: _top + _ring + 6 + text + 10,
-            child: ListView.separated(
+            child: ListView.builder(
               controller: _scroll,
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.fromLTRB(_side, _top, _side, 10),
               itemCount: widget.items.length,
-              separatorBuilder: (_, _) => const SizedBox(width: _gap),
               itemBuilder: (context, i) => CalmTap(child: _circle(i, text)),
             ),
           );
@@ -213,10 +226,10 @@ class _ProductStoriesState extends State<ProductStories> {
                 child: Container(
                   width: _ring,
                   height: _ring,
-                  padding: EdgeInsets.all(seen ? 2 : 3),
+                  padding: EdgeInsets.all(seen ? 1.5 : 3),
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: seen ? (AppColors.dark ? const Color(0xFF3A4450) : const Color(0xFFCDD2D6)) : null,
+                    color: seen ? (AppColors.dark ? const Color(0xFF333C47) : const Color(0xFFD9DDE1)) : null,
                     gradient: seen
                         ? null
                         : const SweepGradient(
@@ -225,17 +238,18 @@ class _ProductStoriesState extends State<ProductStories> {
                           ),
                   ),
                   child: Container(
-                    padding: EdgeInsets.all(s.isImage ? 0 : 7), // صورة المالك تملأ الدائرة
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       color: Colors.white, // صور المنتجات على أبيض حتى في الليلي
-                      border: Border.all(color: _railColor, width: 3),
+                      border: Border.all(color: _railColor, width: seen ? 4.5 : 3),
                     ),
                     child: ClipOval(
                       child: SizedBox.expand(
                         child: NetImage(
                           s.thumb.isEmpty ? s.image : s.thumb,
-                          fit: s.isImage ? BoxFit.cover : BoxFit.contain,
+                          fit: s.isImage ? BoxFit.cover : BoxFit.contain, // صورة المالك تملأ الدائرة
+                          trim: !s.isImage,
+                          round: true,
                         ),
                       ),
                     ),
@@ -245,8 +259,9 @@ class _ProductStoriesState extends State<ProductStories> {
               const SizedBox(height: 6),
               SizedBox(
                 height: textHeight,
+                width: _item - 6,
                 child: Text(
-                  s.name,
+                  s.label,
                   // سطر واحد بالكلمات الكاملة التي تدخل فيه، بدون نقط (طلب المالك): يلتف عند الكلمة ويظهر أول سطر فقط
                   maxLines: 1,
                   softWrap: true,
@@ -256,7 +271,7 @@ class _ProductStoriesState extends State<ProductStories> {
                     fontSize: 13,
                     height: 1.35,
                     fontWeight: seen ? FontWeight.w500 : FontWeight.w600,
-                    color: seen ? AppColors.muted : AppColors.text,
+                    color: AppColors.text,
                   ),
                 ),
               ),

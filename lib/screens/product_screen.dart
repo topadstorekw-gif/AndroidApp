@@ -282,10 +282,10 @@ class _ProductScreenState extends State<ProductScreen> with SingleTickerProvider
                                 ),
                                 Text(
                                   kwd(p.price),
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 13,
                                     fontWeight: FontWeight.w700,
-                                    color: Color(0xFFFEBD69),
+                                    color: AppColors.dark ? AppColors.accent : AppColors.text,
                                   ),
                                 ),
                               ],
@@ -404,7 +404,7 @@ class _ProductScreenState extends State<ProductScreen> with SingleTickerProvider
                 const SizedBox(height: 14),
                 _Perks(warranty: p.warrantyMonths != null),
                 if (p.warrantyMonths != null) ...[const SizedBox(height: 10), WarrantyCard(months: p.warrantyMonths!)],
-                if (_whatsapp != null) ...[const SizedBox(height: 12), _WhatsAppButton(number: _whatsapp!, product: p)],
+                if (_whatsapp != null) ...[const SizedBox(height: 10), _WhatsAppButton(number: _whatsapp!, product: p)],
                 if (p.shortDescription.isNotEmpty) ...[
                   const SizedBox(height: 12),
                   Text(p.shortDescription, style: const TextStyle(fontSize: 15, height: 1.5)),
@@ -967,8 +967,7 @@ void _askOnWhatsApp(String number, ProductDetail p) {
 }
 
 /// «اسأل عن المنتج على واتساب» مع اسم المنتج ورابطه جاهزين في الرسالة (نفس الرابط والرسالة).
-/// التصميم (0.11.29): بطاقة خضراء فاتحة بزوايا 16، شعار واتساب في دائرة خضراء متدرّجة، عنوان + سطر صغير، وسهم؛
-/// عند الضغط تصغر قليلاً ويغمق لونها.
+/// التصميم (1.0.17، اختيار المالك): توأم بطاقة الضمان فوقه، بأخضر واتساب وزر «راسلنا»؛ عند الضغط تصغر قليلاً.
 class _WhatsAppButton extends StatefulWidget {
   const _WhatsAppButton({required this.number, required this.product});
   final String number;
@@ -989,15 +988,14 @@ class _WhatsAppButtonState extends State<_WhatsAppButton> {
 
   @override
   Widget build(BuildContext context) {
-    // زر تواصل أخضر ممتلئ (مختلف عن بطاقة الضمان): تدرّج واتساب، شعار داخل دائرة بيضاء، بدون سهم
     final dark = AppColors.dark;
-    final colors = dark
-        ? (_down ? const [Color(0xFF15995A), Color(0xFF0B6A5D)] : const [Color(0xFF1FB85F), Color(0xFF0F7F70)])
-        : (_down ? const [Color(0xFF1EBE5A), Color(0xFF0F7A6E)] : const [Color(0xFF2EDB6D), Color(0xFF128C7E)]);
     return Semantics(
       button: true,
       label: tr('اسأل عن المنتج على واتساب'),
+      excludeSemantics: true,
+      onTap: _open,
       child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onTapDown: (_) => _press(true),
         onTapCancel: () => _press(false),
         onTapUp: (_) => _press(false),
@@ -1006,63 +1004,71 @@ class _WhatsAppButtonState extends State<_WhatsAppButton> {
           _open();
         },
         child: AnimatedScale(
-          scale: _down ? 0.97 : 1,
+          scale: _down ? 0.98 : 1,
           duration: const Duration(milliseconds: 110),
           curve: Curves.easeOut,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 140),
-            height: 60,
-            padding: const EdgeInsetsDirectional.fromSTEB(8, 8, 18, 8),
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(30),
+              border: Border.all(color: dark ? const Color(0xFF24603A) : const Color(0xFFBFE8C9)),
+              borderRadius: BorderRadius.circular(14),
               gradient: LinearGradient(
                 begin: AlignmentDirectional.centerStart,
                 end: AlignmentDirectional.centerEnd,
-                colors: colors,
+                colors: [dark ? const Color(0xFF10291A) : const Color(0xFFEEFBF1), AppColors.card],
               ),
-              boxShadow: _down
-                  ? const [BoxShadow(color: Color(0x2625D366), blurRadius: 6, offset: Offset(0, 2))]
-                  : [
-                      BoxShadow(
-                        color: dark ? const Color(0x4025D366) : const Color(0x5525D366),
-                        blurRadius: 16,
-                        offset: const Offset(0, 6),
-                      ),
-                    ],
             ),
             child: Row(
               children: [
                 Container(
                   width: 44,
                   height: 44,
-                  decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
                   alignment: Alignment.center,
-                  child: const WhatsAppLogo(size: 27, color: Color(0xFF25D366)),
+                  decoration: const BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [Color(0xFF2FD566), Color(0xFF17A34A)],
+                    ),
+                    boxShadow: [BoxShadow(color: Color(0x4017A34A), blurRadius: 8, offset: Offset(0, 3))],
+                  ),
+                  child: const WhatsAppLogo(size: 26),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Text(
                         tr('اسأل عن المنتج على واتساب'),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 15.5,
-                          height: 1.25,
+                        style: TextStyle(
+                          fontSize: 16,
+                          height: 1.35,
                           fontWeight: FontWeight.w800,
-                          color: Colors.white,
+                          color: AppColors.text,
                         ),
                       ),
+                      const SizedBox(height: 2),
                       Text(
                         tr('فريقنا يرد عليك بأسرع وقت'),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 12, height: 1.3, color: Color(0xE6FFFFFF)),
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          height: 1.4,
+                          color: dark ? const Color(0xFFA7B3B0) : const Color(0xFF475050),
+                        ),
                       ),
                     ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  decoration: BoxDecoration(color: const Color(0xFF0E8345), borderRadius: BorderRadius.circular(99)),
+                  child: Text(
+                    tr('راسلنا'),
+                    style: const TextStyle(fontSize: 13, height: 1.2, fontWeight: FontWeight.w800, color: Colors.white),
                   ),
                 ),
               ],

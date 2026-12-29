@@ -531,6 +531,45 @@ void main() {
     double scroll(WidgetTester t, Finder inside) =>
         t.state<ScrollableState>(find.descendant(of: inside, matching: find.byType(Scrollable)).first).position.pixels;
 
+    testWidgets('الرأس يتحرك مع الصفحة نقطة بنقطة: الترحيب يختفي والبحث يثبت فوق، والمحتوى ما ينقز', (t) async {
+      home = {
+        'hero': {'enabled': false},
+        'sections': [for (var i = 1; i < 7; i++) products(i, 'grid')],
+      };
+      await open(t);
+      await settle(t);
+      t.view.physicalSize = const Size(393, 852);
+      await t.pump();
+      final box = find.ancestor(of: find.text('ابحث في ملك المستقبل'), matching: find.byType(InkWell)).first;
+      final hello = find.text('وش ودك تتسوق اليوم؟');
+      final first = find.text('قسم 1');
+      final p = t.state<ScrollableState>(find.byType(Scrollable).first).position;
+      final y0 = top(t, box), c0 = top(t, first);
+      expect(c0, greaterThan(t.getBottomLeft(box).dy), reason: 'المحتوى يبدأ تحت البحث');
+      double? pinned;
+      for (var y = 4.0; y <= 200; y += 4) {
+        p.jumpTo(y);
+        await t.pump();
+        expect(top(t, first), closeTo(c0 - y, .01), reason: 'المحتوى يمشي مع الإصبع فقط');
+        expect(top(t, box), closeTo((y0 - y).clamp(6, y0), .01), reason: '$y');
+        if (top(t, box) < 6.01) pinned ??= y;
+      }
+      expect(pinned, inInclusiveRange(40, 64));
+      expect(hello, findsNothing);
+      expect(t.getSize(box).height, 44);
+      // الصعود يرجّع كل شي مكانه
+      p.jumpTo(0);
+      await t.pump();
+      expect(top(t, box), y0);
+      expect(t.getSize(box).height, 48);
+      expect(hello, findsOneWidget);
+      // المنتجات خلف الترحيب تنضغط بعد النزول (الرأس ما يمنع اللمس إلا مربع البحث)
+      p.jumpTo(300);
+      await t.pump();
+      expect(t.takeException(), isNull);
+      await close(t);
+    });
+
     testWidgets('كل ترتيب وشكل جديد يظهر: أقسام وبطاقات وعلامات ومنتج الأسبوع وسلايدر', (t) async {
       home = {
         'slider': _data(['a', 'b']),

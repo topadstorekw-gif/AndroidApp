@@ -29,7 +29,7 @@ class CartAction extends StatelessWidget {
         isLabelVisible: count > 0,
         label: Text('$count'),
         backgroundColor: AppColors.orange,
-        textColor: AppColors.text,
+        textColor: AppColors.onAccent,
         child: const Icon(Icons.shopping_cart_outlined),
       ),
     );

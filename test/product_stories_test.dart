@@ -126,6 +126,33 @@ void main() {
     expect((ProductStories.maybe({..._data(), 'seconds': 0}) as ProductStories).seconds, 6);
   });
 
+  testWidgets('الدائرة: الاسم القصير من اللوحة، والعارض باسم المنتج الكامل، ونص الدائرة الأخيرة يبان على كل عرض', (
+    t,
+  ) async {
+    final raw = {
+      'seconds': 6,
+      'items': [
+        for (final p in _data(n: 14)['products'] as List)
+          {'type': 'product', ...p as Map, if (p['id'] == 1) 'short': '12 برو أسود'},
+      ],
+    };
+    for (final (w, text) in [(320.0, 1.0), (360.0, 1.4), (393.0, 1.0), (440.0, 1.0), (820.0, 1.0), (1180.0, 1.0)]) {
+      await _show(t, raw, size: Size(w, 900), text: text);
+      await t.pump(const Duration(milliseconds: 50));
+      expect(find.text('12 برو أسود'), findsOneWidget);
+      expect(_circle(1), findsNothing);
+      expect(_circle(2), findsOneWidget);
+      final step = t.getCenter(find.text('12 برو أسود')).dx - t.getCenter(_circle(2)).dx;
+      expect(step, inInclusiveRange(80, 105));
+      expect(((w - 8) / step) % 1, closeTo(.5, .01), reason: '$w');
+      expect(t.takeException(), isNull);
+    }
+    await t.tap(find.text('12 برو أسود'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 400));
+    expect(_in('$_long 1'), findsOneWidget);
+  });
+
   testWidgets('ينتقل لحاله بعد المدة، وبعد الأخير يغلق، والمشاهد يُحفظ', (t) async {
     await _show(t, _data(n: 2, seconds: 4));
     await _open(t);

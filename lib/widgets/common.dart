@@ -20,6 +20,7 @@ class NetImage extends StatelessWidget {
     this.color,
     this.colorBlendMode,
     this.trim = false,
+    this.round = false,
     this.fill = false,
     this.head = 0,
     this.foot = 0,
@@ -37,6 +38,9 @@ class NetImage extends StatelessWidget {
 
   /// بدون الفراغ الأبيض الزائد حول المنتج (صور البطاقات)
   final bool trim;
+
+  /// مع [trim]: أكبر حجم تسعه دائرة بدون ما تنقص أطراف المنتج
+  final bool round;
 
   /// كاملة بدون قص، ولون أطرافها يكمل المكان (صور الستوري)
   final bool fill;
@@ -65,7 +69,7 @@ class NetImage extends StatelessWidget {
       fadeInDuration: const Duration(milliseconds: 150),
       imageBuilder: fill
           ? (_, image) => FillPhoto(image, head: head, foot: foot, onHead: onHead)
-          : (trim ? (_, image) => TrimmedPhoto(image) : null),
+          : (trim ? (_, image) => TrimmedPhoto(image, round: round) : null),
       // دائرة تحميل صغيرة خفيفة لين تتحمّل الصورة (طلب المالك بدل الشعار الباهت)
       placeholder: (_, _) => const _ImageLoading(),
       errorWidget: (_, _, _) => const Icon(Icons.broken_image_outlined, color: Colors.black26),
@@ -464,9 +468,12 @@ void toast(BuildContext context, String message) {
 
 /// تحميل بيانات من الخادم مع شاشة انتظار وخطأ وإعادة محاولة
 class AsyncLoader<T> extends StatefulWidget {
-  const AsyncLoader({super.key, required this.load, required this.builder, this.skeleton = false});
+  const AsyncLoader({super.key, required this.load, required this.builder, this.skeleton = false, this.top = 0});
 
   final Future<T> Function() load;
+
+  /// مسافة فوق شكل التحميل ورسالة الخطأ (رأس يطفو فوق المحتوى)، و[builder] يحسبها بنفسه
+  final double top;
   final bool skeleton; // تحميل بلمعة شكل المنتجات بدل الدائرة
   final Widget Function(BuildContext context, T data, Future<void> Function() reload) builder;
 
@@ -501,6 +508,13 @@ class _AsyncLoaderState<T> extends State<AsyncLoader<T>> {
   @override
   Widget build(BuildContext context) {
     if (_data != null) return widget.builder(context, _data as T, _fetch);
+    return Padding(
+      padding: EdgeInsets.only(top: widget.top),
+      child: _waiting(),
+    );
+  }
+
+  Widget _waiting() {
     if (_error != null) {
       return ErrorView(
         message: _error!,
