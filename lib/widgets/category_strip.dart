@@ -13,7 +13,14 @@ import 'common.dart';
 /// نفس الموقع (matjari home.js stripHtml و css ‏.cst-*): أي تغيير في الشكل يكون في الاثنين.
 /// strip = مربعات ناعمة، strip-photo = صور كبيرة والاسم في شريط فوقها، strip-color = بطاقات ملوّنة والصورة طالعة من فوقها.
 class CategoryStrip extends StatelessWidget {
-  const CategoryStrip({super.key, required this.style, required this.cards, this.head = '', this.grid = false});
+  const CategoryStrip({
+    super.key,
+    required this.style,
+    required this.cards,
+    this.head = '',
+    this.grid = false,
+    this.box = '',
+  });
 
   static const styles = {'strip', 'strip-photo', 'strip-color'};
 
@@ -24,25 +31,64 @@ class CategoryStrip extends StatelessWidget {
   /// ثابت (view = grid): شبكة 3 في السطر على الجوال، و6 على الآيباد (4 للصور الكبيرة)
   final bool grid;
 
+  /// الصندوق الخارجي: plain بدون صندوق، round بطاقة مدوّرة، tint بلون هادئ، bar العنوان في شريط، وغيرها = الأبيض بعرض الشاشة
+  final String box;
+
+  static const boxes = {'plain', 'round', 'tint', 'bar'};
+
   static const _pad = 12.0;
   static const _tints = [Color(0xFFE6F0FB), Color(0xFFFDEEDA), Color(0xFFE4F4EA), Color(0xFFEFE9FB)];
+
+  /// أغمق شوي: فوق خلفية الصفحة أو الصندوق الملوّن
+  static const _tintsDeep = [Color(0xFFCFE2F6), Color(0xFFFADCB6), Color(0xFFC9E8D4), Color(0xFFDDD2F6)];
   static const _tintsNight = [Color(0xFF1D2E42), Color(0xFF3B2C18), Color(0xFF1B3526), Color(0xFF2D2647)];
 
   /// مربع الصورة: رمادي فاتح حتى في الليلي، وبياض الصورة يذوب فيه
-  static Color get _tile => AppColors.dark ? const Color(0xFFD5D9DE) : const Color(0xFFF1F3F4);
+  Color get _tile => AppColors.dark ? const Color(0xFFD5D9DE) : (_onColor ? Colors.white : const Color(0xFFF1F3F4));
+
+  bool get _onColor => box == 'plain' || box == 'tint';
 
   @override
   Widget build(BuildContext context) {
     final items = [for (final c in cards) ...toList(c['items'])];
     if (items.isEmpty) return const SizedBox.shrink();
+    final dark = AppColors.dark;
+    final card = box == 'round' || box == 'tint' || box == 'bar';
+    final border = box == 'tint'
+        ? (dark ? const Color(0xFF24384B) : const Color(0xFFD0DFEB))
+        : (dark ? const Color(0xFF2B333D) : const Color(0xFFE1E5E7));
     return Container(
-      color: AppColors.card,
-      margin: const EdgeInsets.only(top: 14),
-      padding: EdgeInsets.only(top: head.isEmpty ? 14 : 0, bottom: 14),
+      decoration: BoxDecoration(
+        color: switch (box) {
+          'plain' => null,
+          'tint' => dark ? const Color(0xFF182634) : const Color(0xFFDFEAF3),
+          _ => AppColors.card,
+        },
+        border: card ? Border.all(color: border) : null,
+        borderRadius: card ? BorderRadius.circular(20) : null,
+      ),
+      clipBehavior: card ? Clip.antiAlias : Clip.none,
+      margin: card ? const EdgeInsets.fromLTRB(10, 14, 10, 0) : const EdgeInsets.only(top: 14),
+      padding: EdgeInsets.only(top: head.isEmpty && box != 'plain' ? 14 : 0, bottom: box == 'plain' ? 0 : 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (head.isNotEmpty) ...[SectionHeader(title: tr(head)), const SizedBox(height: 6)],
+          if (head.isNotEmpty && box == 'bar')
+            Container(
+              color: dark ? const Color(0xFF2A3A4E) : const Color(0xFF232F3E),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+              margin: const EdgeInsets.only(bottom: 14),
+              child: Text(
+                tr(head),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, height: 1.4, color: Colors.white),
+              ),
+            )
+          else if (head.isNotEmpty) ...[
+            SectionHeader(title: tr(head)),
+            const SizedBox(height: 6),
+          ],
           LayoutBuilder(builder: (context, c) => _row(context, items, c.maxWidth)),
         ],
       ),
@@ -183,7 +229,7 @@ class CategoryStrip extends StatelessWidget {
             alignment: Alignment.center,
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
             decoration: BoxDecoration(
-              color: AppColors.dark ? const Color(0xFF1B2026) : Colors.white,
+              color: AppColors.dark ? const Color(0xFF1B2026) : (_onColor ? const Color(0xFFEEF2F4) : Colors.white),
               borderRadius: BorderRadius.circular(13),
             ),
             child: _name(it, text),
@@ -194,8 +240,10 @@ class CategoryStrip extends StatelessWidget {
   );
 
   Widget _color(Map<String, dynamic> it, int i, TextStyle text, double pic, double nameH, bool big) {
-    final c = (AppColors.dark ? _tintsNight : _tints)[i % 4];
-    final box = AppColors.dark ? _tile : Colors.white;
+    final c = AppColors.dark && box == 'tint' && i % 4 == 0
+        ? const Color(0xFF2A4460) // الأزرق يختفي على الصندوق الكحلي
+        : (AppColors.dark ? _tintsNight : (_onColor ? _tintsDeep : _tints))[i % 4];
+    final pad = AppColors.dark ? _tile : Colors.white;
     return Stack(
       children: [
         Positioned.fill(
@@ -213,11 +261,11 @@ class CategoryStrip extends StatelessWidget {
                 height: pic,
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: box,
+                  color: pad,
                   borderRadius: BorderRadius.circular(20),
                   border: Border.all(color: c),
                 ),
-                child: _pic(it, box),
+                child: _pic(it, pad),
               ),
               const SizedBox(height: 8),
               Padding(

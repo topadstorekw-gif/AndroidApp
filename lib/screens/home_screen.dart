@@ -230,7 +230,13 @@ class _HomeScreenState extends State<HomeScreen> {
         if (cards.isEmpty) return const SizedBox.shrink();
         if (s['style'] == 'tiles') return CategoryTiles(cards: cards);
         if (CategoryStrip.styles.contains(s['style'])) {
-          return CategoryStrip(style: toS(s['style']), cards: cards, head: toS(s['head']), grid: s['view'] == 'grid');
+          return CategoryStrip(
+            style: toS(s['style']),
+            cards: cards,
+            head: toS(s['head']),
+            grid: s['view'] == 'grid',
+            box: toS(s['box']),
+          );
         }
         return CategoryCardsRow(
           cards: cards,

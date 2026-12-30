@@ -147,6 +147,29 @@ void main() {
     }
   });
 
+  testWidgets('الصندوق الخارجي: كل الأشكال مع كل الكروت، متحرك وثابت، وبعنوان وبدونه، بدون فائض', (t) async {
+    AppFont.style.value = 2;
+    for (final b in ['', 'classic', 'جديد', ...CategoryStrip.boxes]) {
+      for (final s in CategoryStrip.styles) {
+        for (final w in [320.0, 393.0, 820.0]) {
+          for (final grid in [false, true]) {
+            for (final head in ['', 'تسوّق حسب القسم']) {
+              AppColors.dark = head.isEmpty;
+              await show(
+                t,
+                CategoryStrip(style: s, cards: _cards(16), head: head, grid: grid, box: b),
+                width: w,
+                scale: grid ? 1.6 : 1,
+              );
+              expect(t.takeException(), isNull, reason: '$b $s $w $grid $head');
+              expect(find.text('تسوّق حسب القسم'), head.isEmpty ? findsNothing : findsOneWidget);
+            }
+          }
+        }
+      }
+    }
+  });
+
   testWidgets('بدون أقسام: لا يظهر شيء، وبدون عنوان: الشريط فقط', (t) async {
     await show(t, CategoryStrip(style: 'strip', cards: _cards(0), head: 'س'));
     expect(find.byType(Text), findsNothing);
