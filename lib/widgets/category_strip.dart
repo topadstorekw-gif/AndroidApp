@@ -8,19 +8,21 @@ import '../core/models.dart';
 import '../core/theme.dart';
 import '../core/touch_feel.dart';
 import 'common.dart';
-import 'product_card.dart' show CardSnapPhysics;
 
 /// «شريط الأقسام» (1.0.24): كل أقسام البلوك في صف واحد يُسحب يمين ويسار، بعنوان واحد (head، والفارغ = بدون عنوان).
 /// نفس الموقع (matjari home.js stripHtml و css ‏.cst-*): أي تغيير في الشكل يكون في الاثنين.
 /// strip = مربعات ناعمة، strip-photo = صور كبيرة والاسم في شريط فوقها، strip-color = بطاقات ملوّنة والصورة طالعة من فوقها.
 class CategoryStrip extends StatelessWidget {
-  const CategoryStrip({super.key, required this.style, required this.cards, this.head = ''});
+  const CategoryStrip({super.key, required this.style, required this.cards, this.head = '', this.grid = false});
 
   static const styles = {'strip', 'strip-photo', 'strip-color'};
 
   final String style;
   final List<Map<String, dynamic>> cards;
   final String head;
+
+  /// ثابت (view = grid): شبكة 3 في السطر على الجوال، و6 على الآيباد (4 للصور الكبيرة)
+  final bool grid;
 
   static const _pad = 12.0;
   static const _tints = [Color(0xFFE6F0FB), Color(0xFFFDEEDA), Color(0xFFE4F4EA), Color(0xFFEFE9FB)];
@@ -51,8 +53,10 @@ class CategoryStrip extends StatelessWidget {
     final big = full >= 600;
     final gap = big ? 14.0 : 10.0;
     final inner = full - _pad * 2;
+    final cols = style == 'strip-photo' ? (full >= 1100 ? 6 : (big ? 4 : 3)) : (full >= 1100 ? 8 : (big ? 6 : 3));
     // الجوال: يظهر طرف البطاقة التالية دائماً، فيعرف العميل أن الصف يُسحب
     final w = switch (style) {
+      _ when grid => (inner - gap * (cols - 1)) / cols,
       'strip-photo' => big ? 178.0 : 138.0,
       'strip-color' => big ? 148.0 : math.max(100.0, (inner - gap * 2) / 3.35),
       _ => big ? 118.0 : math.max(76.0, (inner - gap * 3) / 4.4),
@@ -83,38 +87,51 @@ class CategoryStrip extends StatelessWidget {
       p.dispose();
     }
     nameH = nameH.ceilToDouble();
-    final pic = style == 'strip-color' ? (big ? 108.0 : 84.0) : w;
+    final pic = style == 'strip-color' ? math.min(big || grid ? 108.0 : 84.0, w - 16) : w;
     final h = switch (style) {
-      'strip-photo' => math.max(big ? 214.0 : 172.0, w * 0.72 + nameH + 26),
+      'strip-photo' => math.max(grid ? w * 172 / 138 : (big ? 214.0 : 172.0), w * 0.72 + nameH + 26),
       'strip-color' => pic + 8 + nameH + 11,
       _ => pic + 7 + nameH,
     };
+    Widget card(BuildContext context, int i) => SizedBox(
+      width: w,
+      height: h,
+      child: CalmTap(
+        child: Semantics(
+          button: true,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => openLink(context, toS(items[i]['link'])),
+            child: switch (style) {
+              'strip-photo' => _photo(items[i], text, big),
+              'strip-color' => _color(items[i], i, text, pic, nameH, big),
+              _ => _soft(items[i], text, pic, nameH, big),
+            },
+          ),
+        ),
+      ),
+    );
+    if (grid) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: _pad),
+        child: Wrap(
+          spacing: gap - 0.01, // حتى لا ينزل آخر عمود لسطر جديد من كسور القسمة
+          runSpacing: 12,
+          children: [for (var i = 0; i < items.length; i++) card(context, i)],
+        ),
+      );
+    }
     return SizedBox(
       height: h,
       child: ListView.separated(
         key: ValueKey('$style-$w'), // تغيّر العرض = مكان البطاقات من جديد
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: _pad),
-        physics: CardSnapPhysics(itemExtent: w + gap),
+        // سحب حر مع الإصبع: البطاقات صغيرة، والوقوف عند كل بطاقة (CardSnapPhysics) كان يعلّق السحب
+        physics: const BouncingScrollPhysics(),
         itemCount: items.length,
         separatorBuilder: (_, _) => SizedBox(width: gap),
-        itemBuilder: (context, i) => SizedBox(
-          width: w,
-          child: CalmTap(
-            child: Semantics(
-              button: true,
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () => openLink(context, toS(items[i]['link'])),
-                child: switch (style) {
-                  'strip-photo' => _photo(items[i], text, big),
-                  'strip-color' => _color(items[i], i, text, pic, nameH, big),
-                  _ => _soft(items[i], text, pic, nameH, big),
-                },
-              ),
-            ),
-          ),
-        ),
+        itemBuilder: card,
       ),
     );
   }

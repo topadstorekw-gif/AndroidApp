@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:topad/core/i18n.dart';
 import 'package:topad/core/theme.dart';
+import 'package:topad/core/touch_feel.dart';
 import 'package:topad/widgets/category_strip.dart';
 
 /// «شريط الأقسام» (1.0.24): ثلاثة أشكال تُسحب يمين ويسار
@@ -101,6 +102,47 @@ void main() {
         }
         expect(p.pixels, closeTo(p.maxScrollExtent, 1), reason: '$s $w');
         expect(find.text('قسم 15'), findsOneWidget);
+      }
+    }
+  });
+
+  testWidgets('السحب حر: السحبة القصيرة تبقى مكانها، والسريعة تعدّي أكثر من بطاقتين', (t) async {
+    for (final s in CategoryStrip.styles) {
+      await show(t, CategoryStrip(style: s, cards: _cards(16)));
+      final p = t.state<ScrollableState>(find.byType(Scrollable).last).position;
+      await t.timedDrag(find.byType(CategoryStrip), const Offset(50, 0), const Duration(seconds: 1));
+      await t.pump(const Duration(seconds: 2));
+      expect(p.pixels, inInclusiveRange(20, 60), reason: s);
+      final from = p.pixels;
+      await t.fling(find.byType(CategoryStrip), const Offset(200, 0), 2500);
+      for (var k = 0; k < 40; k++) {
+        await t.pump(const Duration(milliseconds: 100));
+      }
+      expect(p.pixels - from, greaterThan(400), reason: s);
+    }
+  });
+
+  testWidgets('ثابت: 3 في السطر على الجوال، و6 على الآيباد و4 للصور الكبيرة، وكل الأقسام ظاهرة', (t) async {
+    AppFont.style.value = 2;
+    for (final s in CategoryStrip.styles) {
+      for (final (w, n) in [(320.0, 3), (393.0, 3), (440.0, 3), (820.0, s == 'strip-photo' ? 4 : 6)]) {
+        for (final scale in [1.0, 1.6]) {
+          await show(
+            t,
+            CategoryStrip(style: s, cards: _cards(7), grid: true),
+            width: w,
+            scale: scale,
+          );
+          expect(t.takeException(), isNull, reason: '$s $w $scale');
+          final all = [
+            for (final e in find.byType(CalmTap).evaluate()) t.getRect(find.byElementPredicate((x) => identical(x, e))),
+          ];
+          expect(all, hasLength(7));
+          expect(all.where((r) => (r.top - all.first.top).abs() < 1), hasLength(n), reason: '$s $w');
+          expect(all.first.right, closeTo(w - 12, 1)); // يبدأ من اليمين
+          expect(all[n - 1].left, closeTo(12, 1));
+          expect(find.byType(Scrollable), findsOneWidget); // الصفحة فقط
+        }
       }
     }
   });
