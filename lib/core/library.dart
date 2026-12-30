@@ -59,7 +59,8 @@ class Library extends ChangeNotifier {
 
   /// عند فتح صفحة منتج (الأحدث أولاً، بدون تكرار)
   void viewed(Product p) {
-    if (_recent.isNotEmpty && _recent.first.id == p.id && _recent.first.price == p.price) return;
+    final last = _recent.firstOrNull;
+    if (last != null && last.id == p.id && last.price == p.price && last.options == p.options) return;
     _recent
       ..removeWhere((x) => x.id == p.id)
       ..insert(0, p);

@@ -287,6 +287,10 @@ class _AddButtonState extends State<_AddButton> with SingleTickerProviderStateMi
   }
 
   void _tap() {
+    if (widget.product.options) {
+      openProduct(context, widget.product.slug, preview: widget.product); // يختار اللون أولاً
+      return;
+    }
     final added = context.read<Cart>().add(widget.product, 1);
     if (added > 0) HapticFeedback.lightImpact(); // اهتزاز خفيف عند الإضافة
     if (added > 0) {

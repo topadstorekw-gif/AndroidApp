@@ -909,7 +909,13 @@ class _AddPill extends StatelessWidget {
             ),
             const SizedBox(width: 6),
             Text(
-              ok ? (p.isPreorder ? tr('احجز') : tr('أضف')) : tr('غير متوفر'),
+              ok
+                  ? (p.isPreorder
+                        ? tr('احجز')
+                        : p.options
+                        ? tr('الخيارات')
+                        : tr('أضف'))
+                  : tr('غير متوفر'),
               style: TextStyle(
                 fontSize: 13.5,
                 fontWeight: FontWeight.w800,
@@ -942,7 +948,13 @@ class _AmazonAdd extends StatelessWidget {
           border: Border.all(color: ok ? const Color(0xFFFCD200) : AppColors.border),
         ),
         child: Text(
-          ok ? (p.isPreorder ? tr('احجز الآن') : tr('أضف للسلة')) : tr('غير متوفر حالياً'),
+          ok
+              ? (p.isPreorder
+                    ? tr('احجز الآن')
+                    : p.options
+                    ? tr('عرض الخيارات')
+                    : tr('أضف للسلة'))
+              : tr('غير متوفر حالياً'),
           style: TextStyle(
             fontSize: 13,
             fontWeight: FontWeight.w700,
@@ -984,7 +996,11 @@ class _AddCircle extends StatelessWidget {
                   Icon(Icons.add_rounded, size: 19, color: fg),
                   const SizedBox(width: 3),
                   Text(
-                    ok ? tr('أضف') : tr('نفدت'),
+                    !ok
+                        ? tr('نفدت')
+                        : p.options
+                        ? tr('الخيارات')
+                        : tr('أضف'),
                     style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: fg),
                   ),
                 ],

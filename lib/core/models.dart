@@ -1,3 +1,5 @@
+import 'dart:ui' show Color;
+
 import 'i18n.dart';
 
 double toD(dynamic v) => v is num ? v.toDouble() : double.tryParse('$v') ?? 0;
@@ -28,10 +30,18 @@ class Product {
     this.preorder = false,
     this.nameEn = '',
     this.images = const [],
+    this.options = false,
+    this.variantId,
   }) : nameAr = name;
 
   final int id;
   final String slug;
+
+  /// له خيارات (لون، رام…): الاختيار من صفحته، فلا يُضاف للسلة من البطاقة
+  final bool options;
+
+  /// الخيار المختار (سطر السلة فقط)
+  final int? variantId;
 
   /// الاسم العربي، و name يرجع الإنجليزي إذا كانت لغة التطبيق إنجليزية وله اسم إنجليزي
   final String nameAr;
@@ -72,6 +82,7 @@ class Product {
     'preorder': preorder,
     'name_en': nameEn,
     if (images.isNotEmpty) 'images': images,
+    if (options) 'options': true,
   };
 
   factory Product.fromJson(Map<String, dynamic> j) => Product(
@@ -89,6 +100,7 @@ class Product {
     preorder: j['preorder'] == true,
     nameEn: toS(j['name_en']),
     images: j['images'] is List ? (j['images'] as List).map(toS).where((u) => u.isNotEmpty).toList() : const [],
+    options: j['options'] == true,
   );
 }
 
@@ -121,7 +133,74 @@ class ProductDetail {
     this.preorderNote = '',
     this.warrantyMonths,
     this.superContent,
+    this.options,
+    this.photos = const [],
+    this._first,
   }) : nameAr = name;
+
+  /// خيارات المنتج (null = منتج عادي). السعر والمخزون والرمز والصور هنا كلها للخيار المختار
+  final ProductOptions? options;
+
+  /// كل الصور، ومعها رقم اللون صاحب الصورة (null = صورة عامة)
+  final List<(String, String?)> photos;
+
+  /// المنتج كما وصل من المتجر (قبل ما يغيّر العميل الخيار): للمفضلة والمشاركة
+  final ProductDetail? _first;
+
+  /// أول صورة للون
+  String? photoOf(String value) => photos.where((i) => i.$2 == value).firstOrNull?.$1;
+
+  /// كل الخيارات نافدة
+  bool get allGone => !canBuy && (options?.variants.every((v) => v.stock <= 0) ?? true);
+
+  /// صور الخيار: صور قيمه أولاً ثم العامة، وإذا ما فيه = الكل (نفس ProductOptions::gallery في المتجر)
+  static List<String> _gallery(List<(String, String?)> all, List<String> keys) {
+    final own = [
+      for (final i in all)
+        if (i.$2 != null && keys.contains(i.$2)) i.$1,
+      for (final i in all)
+        if (i.$2 == null) i.$1,
+    ];
+    return own.isEmpty ? [for (final i in all) i.$1] : own;
+  }
+
+  /// نفس الصفحة بخيار آخر
+  ProductDetail choose(int variantId) {
+    final o = options?.select(variantId);
+    if (o == null) return this;
+    final v = o.current;
+    return ProductDetail(
+      id: id,
+      slug: slug,
+      name: nameAr,
+      nameEn: nameEn,
+      shortDescription: shortDescription,
+      description: description,
+      highlights: highlights,
+      specs: specs,
+      price: v.price,
+      old: v.old,
+      sku: v.sku,
+      stock: v.stock,
+      images: _gallery(photos, o.keys),
+      brandName: brandName,
+      brandSlug: brandSlug,
+      brandLogo: brandLogo,
+      brandColor: brandColor,
+      brandCount: brandCount,
+      brandProducts: brandProducts,
+      categories: categories,
+      ratingAvg: ratingAvg,
+      ratingCount: ratingCount,
+      preorder: preorder,
+      preorderNote: preorderNote,
+      warrantyMonths: warrantyMonths,
+      superContent: superContent,
+      options: o,
+      photos: photos,
+      first: _first ?? this,
+    );
+  }
 
   final int id;
   final String slug;
@@ -167,20 +246,33 @@ class ProductDetail {
   bool get onSale => old != null && old! > price;
   int get discountPercent => onSale ? (((old! - price) / old!) * 100).round() : 0;
 
-  Product toProduct() => Product(
+  /// المنتج نفسه (المفضلة، شاهدتها مؤخراً، المشاركة) بدون الخيار الذي يتصفحه العميل
+  Product toProduct() => _first?.toProduct() ?? _product();
+
+  /// سطر السلة: بالخيار المختار، واسمه «المنتج — أزرق» مثل الموقع
+  Product toCart() => _product(options?.current);
+
+  Product _product([OptionVariant? v]) => Product(
     id: id,
     slug: slug,
-    name: nameAr,
+    name: v == null ? nameAr : '$nameAr — ${v.name}',
     price: price,
     old: old,
     stock: stock,
     image: images.isEmpty ? '' : images.first,
     preorder: preorder,
-    nameEn: nameEn,
+    nameEn: v == null || nameEn.isEmpty ? nameEn : '$nameEn — ${v.name}',
+    options: options != null,
+    variantId: v?.id,
   );
 
   factory ProductDetail.fromJson(Map<String, dynamic> j) {
     final brand = j['brand'] is Map ? Map<String, dynamic>.from(j['brand'] as Map) : null;
+    final options = ProductOptions.fromJson(j['options']);
+    final photos = [
+      for (final i in toList(j['images']))
+        if (toS(i['url']).isNotEmpty) (toS(i['url']), i['v'] == null ? null : toS(i['v'])),
+    ];
     return ProductDetail(
       id: toI(j['id']),
       slug: toS(j['slug']),
@@ -197,7 +289,9 @@ class ProductDetail {
       old: toDN(j['old']),
       sku: toS(j['sku']),
       stock: toI(j['stock']),
-      images: toList(j['images']).map((i) => toS(i['url'])).where((u) => u.isNotEmpty).toList(),
+      images: options == null ? [for (final i in photos) i.$1] : _gallery(photos, options.keys),
+      options: options,
+      photos: photos,
       brandName: brand == null ? null : toS(brand['name_ar'] ?? brand['name']),
       brandSlug: brand == null ? null : toS(brand['slug']),
       brandLogo: brand == null ? null : toS(brand['logo']),
@@ -213,6 +307,124 @@ class ProductDetail {
       superContent: j['super'] is Map ? Map<String, dynamic>.from(j['super'] as Map) : null,
     );
   }
+}
+
+/// خيارات منتج واحد من المتجر (`options` في صفحة المنتج): المجموعات، وكل تركيبة لها سعرها وكميتها، والمختارة الآن
+class ProductOptions {
+  ProductOptions._(this.groups, this.variants, this.current) : keys = current.keys;
+
+  final List<OptionGroup> groups;
+  final List<OptionVariant> variants;
+  final OptionVariant current;
+
+  /// قيمة كل مجموعة في الخيار المختار
+  final List<String> keys;
+
+  static ProductOptions? fromJson(dynamic j) {
+    if (j is! Map) return null;
+    final groups = toList(j['groups']).map(OptionGroup.fromJson).toList();
+    final variants = toList(j['variants'])
+        .map(OptionVariant.fromJson)
+        .where((v) => v.id > 0 && v.keys.length == groups.length)
+        .toList();
+    if (groups.isEmpty || variants.isEmpty) return null;
+    final selected = toI(j['selected']);
+    return ProductOptions._(
+      groups,
+      variants,
+      variants.firstWhere((v) => v.id == selected, orElse: () => variants.first),
+    );
+  }
+
+  ProductOptions? select(int id) {
+    final v = variants.where((v) => v.id == id).firstOrNull;
+    return v == null ? null : ProductOptions._(groups, variants, v);
+  }
+
+  OptionValue? value(int group) => groups[group].values.where((v) => v.id == keys[group]).firstOrNull;
+
+  /// التركيبة نفسها بعد تبديل قيمة مجموعة واحدة (null = غير موجودة)
+  OptionVariant? exact(int group, String value) => variants
+      .where((v) => [for (final (i, k) in v.keys.indexed) k == (i == group ? value : keys[i])].every((ok) => ok))
+      .firstOrNull;
+
+  /// الخيار بعد الضغط على قيمة: التركيبة نفسها، وإلا أول خيار فيه هذه القيمة
+  OptionVariant at(int group, String value) =>
+      exact(group, value) ?? variants.firstWhere((v) => v.keys[group] == value, orElse: () => current);
+
+  /// السعر يختلف بين قيم المجموعة؟ عندها يظهر داخل كل بطاقة
+  bool varies(int group) {
+    final seen = <String, double>{};
+    return variants.any((v) {
+      final k = [...v.keys]..removeAt(group);
+      return seen.putIfAbsent(k.join('-'), () => v.price) != v.price;
+    });
+  }
+}
+
+class OptionGroup {
+  OptionGroup(this.name, this.color, this.values);
+  final String name;
+
+  /// مجموعة ألوان (بطاقات بصور)، وإلا نص (رام، مساحة)
+  final bool color;
+  final List<OptionValue> values;
+
+  factory OptionGroup.fromJson(Map<String, dynamic> j) =>
+      OptionGroup(toS(j['name']), j['type'] == 'c', toList(j['vals']).map(OptionValue.fromJson).toList());
+}
+
+class OptionValue {
+  OptionValue(this.id, this.name, this.color);
+  final String id;
+  final String name;
+
+  /// اللون من لوحة التحكم
+  final Color color;
+
+  factory OptionValue.fromJson(Map<String, dynamic> j) {
+    final c = RegExp(r'^#([0-9a-fA-F]{6})$').firstMatch(toS(j['c']))?.group(1);
+    return OptionValue(toS(j['id']), toS(j['t']), Color(0xFF000000 | int.parse(c ?? '888888', radix: 16)));
+  }
+
+  /// لون الإطار: الفاتح جداً يغمق على الخلفية الفاتحة، والغامق يفتح على الليلية حتى يظهر (نفس ProductOptions::edge)
+  Color edge({required bool dark}) {
+    final l = 0.3 * color.r + 0.59 * color.g + 0.11 * color.b;
+    if (!dark && l > 0.8) return Color.lerp(color, const Color(0xFF000000), 0.38)!;
+    if (dark && l < 0.35) return Color.lerp(color, const Color(0xFFFFFFFF), 0.5)!;
+    return color;
+  }
+}
+
+/// تركيبة واحدة (أزرق / 16 رام) بسعرها وكميتها
+class OptionVariant {
+  OptionVariant({
+    required this.id,
+    required this.keys,
+    required this.name,
+    required this.price,
+    this.old,
+    required this.stock,
+    required this.sku,
+  });
+
+  final int id;
+  final List<String> keys;
+  final String name;
+  final double price;
+  final double? old;
+  final int stock;
+  final String sku;
+
+  factory OptionVariant.fromJson(Map<String, dynamic> j) => OptionVariant(
+    id: toI(j['id']),
+    keys: toS(j['key']).split('-'),
+    name: toS(j['name']),
+    price: toD(j['price']),
+    old: toDN(j['old']),
+    stock: toI(j['stock']),
+    sku: toS(j['sku']),
+  );
 }
 
 class Category {

@@ -97,9 +97,9 @@ void main() {
 
     test('تعديل الكمية والحذف', () {
       final c = Cart()..add(product(1, stock: 4), 1);
-      c.setQty(1, 99);
+      c.setQty('db-1', 99);
       expect(c.qtyOf(1), 4);
-      c.setQty(1, 0);
+      c.setQty('db-1', 0);
       expect(c.isEmpty, isTrue);
     });
 

@@ -104,7 +104,12 @@ class CardScope extends InheritedWidget {
 
 /// الإضافة للسلة من البطاقة: اهتزاز خفيف، المنتج يطير للسلة، ونافذة «تمت الإضافة»
 /// [price]: السعر الظاهر في النافذة إذا كان غير سعر المنتج (سعر «كمّل جهازك» الخاص — السلة تأخذ السعر العادي والخادم يخصم الفرق)
+/// منتج له خيارات: تفتح صفحته حتى يختار اللون (مثل الموقع)
 void addFromCard(BuildContext c, Product p, {double? price}) {
+  if (p.options) {
+    openProduct(c, p.slug, preview: p);
+    return;
+  }
   final added = c.read<Cart>().add(p, 1);
   if (added > 0) {
     HapticFeedback.lightImpact();
@@ -135,7 +140,7 @@ class CardBadge extends StatelessWidget {
     final Color bg;
     final IconData icon;
     final low = CardDesigns.lowStock.value;
-    if (low > 0 && p.stock <= low) {
+    if (low > 0 && p.stock <= low && !p.options) {
       text = p.stock == 1 ? tr('آخر قطعة') : tr('آخر {0} قطع', ['${p.stock}']);
       bg = const Color(0xFFE77600);
       icon = Icons.local_fire_department_rounded;
@@ -434,7 +439,7 @@ class _D2 extends StatelessWidget {
                     onTap: () => _add(context, p),
                     child: Center(
                       child: Text(
-                        tr('أضف للسلة'),
+                        p.options ? tr('عرض الخيارات') : tr('أضف للسلة'),
                         style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: _ink),
                       ),
                     ),
@@ -766,7 +771,7 @@ class _D6 extends StatelessWidget {
                         ),
                         const SizedBox(width: 6),
                         Text(
-                          tr('أضف للسلة'),
+                          p.options ? tr('عرض الخيارات') : tr('أضف للسلة'),
                           style: TextStyle(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w700,
@@ -967,7 +972,7 @@ class _D8 extends StatelessWidget {
                         const Icon(Icons.add_rounded, size: 17, color: _ink),
                         const SizedBox(width: 3),
                         Text(
-                          tr('أضف'),
+                          p.options ? tr('الخيارات') : tr('أضف'),
                           style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: _ink),
                         ),
                       ],

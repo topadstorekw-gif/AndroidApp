@@ -530,6 +530,8 @@ const Map<String, String> enStrings = {
   'ضمان': 'Warranty',
   'ينتهي خلال': 'Ends in',
   'أضف': 'Add',
+  'الخيارات': 'Options',
+  'عرض الخيارات': 'See options',
   'وفّر {0}': 'Save {0}',
   // أشكال صفحة الأقسام (0.11.24)
   '{0} علامة': '{0} brands',

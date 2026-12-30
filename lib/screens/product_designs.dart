@@ -829,6 +829,7 @@ extension _PdPage on _ProductScreenState {
       const SizedBox(height: 12),
       _PdSplit(start: _pdPrice(p), end: _pdStock(p)),
       ..._pdPreorder(p),
+      if (p.options != null) ...[const SizedBox(height: 16), _options(p, bleed: bleed)],
       if (figures.isNotEmpty) ...[
         const SizedBox(height: 16),
         // الجوال: بطاقات الأرقام تنسحب باليد وتمتد لحافة الشاشة. الآيباد: كلها ظاهرة بعرض العمود
@@ -917,6 +918,7 @@ extension _PdPage on _ProductScreenState {
       const SizedBox(height: 12),
       _PdSplit(start: _pdPrice(p), end: p.canBuy ? _pdQty(p) : null),
       ..._pdPreorder(p),
+      if (p.options != null) ...[const SizedBox(height: 16), _options(p, bleed: _pdWide(context) ? 0 : 18)],
       if (figures.isNotEmpty) ...[
         const SizedBox(height: 14),
         Container(
@@ -987,6 +989,7 @@ extension _PdPage on _ProductScreenState {
           const SizedBox(height: 12),
           _PdSplit(start: _pdPrice(p, underline: true), end: p.canBuy ? _pdQty(p) : null),
           ..._pdPreorder(p),
+          if (p.options != null) ...[const SizedBox(height: 16), _options(p, bleed: 13)],
           const SizedBox(height: 14),
           KeyedSubtree(key: _inlineBuy, child: _pdBuy(p, 3, inline: true)),
         ],
@@ -1306,6 +1309,17 @@ extension _PdPage on _ProductScreenState {
   // ===== الشراء =====
 
   Widget _pdBuy(ProductDetail p, int v, {bool inline = false}) {
+    if (!p.canBuy && !p.allGone) {
+      // لون نافد وغيره متوفر: مثل الموقع، الزر معطّل حتى يختار لوناً متوفراً
+      return _PdButton(
+        icon: 'warning-circle.f',
+        label: tr('غير متوفر'),
+        color: _Pd.soft,
+        line: _Pd.line,
+        fg: _Pd.muted,
+        onTap: null,
+      );
+    }
     if (!p.canBuy) {
       return _PdButton(
         icon: 'bell-ringing.f',
@@ -1904,7 +1918,7 @@ class _PdButton extends StatelessWidget {
   final Color? line;
   final Color fg;
   final BorderRadiusGeometry? radius;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) => Material(

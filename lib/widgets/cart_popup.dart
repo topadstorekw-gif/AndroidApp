@@ -177,7 +177,7 @@ class _CartPopupViewState extends State<_CartPopupView> with TickerProviderState
                                 children: [
                                   Text(
                                     p.name,
-                                    maxLines: 2,
+                                    maxLines: p.variantId == null ? 2 : 4,
                                     overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(fontSize: 13, height: 1.35),
                                   ),

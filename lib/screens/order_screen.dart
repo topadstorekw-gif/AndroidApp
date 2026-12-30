@@ -301,7 +301,7 @@ class _OrderScreenState extends State<OrderScreen> {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text(toS(i['name']), maxLines: 2, overflow: TextOverflow.ellipsis),
+                                    Text(orderItemName(i), maxLines: 3, overflow: TextOverflow.ellipsis),
                                     if (i['preorder'] == true)
                                       Text(
                                         tr('حجز مسبق — يُشحن عند توفره'),

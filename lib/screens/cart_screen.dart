@@ -295,7 +295,7 @@ class _CartRow extends StatelessWidget {
                 children: [
                   Text(
                     item.name,
-                    maxLines: 2,
+                    maxLines: item.variantId == null ? 2 : 4, // اللون والرام آخر الاسم: لا ينقصان
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontSize: 13.5, height: 1.3, fontWeight: FontWeight.w600),
                   ),
@@ -337,11 +337,11 @@ class _CartRow extends StatelessWidget {
                       _MiniStepper(
                         value: item.qty,
                         max: item.preorder ? 10 : (item.stock <= 0 ? 99 : item.stock.clamp(1, 99)),
-                        onChanged: (v) => cart.setQty(item.id, v),
+                        onChanged: (v) => cart.setQty(item.key, v),
                       ),
                       const SizedBox(width: 6),
                       // زر الحذف ظاهر دائماً مهما كانت الكمية (طلب المالك 0.11.36)
-                      _RemoveButton(onTap: () => cart.remove(item.id)),
+                      _RemoveButton(onTap: () => cart.remove(item.key)),
                     ],
                   ),
                 ],

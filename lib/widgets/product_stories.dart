@@ -430,6 +430,10 @@ class _StoryViewerState extends State<StoryViewer> with SingleTickerProviderStat
   }
 
   void _addToCart() {
+    if (_p.options) {
+      _openProduct(); // يختار اللون من صفحته
+      return;
+    }
     if (_wait != null) return; // ضغطتين سريعتين = قطعة وحدة
     final ok = context.read<Cart>().add(_p, 1) > 0;
     if (ok) HapticFeedback.lightImpact();
@@ -871,7 +875,13 @@ class _StoryViewerState extends State<StoryViewer> with SingleTickerProviderStat
           const SizedBox(height: 14),
           switch (_add) {
             _Add.idle => AmazonButton(
-              label: tr(p.isPreorder ? 'احجز الآن' : 'أضف للسلة'),
+              label: tr(
+                p.isPreorder
+                    ? 'احجز الآن'
+                    : p.options
+                    ? 'عرض الخيارات'
+                    : 'أضف للسلة',
+              ),
               icon: Icons.shopping_cart_outlined,
               onTap: _addToCart,
             ),

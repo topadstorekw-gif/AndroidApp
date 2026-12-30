@@ -7,6 +7,7 @@ import '../core/i18n.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
 import 'common.dart';
+import 'order_extras.dart';
 
 /// إلغاء الطلب (قبل تجهيزه) وطلب الإرجاع أو الاستبدال (بعد اكتماله) — مثل صفحة الطلب في الموقع
 /// يعمل بمفتاح رابط الطلب (n + k). إذا لم تصل حالة الطلب (من «طلباتي» في الحساب) يجلبها من orders/view.
@@ -411,7 +412,7 @@ class _ReturnSheetState extends State<_ReturnSheet> {
                   value: _picked.contains(toI(it['id'])),
                   onChanged: (v) =>
                       setState(() => v == true ? _picked.add(toI(it['id'])) : _picked.remove(toI(it['id']))),
-                  title: Text(toS(it['name']), maxLines: 2, overflow: TextOverflow.ellipsis),
+                  title: Text(orderItemName(it), maxLines: 3, overflow: TextOverflow.ellipsis),
                   secondary: toI(it['qty']) > 1
                       ? DropdownButton<int>(
                           value: _qty[toI(it['id'])],

@@ -204,6 +204,7 @@ class StyledProducts extends StatelessWidget {
         old: p.old,
         stock: p.stock,
         preorder: p.preorder,
+        options: p.options,
         image: '',
       ),
   }.values;
@@ -437,6 +438,7 @@ class PsPhoto extends StatelessWidget {
     image: p.image,
     images: p.images,
     created: fresh ? p.created : '',
+    options: p.options,
   );
 }
 
@@ -659,7 +661,7 @@ class PsStock extends StatelessWidget {
   static String? _text(Product p) {
     if (p.isPreorder) return tr('حجز مسبق');
     if (!p.inStock) return tr('نفدت الكمية');
-    if (p.stock > CardDesigns.lowStock.value) return null;
+    if (p.options || p.stock > CardDesigns.lowStock.value) return null;
     return p.stock == 1 ? tr('آخر قطعة') : tr('آخر {0} قطع', ['${p.stock}']);
   }
 
@@ -745,7 +747,7 @@ class PsAdd extends StatefulWidget {
   static String label(Product p) => p.isPreorder
       ? tr('احجز الآن')
       : p.inStock
-      ? tr('أضف للسلة')
+      ? (p.options ? tr('عرض الخيارات') : tr('أضف للسلة'))
       : tr('غير متوفر');
 
   @override

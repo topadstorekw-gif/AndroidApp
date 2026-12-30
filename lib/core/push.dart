@@ -25,7 +25,7 @@ class Push {
   Push._();
 
   static final navigatorKey = GlobalKey<NavigatorState>();
-  static const version = '1.0.26';
+  static const version = '1.0.27';
   static const _prefsKey = 'push_config';
 
   static bool _started = false;
@@ -62,7 +62,7 @@ class Push {
       'total': double.parse(c.subtotal.toStringAsFixed(3)),
       'names': c.items.take(5).map((i) => i.name).toList(),
     };
-    final key = '${c.count}|${c.items.map((i) => '${i.id}x${i.qty}').join(',')}';
+    final key = '${c.count}|${c.items.map((i) => '${i.key}x${i.qty}').join(',')}';
     if (key == _cartSent) return;
     try {
       await Api.instance.post('app/cart', body);

@@ -244,7 +244,7 @@ class _BuyButton extends StatelessWidget {
     label: p.isPreorder
         ? tr('احجز الآن')
         : p.inStock
-        ? tr('أضف للسلة')
+        ? (p.options ? tr('عرض الخيارات') : tr('أضف للسلة'))
         : tr('غير متوفر'),
     icon: p.canBuy ? Icons.add_shopping_cart_rounded : null,
     height: 46,
@@ -591,7 +591,12 @@ class _PlusButtonState extends State<_PlusButton> {
     );
     return Semantics(
       button: true,
-      label: '${p.isPreorder ? tr('احجز الآن') : tr('أضف للسلة')}: ${p.name}',
+      label:
+          '${p.isPreorder
+              ? tr('احجز الآن')
+              : p.options
+              ? tr('عرض الخيارات')
+              : tr('أضف للسلة')}: ${p.name}',
       excludeSemantics: true,
       onTap: _add,
       child: InkResponse(

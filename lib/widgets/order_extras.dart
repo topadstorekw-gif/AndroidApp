@@ -268,6 +268,10 @@ class ShipmentBox extends StatelessWidget {
   }
 }
 
+/// اسم المنتج في الطلب ومعه الخيار: «هاتف — أزرق / 16 رام»
+String orderItemName(Map<String, dynamic> i) =>
+    toS(i['variant']).isEmpty ? toS(i['name']) : '${toS(i['name'])} — ${toS(i['variant'])}';
+
 /// «اطلب مرة ثانية»: يضيف منتجات الطلب للسلة بالأسعار والمخزون الحالي، ثم يفتح السلة
 class ReorderButton extends StatefulWidget {
   const ReorderButton({super.key, required this.items});
@@ -289,14 +293,22 @@ class _ReorderButtonState extends State<ReorderButton> {
     final missing = <String>[];
     for (final i in widget.items) {
       final slug = toS(i['slug']).isNotEmpty ? toS(i['slug']) : toS(i['product_slug']);
-      final name = toS(i['name']);
+      final name = orderItemName(i);
       if (slug.isEmpty) {
         missing.add(name);
         continue;
       }
       try {
         final d = await Api.instance.get('products/${Uri.encodeComponent(slug)}');
-        final p = ProductDetail.fromJson(Map<String, dynamic>.from(d['product'] as Map)).toProduct();
+        var full = ProductDetail.fromJson(Map<String, dynamic>.from(d['product'] as Map));
+        // منتج له خيارات: نفس اللون الذي اشتراه، وإذا انحذف نعتبره غير متوفر
+        final variant = full.options?.variants.where((v) => v.name == toS(i['variant'])).firstOrNull;
+        if (full.options != null && variant == null) {
+          missing.add(name);
+          continue;
+        }
+        if (variant != null) full = full.choose(variant.id);
+        final p = full.toCart();
         final n = p.inStock ? cart.add(p, toI(i['qty']).clamp(1, 99)) : 0;
         if (n > 0) {
           added += n;

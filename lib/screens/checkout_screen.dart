@@ -845,7 +845,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               children: [
                 SizedBox(width: 48, height: 48, child: NetImage(i.image, decode: NetImage.card)),
                 const SizedBox(width: 10),
-                Expanded(child: Text('${i.name} × ${i.qty}', maxLines: 2, overflow: TextOverflow.ellipsis)),
+                Expanded(
+                  child: Text(
+                    '${i.name} × ${i.qty}',
+                    maxLines: i.variantId == null ? 2 : 4,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
                 const SizedBox(width: 8),
                 Text(kwd(i.total)),
               ],

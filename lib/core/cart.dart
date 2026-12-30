@@ -16,9 +16,13 @@ class CartItem {
     required this.qty,
     required this.stock,
     this.preorder = false,
+    this.variantId,
   });
 
   final int id;
+
+  /// الخيار المختار (لون، رام…)، وnull لمنتج عادي
+  final int? variantId;
   final String slug;
   final String name;
   final String image;
@@ -31,7 +35,8 @@ class CartItem {
   bool preorder;
 
   /// رقم المنتج بالشكل الذي يفهمه الخادم
-  String get key => 'db-$id';
+  String get key => keyOf(id, variantId);
+  static String keyOf(int id, int? variant) => variant == null ? 'db-$id' : 'db-$id-$variant';
   double get total => price * qty;
 
   Map<String, dynamic> toJson() => {
@@ -44,6 +49,7 @@ class CartItem {
     'qty': qty,
     'stock': stock,
     'preorder': preorder,
+    if (variantId != null) 'variant': variantId,
   };
 
   factory CartItem.fromJson(Map<String, dynamic> j) => CartItem(
@@ -56,6 +62,7 @@ class CartItem {
     qty: toI(j['qty']).clamp(1, 99),
     stock: toI(j['stock']),
     preorder: j['preorder'] == true,
+    variantId: toI(j['variant']) > 0 ? toI(j['variant']) : null,
   );
 }
 
@@ -111,7 +118,7 @@ class Cart extends ChangeNotifier {
 
   /// يرجع الكمية التي أُضيفت فعلاً (قد تكون أقل إذا المخزون لا يكفي)
   int add(Product p, int qty) {
-    final existing = _items.where((i) => i.id == p.id).firstOrNull;
+    final existing = _items.where((i) => i.key == CartItem.keyOf(p.id, p.variantId)).firstOrNull;
     final max = p.isPreorder ? 10 : _max(p.stock);
     if (existing != null) {
       final before = existing.qty;
@@ -137,17 +144,19 @@ class Cart extends ChangeNotifier {
         qty: q,
         stock: p.stock,
         preorder: p.isPreorder,
+        variantId: p.variantId,
       ),
     );
     _save();
     return q;
   }
 
-  void setQty(int productId, int qty) {
-    final item = _items.where((i) => i.id == productId).firstOrNull;
+  /// [key]: ‏CartItem.key (كل لون سطر لوحده)
+  void setQty(String key, int qty) {
+    final item = _items.where((i) => i.key == key).firstOrNull;
     if (item == null) return;
     if (qty <= 0) {
-      remove(productId);
+      remove(key);
       return;
     }
     final max = item.preorder ? 10 : _max(item.stock);
@@ -155,8 +164,8 @@ class Cart extends ChangeNotifier {
     _save();
   }
 
-  void remove(int productId) {
-    _items.removeWhere((i) => i.id == productId);
+  void remove(String key) {
+    _items.removeWhere((i) => i.key == key);
     _save();
   }
 
@@ -170,8 +179,7 @@ class Cart extends ChangeNotifier {
   /// تطبيق ملاحظات الخادم عند الطلب (تغيّر سعر، نقص مخزون، منتج لم يعد متوفراً)
   void applyIssues(List<dynamic> issues) {
     for (final raw in issues.whereType<Map>()) {
-      final id = int.tryParse(toS(raw['id']).replaceFirst('db-', ''));
-      final item = _items.where((i) => i.id == id).firstOrNull;
+      final item = _items.where((i) => i.key == toS(raw['id'])).firstOrNull;
       if (item == null) continue;
       switch (raw['type']) {
         case 'price_changed':

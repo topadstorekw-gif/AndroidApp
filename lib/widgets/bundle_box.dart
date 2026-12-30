@@ -490,6 +490,16 @@ class _Footer extends StatelessWidget {
   void _addAll(BuildContext context) {
     final cart = context.read<Cart>();
     final all = [if (withMain && cart.qtyOf(main.id) == 0) main, for (final i in items) i.product];
+    // منتج له خيارات: نضيف الباقي ونفتح صفحته يختار لونه (مثل الموقع)
+    final choices = all.where((p) => p.options);
+    if (choices.isNotEmpty) {
+      final pick = choices.firstWhere((p) => cart.qtyOf(p.id) == 0, orElse: () => choices.first);
+      for (final p in all) {
+        if (!p.options && cart.qtyOf(p.id) == 0) cart.add(p, 1);
+      }
+      openProduct(context, pick.slug, preview: pick);
+      return;
+    }
     final added = all.where((p) => cart.add(p, 1) > 0).length;
     if (added == 0) {
       toast(context, tr('لا توجد كمية إضافية متوفرة'));

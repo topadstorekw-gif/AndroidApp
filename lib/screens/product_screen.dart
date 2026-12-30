@@ -30,6 +30,7 @@ import '../widgets/common.dart';
 import '../widgets/favorite_button.dart';
 import '../widgets/fly_to_cart.dart';
 import '../widgets/image_viewer.dart';
+import '../widgets/option_cards.dart';
 import '../widgets/forms.dart';
 import '../widgets/product_card.dart';
 import '../widgets/product_icons.dart';
@@ -210,10 +211,14 @@ class _ProductScreenState extends State<ProductScreen> with SingleTickerProvider
   Future<void> _load() async {
     try {
       final d = await Api.instance.get('products/${Uri.encodeComponent(widget.slug)}');
-      final p = ProductDetail.fromJson(Map<String, dynamic>.from(d['product'] as Map));
+      var p = ProductDetail.fromJson(Map<String, dynamic>.from(d['product'] as Map));
       if (!mounted) return;
+      // سحب الصفحة للتحديث: يبقى الخيار الذي اختاره العميل
+      final chosen = _p?.options?.current.id;
+      if (chosen != null) p = p.choose(chosen);
       setState(() {
         _p = p;
+        _qty = _fitQty(p);
         _error = null;
       });
       context.read<Library>().viewed(p.toProduct()); // «شاهدتها مؤخراً»
@@ -233,6 +238,28 @@ class _ProductScreenState extends State<ProductScreen> with SingleTickerProvider
       if (mounted) setState(() => _error = e.toString());
     }
   }
+
+  int _fitQty(ProductDetail p) => _qty.clamp(1, p.isPreorder ? 10 : p.stock.clamp(1, 99));
+
+  /// اختيار لون أو رام: الصور والسعر والتوفر والرمز تتغير في مكانها، والمعرض يبدأ من أول صورة للخيار
+  void _choose(OptionVariant v) {
+    final p = _p;
+    if (p == null || p.options?.current.id == v.id) return;
+    HapticFeedback.selectionClick();
+    final next = p.choose(v.id);
+    final same = next.images.join('|') == p.images.join('|');
+    setState(() {
+      _p = next;
+      _qty = _fitQty(next);
+      if (!same) _image = 0;
+    });
+    if (same) return;
+    if (_pages.hasClients) _pages.jumpToPage(0);
+    if (_thumbs.hasClients) _thumbs.jumpTo(0);
+    if (ProductDesigns.style.value == 0) _preloadNear(next.images, 0);
+  }
+
+  Widget _options(ProductDetail p, {double bleed = 0}) => OptionCards(product: p, onPick: _choose, bleed: bleed);
 
   void _measure(String path) {
     final url = Api.img(path);
@@ -420,6 +447,7 @@ class _ProductScreenState extends State<ProductScreen> with SingleTickerProvider
                 const SizedBox(height: 8),
                 _stockLine(p),
                 const SizedBox(height: 14),
+                if (p.options != null) ...[_options(p, bleed: 16), const SizedBox(height: 16)],
                 _Perks(warranty: p.warrantyMonths != null),
                 if (p.warrantyMonths != null) ...[const SizedBox(height: 10), WarrantyCard(months: p.warrantyMonths!)],
                 if (_whatsapp != null) ...[const SizedBox(height: 10), _WhatsAppButton(number: _whatsapp!, product: p)],
@@ -828,6 +856,17 @@ class _ProductScreenState extends State<ProductScreen> with SingleTickerProvider
                   ),
                 ],
               )
+            : !p.allGone
+            // لون نافد وغيره متوفر: مثل الموقع، الزر معطّل حتى يختار لوناً متوفراً
+            ? _ActionButton(
+                icon: Icons.block_rounded,
+                label: tr('غير متوفر'),
+                colors: AppColors.dark
+                    ? const [Color(0xFF2A313A), Color(0xFF2A313A)]
+                    : const [Color(0xFFE9ECEE), Color(0xFFE9ECEE)],
+                fg: AppColors.muted,
+                onTap: null,
+              )
             : _ActionButton(
                 icon: Icons.notifications_active_outlined,
                 label: tr('أعلمني عند التوفر'),
@@ -841,7 +880,8 @@ class _ProductScreenState extends State<ProductScreen> with SingleTickerProvider
 
   void _add(ProductDetail p, {required bool buyNow, GlobalKey? from}) {
     final cart = context.read<Cart>();
-    final added = cart.add(p.toProduct(), _qty);
+    final item = p.toCart();
+    final added = cart.add(item, _qty);
     if (added > 0) HapticFeedback.lightImpact(); // اهتزاز خفيف عند الإضافة
     if (buyNow) {
       Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CartScreen()));
@@ -851,7 +891,7 @@ class _ProductScreenState extends State<ProductScreen> with SingleTickerProvider
       _shake.forward(from: 0);
       final btn = (from ?? _addKey).currentContext;
       if (btn != null) CartFly.fly(btn, p.images.isEmpty ? '' : p.images.first, to: _cartKey);
-      CartPopup.show(context, product: p.toProduct(), qty: added);
+      CartPopup.show(context, product: item, qty: added);
     } else {
       toast(context, tr('لديك كل الكمية المتوفرة في السلة'));
     }
@@ -999,7 +1039,7 @@ Future<void> shareProduct(BuildContext context, Product p) async {
 
 void _askOnWhatsApp(String number, ProductDetail p) {
   final url = '${AppConfig.baseUrl}/p/${Uri.encodeComponent(p.slug)}';
-  final text = tr('مرحباً، أستفسر عن هذا المنتج:\n{0}\n{1}', [p.name, url]);
+  final text = tr('مرحباً، أستفسر عن هذا المنتج:\n{0}\n{1}', [p.toCart().name, url]);
   openExternal('https://wa.me/$number?text=${Uri.encodeComponent(text)}');
 }
 
@@ -1265,7 +1305,7 @@ class _ActionButton extends StatelessWidget {
   final String label;
   final List<Color> colors;
   final Color fg;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) => Material(
