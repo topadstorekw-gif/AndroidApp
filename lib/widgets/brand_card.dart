@@ -45,8 +45,8 @@ class BrandCard extends StatelessWidget {
   VoidCallback? _open(BuildContext context) =>
       (product.brandSlug ?? '').isEmpty ? null : () => openListing(context, ListingKind.brand, product.brandSlug!);
 
-  /// العدد، وبدون عدد من الخادم: الجملة المعتادة
-  String get _sub => _count == 0 ? tr('تصفّح كل منتجات العلامة') : countText(_count);
+  /// العدد، وبدون عدد من الخادم: لا شيء (السطر تحت البطاقة يكفي)
+  String get _sub => _count == 0 ? '' : countText(_count);
 
   /// «19 منتجاً» (وفي أقسام العلامة أيضاً: BrandCats)
   static String countText(int n) => switch (n) {
@@ -104,7 +104,7 @@ class BrandCard extends StatelessWidget {
     );
   }
 
-  Widget _texts({Color? color, String? sub}) => Column(
+  Widget _texts({Color? color}) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     mainAxisSize: MainAxisSize.min,
     children: [
@@ -114,14 +114,51 @@ class BrandCard extends StatelessWidget {
         overflow: TextOverflow.ellipsis,
         style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15.5, height: 1.35, color: color ?? AppColors.text),
       ),
-      Text(
-        sub ?? _sub,
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(fontSize: 12.5, height: 1.4, color: color?.withValues(alpha: 0.9) ?? AppColors.muted),
-      ),
+      if (_sub.isNotEmpty)
+        Text(
+          _sub,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(fontSize: 12.5, height: 1.4, color: color?.withValues(alpha: 0.9) ?? AppColors.muted),
+        ),
     ],
   );
+
+  /// السطر الأخير في كل الأشكال، والسهم معه (اعتمده المالك 30 ديسمبر، 1.0.23)
+  Widget _line({Color? color, Widget? arrow}) => LayoutBuilder(
+    builder: (context, c) => Row(
+      children: [
+        Expanded(
+          child: Text(
+            tr('تصفح جميع منتجات هذه العلامة التجارية'),
+            style: TextStyle(
+              fontSize: c.maxWidth < 300 ? 12.5 : 13.5,
+              height: 1.5,
+              fontWeight: FontWeight.w600,
+              color: color ?? AppColors.text,
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        arrow ?? Icon(_arrow, size: 22, color: color ?? AppColors.text),
+      ],
+    ),
+  );
+
+  /// البطاقة وتحتها خط خفيف ثم السطر (بدون رابط للعلامة: البطاقة وحدها)
+  Widget _withLine(BuildContext context, Widget top, {Color? color, Color? line, Widget? arrow}) =>
+      _open(context) == null
+      ? top
+      : Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            top,
+            const SizedBox(height: 12),
+            Divider(height: 1, thickness: 1, color: line ?? AppColors.border),
+            const SizedBox(height: 10),
+            _line(color: color, arrow: arrow),
+          ],
+        );
 
   Widget _box(BuildContext context, Widget child, {Color? color, Color? line, double pad = 12}) => Material(
     color: color ?? AppColors.card,
@@ -171,7 +208,7 @@ class BrandCard extends StatelessWidget {
                   children: [
                     Text(_name, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5, height: 1.3)),
                     Text(
-                      tr('تصفّح كل منتجات العلامة'),
+                      tr('تصفح جميع منتجات هذه العلامة التجارية'),
                       style: TextStyle(color: AppColors.link, fontSize: 12, height: 1.3),
                     ),
                   ],
@@ -185,7 +222,7 @@ class BrandCard extends StatelessWidget {
     );
   }
 
-  // ===== 1: الشعار والعدد وصور صغيرة من منتجات العلامة =====
+  // ===== 1: الشعار والعدد وصور صغيرة من منتجات العلامة، =====
 
   Widget _photos(BuildContext context) => _box(
     context,
@@ -219,7 +256,7 @@ class BrandCard extends StatelessWidget {
               ),
             ),
         ];
-        return Row(
+        final top = Row(
           children: [
             _logo(52, 26),
             const SizedBox(width: 12),
@@ -252,10 +289,9 @@ class BrandCard extends StatelessWidget {
                 ),
               ),
             ],
-            const SizedBox(width: 4),
-            Icon(_arrow, color: AppColors.text),
           ],
         );
+        return _withLine(context, top);
       },
     ),
   );
@@ -264,32 +300,35 @@ class BrandCard extends StatelessWidget {
 
   Widget _button(BuildContext context) => _box(
     context,
-    Row(
-      children: [
-        _logo(52, 26),
-        const SizedBox(width: 12),
-        Expanded(child: _texts()),
-        const SizedBox(width: 8),
-        ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.36),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 7),
-            decoration: BoxDecoration(color: const Color(0xFFFFD814), borderRadius: BorderRadius.circular(20)),
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                tr('تسوّق العلامة'),
-                style: const TextStyle(
-                  color: Color(0xFF0F1111),
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w700,
-                  height: 1.45,
+    _withLine(
+      context,
+      Row(
+        children: [
+          _logo(52, 26),
+          const SizedBox(width: 12),
+          Expanded(child: _texts()),
+          const SizedBox(width: 8),
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.36),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 7),
+              decoration: BoxDecoration(color: const Color(0xFFFFD814), borderRadius: BorderRadius.circular(20)),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  tr('تسوّق العلامة'),
+                  style: const TextStyle(
+                    color: Color(0xFF0F1111),
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                    height: 1.45,
+                  ),
                 ),
               ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     ),
   );
 
@@ -306,27 +345,30 @@ class BrandCard extends StatelessWidget {
 
   Widget _colored(BuildContext context) {
     final (bg, fg) = colors(product.brandColor);
+    // علامة لونها أسود أو أبيض: حد خفيف حتى تبين فوق الصفحة
+    final line = Color.alphaBlend(fg.withValues(alpha: 0.18), bg);
     return _box(
       context,
-      Row(
-        children: [
-          _logo(58, 14, border: false),
-          const SizedBox(width: 12),
-          Expanded(
-            child: _texts(color: fg, sub: _count == 0 ? null : tr('تصفّح {0}', [countText(_count)])),
-          ),
-          const SizedBox(width: 8),
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(color: fg, shape: BoxShape.circle),
-            child: Icon(_arrow, size: 22, color: fg == Colors.white ? const Color(0xFF0F1111) : Colors.white),
-          ),
-        ],
+      _withLine(
+        context,
+        Row(
+          children: [
+            _logo(58, 14, border: false),
+            const SizedBox(width: 12),
+            Expanded(child: _texts(color: fg)),
+          ],
+        ),
+        color: fg,
+        line: line,
+        arrow: Container(
+          width: 28,
+          height: 28,
+          decoration: BoxDecoration(color: fg, shape: BoxShape.circle),
+          child: Icon(_arrow, size: 20, color: fg == Colors.white ? const Color(0xFF0F1111) : Colors.white),
+        ),
       ),
       color: bg,
-      // علامة لونها أسود أو أبيض: حد خفيف حتى تبين فوق الصفحة
-      line: Color.alphaBlend(fg.withValues(alpha: 0.18), bg),
+      line: line,
       pad: 14,
     );
   }
@@ -355,19 +397,6 @@ class BrandCard extends StatelessWidget {
                   _logo(42, 21),
                   const SizedBox(width: 10),
                   Expanded(child: _texts()),
-                  const SizedBox(width: 8),
-                  // مع أكبر خط في الجوال يصغر هذا ويبقى المكان لاسم العلامة
-                  ConstrainedBox(
-                    constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.28),
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        tr('عرض الكل'),
-                        style: TextStyle(color: AppColors.link, fontSize: 13.5, fontWeight: FontWeight.w600),
-                      ),
-                    ),
-                  ),
-                  Icon(_arrow, size: 20, color: AppColors.link),
                 ],
               ),
             ),
@@ -381,6 +410,20 @@ class BrandCard extends StatelessWidget {
                 itemCount: items.length,
                 separatorBuilder: (_, _) => const SizedBox(width: 8),
                 itemBuilder: (_, i) => CalmTap(child: _StripItem(items[i], key: ValueKey(items[i].id))),
+              ),
+            ),
+          if (_open(context) != null)
+            InkWell(
+              onTap: _open(context),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Divider(height: 1, thickness: 1, color: AppColors.border),
+                    Padding(padding: const EdgeInsets.symmetric(vertical: 10), child: _line()),
+                  ],
+                ),
               ),
             ),
         ],

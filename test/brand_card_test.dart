@@ -110,6 +110,7 @@ void main() {
               await show(t, e.value, width: w, scale: scale);
               expect(t.takeException(), isNull, reason: '$s $w $scale en=$en ${e.key}');
               expect(find.text(e.value.brandName!), findsOneWidget);
+              expect(find.text(tr('تصفح جميع منتجات هذه العلامة التجارية')), findsOneWidget, reason: '$s ${e.key}');
             }
           }
         }
