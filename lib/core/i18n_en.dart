@@ -489,6 +489,7 @@ const Map<String, String> enStrings = {
   'خصم {0}%': '{0}% off',
   'أقسام المتجر': 'Store categories',
   'تسوق حسب العلامة التجارية': 'Shop by brand',
+  'تسوّق حسب القسم': 'Shop by category',
   'التخفيضات': 'Deals',
   'نضيف منتجات جديدة باستمرار، ارجع لنا قريباً.': 'We add new products all the time — check back soon.',
   'جرّب كلمة ثانية أو اسم العلامة التجارية.': 'Try another word or the brand name.',

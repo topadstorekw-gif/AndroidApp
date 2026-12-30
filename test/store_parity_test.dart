@@ -12,11 +12,23 @@ import 'package:topad/widgets/category_tabs.dart';
 import 'package:topad/widgets/common.dart';
 import 'package:topad/widgets/product_card.dart';
 import 'package:topad/widgets/product_styles.dart';
+import 'package:topad/widgets/category_strip.dart';
 import 'package:topad/widgets/product_views.dart';
 
 /// كل خيار شكل في «واجهة المتجر» (matjari HomeSectionController) له مقابل في التطبيق.
 /// أضفت شكلاً في المتجر؟ أضفه هنا وفي التطبيق معاً.
-const _cards = ['classic', 'soft', 'circles', 'dark', 'pastel', 'feature', 'tiles'];
+const _cards = [
+  'classic',
+  'soft',
+  'circles',
+  'dark',
+  'pastel',
+  'feature',
+  'tiles',
+  'strip',
+  'strip-photo',
+  'strip-color',
+];
 const _products = [
   'classic', 'clean', 'circle', 'fab', 'dark', 'tag', 'band', 'row', 'tall', 'shelf', 'mini', //
   'polaroid', 'ovbtn', 'orange', 'navy', 'top', 'price', 'overlay', 'sticker', 'pastel', 'line',
@@ -64,7 +76,8 @@ void main() {
   });
 
   test('أشكال بطاقات الأقسام وبطاقات المنتجات كلها موجودة', () {
-    expect(categoryCardStyles, _cards.toSet().difference({'classic', 'tiles'}));
+    expect(categoryCardStyles, _cards.toSet().difference({'classic', 'tiles', ...CategoryStrip.styles}));
+    expect(_cards.where((s) => s.startsWith('strip')).toSet(), CategoryStrip.styles);
     for (final s in _products) {
       expect(StyledProducts.has(s), s != 'classic', reason: s);
     }

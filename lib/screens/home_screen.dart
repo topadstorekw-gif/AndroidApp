@@ -19,6 +19,7 @@ import '../widgets/brands_posters.dart';
 import '../widgets/brands_wide.dart';
 import '../widgets/bundle_box.dart';
 import '../widgets/category_tabs.dart';
+import '../widgets/category_strip.dart';
 import '../widgets/category_tiles.dart';
 import '../widgets/common.dart';
 import '../widgets/deals_box.dart';
@@ -45,7 +46,7 @@ class HomeData {
 
 /// أقسام الرئيسية بترتيب «واجهة المتجر» (نفس الموقع):
 /// - «منتج الأسبوع» في مكانه {type: week}: at = كم قسماً قبله (0 أو خادم قديم = لا يُضاف، ويبقى أول الصفحة تحت السلايدر)
-/// - بلوكات «بطاقات الأقسام» المتتالية تُدمج في صف واحد، وشكل كل بلوك (style) يبقى على بطاقاته؛ «بطاقات عريضة» (tiles) بلوك مستقل
+/// - بلوكات «بطاقات الأقسام» المتتالية تُدمج في صف واحد، وشكل كل بلوك (style) يبقى على بطاقاته؛ «بطاقات عريضة» (tiles) و«شريط الأقسام» (strip*) بلوك مستقل
 List<Map<String, dynamic>> homeBlocks(Map<String, dynamic> home, {required bool week}) {
   final sections = toList(home['sections']);
   final at = week ? toI(toMap(home['product_week'])['at']).clamp(0, sections.length) : 0;
@@ -60,7 +61,7 @@ List<Map<String, dynamic>> homeBlocks(Map<String, dynamic> home, {required bool 
       for (final c in toList(s['cards'])) {...c, 'style': s['style']},
     ];
     final prev = blocks.lastOrNull;
-    if (prev != null && prev['type'] == 'categories' && prev['style'] != 'tiles' && s['style'] != 'tiles') {
+    if (prev != null && prev['type'] == 'categories' && !_alone(prev['style']) && !_alone(s['style'])) {
       prev['cards'] = [...toList(prev['cards']), ...cards];
     } else {
       blocks.add({...s, 'cards': cards});
@@ -68,6 +69,8 @@ List<Map<String, dynamic>> homeBlocks(Map<String, dynamic> home, {required bool 
   }
   return blocks;
 }
+
+bool _alone(Object? style) => style == 'tiles' || CategoryStrip.styles.contains(style);
 
 /// مفتاح لكل قسم من نوعه ورقمه (وبدون رقم: تكراره): لو تغيّر الترتيب بعد التحديث تبقى معه حالته (مكان التمرير والتبويب المختار)
 List<Key> homeKeys(List<Map<String, dynamic>> blocks) {
@@ -226,6 +229,9 @@ class _HomeScreenState extends State<HomeScreen> {
         final cards = toList(s['cards']);
         if (cards.isEmpty) return const SizedBox.shrink();
         if (s['style'] == 'tiles') return CategoryTiles(cards: cards);
+        if (CategoryStrip.styles.contains(s['style'])) {
+          return CategoryStrip(style: toS(s['style']), cards: cards, head: toS(s['head']));
+        }
         return CategoryCardsRow(
           cards: cards,
           tileBuilder: (it, lines) => _CardTile(item: it, lines: lines),

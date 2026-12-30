@@ -44,6 +44,7 @@ void main() {
     expect((one['cards'] as List).map((c) => (c['title'], c['style'])), [('أ', 'dark'), ('ب', 'soft')]);
     expect(types(home(1, s)), ['categories', 'week', 'categories']);
     expect(types(home(0, [_cats('dark', 'أ'), _cats('tiles', 'ب'), _cats('dark', 'ج')])).length, 3);
+    expect(types(home(0, [_cats('strip', 'أ'), _cats('strip', 'ب'), _cats('dark', 'ج')])).length, 3);
     expect(s.first['cards'], hasLength(1)); // البيانات الأصلية لا تتغير
   });
 }
