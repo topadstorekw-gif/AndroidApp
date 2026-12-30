@@ -28,7 +28,7 @@ class CategoryStrip extends StatelessWidget {
   final List<Map<String, dynamic>> cards;
   final String head;
 
-  /// ثابت (view = grid): شبكة 3 في السطر على الجوال، و6 على الآيباد (4 للصور الكبيرة)
+  /// ثابت (view = grid): شبكة 4 في السطر على الجوال، و6 على الآيباد (4 للصور الكبيرة)
   final bool grid;
 
   /// الصندوق الخارجي: plain بدون صندوق، round بطاقة مدوّرة، tint بلون هادئ، bar العنوان في شريط، وغيرها = الأبيض بعرض الشاشة
@@ -97,9 +97,10 @@ class CategoryStrip extends StatelessWidget {
 
   Widget _row(BuildContext context, List<Map<String, dynamic>> items, double full) {
     final big = full >= 600;
-    final gap = big ? 14.0 : 10.0;
+    final tight = grid && !big; // 4 في السطر على الجوال: مسافات وخط أصغر
+    final gap = big ? 14.0 : (tight ? 8.0 : 10.0);
     final inner = full - _pad * 2;
-    final cols = style == 'strip-photo' ? (full >= 1100 ? 6 : (big ? 4 : 3)) : (full >= 1100 ? 8 : (big ? 6 : 3));
+    final cols = style == 'strip-photo' ? (full >= 1100 ? 6 : 4) : (full >= 1100 ? 8 : (big ? 6 : 4));
     // الجوال: يظهر طرف البطاقة التالية دائماً، فيعرف العميل أن الصف يُسحب
     final w = switch (style) {
       _ when grid => (inner - gap * (cols - 1)) / cols,
@@ -110,17 +111,24 @@ class CategoryStrip extends StatelessWidget {
     final text = DefaultTextStyle.of(context).style.merge(
       TextStyle(
         fontSize: switch (style) {
+          _ when tight => full < 340 ? 10.5 : 12,
           'strip-photo' => big ? 15 : 13.5,
           'strip-color' => big ? 15 : 13.5,
           _ => big ? 14.5 : 12.5,
         },
-        height: 1.35,
+        height: tight ? 1.3 : 1.35,
         fontWeight: FontWeight.w600,
         color: AppColors.text,
       ),
     );
     // ارتفاع الصف من أطول اسم (سطر أو سطرين)، حتى لا يبقى فراغ تحت الأسماء القصيرة ولا ينقص الخط المكبّر
-    final textW = w - (style == 'strip-photo' ? 30 : (style == 'strip-color' ? 12 : 0));
+    final textW =
+        w -
+        switch (style) {
+          'strip-photo' => tight ? 8 : 30,
+          'strip-color' => tight ? 4 : 12,
+          _ => 0,
+        };
     var nameH = 0.0;
     for (final it in items) {
       final p = TextPainter(
@@ -133,9 +141,12 @@ class CategoryStrip extends StatelessWidget {
       p.dispose();
     }
     nameH = nameH.ceilToDouble();
-    final pic = style == 'strip-color' ? math.min(big || grid ? 108.0 : 84.0, w - 16) : w;
+    final pic = style == 'strip-color' ? math.min(big || grid ? 108.0 : 84.0, w - (tight ? 14 : 16)) : w;
     final h = switch (style) {
-      'strip-photo' => math.max(grid ? w * 172 / 138 : (big ? 214.0 : 172.0), w * 0.72 + nameH + 26),
+      'strip-photo' => math.max(
+        grid ? w * (tight ? 200 : 172) / 138 : (big ? 214.0 : 172.0),
+        w * 0.72 + nameH + (tight ? 20 : 26),
+      ),
       'strip-color' => pic + 8 + nameH + 11,
       _ => pic + 7 + nameH,
     };
@@ -149,9 +160,9 @@ class CategoryStrip extends StatelessWidget {
             behavior: HitTestBehavior.opaque,
             onTap: () => openLink(context, toS(items[i]['link'])),
             child: switch (style) {
-              'strip-photo' => _photo(items[i], text, big),
-              'strip-color' => _color(items[i], i, text, pic, nameH, big),
-              _ => _soft(items[i], text, pic, nameH, big),
+              'strip-photo' => _photo(items[i], text, tight),
+              'strip-color' => _color(items[i], i, text, pic, nameH, tight),
+              _ => _soft(items[i], text, pic, nameH, big, tight),
             },
           ),
         ),
@@ -200,13 +211,13 @@ class CategoryStrip extends StatelessWidget {
     return NetImage(img, decode: NetImage.logo, color: bg, colorBlendMode: BlendMode.modulate);
   }
 
-  Widget _soft(Map<String, dynamic> it, TextStyle text, double pic, double nameH, bool big) => Column(
+  Widget _soft(Map<String, dynamic> it, TextStyle text, double pic, double nameH, bool big, bool tight) => Column(
     children: [
       Container(
         width: pic,
         height: pic,
-        padding: EdgeInsets.all(big ? 13 : 9),
-        decoration: BoxDecoration(color: _tile, borderRadius: BorderRadius.circular(big ? 26 : 20)),
+        padding: EdgeInsets.all(big ? 13 : (tight ? 7 : 9)),
+        decoration: BoxDecoration(color: _tile, borderRadius: BorderRadius.circular(big ? 26 : (tight ? 17 : 20))),
         child: _pic(it, _tile),
       ),
       const SizedBox(height: 7),
@@ -214,23 +225,28 @@ class CategoryStrip extends StatelessWidget {
     ],
   );
 
-  Widget _photo(Map<String, dynamic> it, TextStyle text, bool big) => DecoratedBox(
-    decoration: BoxDecoration(color: _tile, borderRadius: BorderRadius.circular(18)),
+  Widget _photo(Map<String, dynamic> it, TextStyle text, bool tight) => DecoratedBox(
+    decoration: BoxDecoration(color: _tile, borderRadius: BorderRadius.circular(tight ? 15 : 18)),
     child: Padding(
-      padding: const EdgeInsets.all(7),
+      padding: EdgeInsets.all(tight ? 4 : 7),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Expanded(
-            child: Padding(padding: const EdgeInsets.fromLTRB(5, 5, 5, 7), child: _pic(it, _tile)),
+            child: Padding(
+              padding: tight ? const EdgeInsets.fromLTRB(3, 3, 3, 4) : const EdgeInsets.fromLTRB(5, 5, 5, 7),
+              child: _pic(it, _tile),
+            ),
           ),
           Container(
             constraints: const BoxConstraints(minHeight: 38),
             alignment: Alignment.center,
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+            padding: tight
+                ? const EdgeInsets.symmetric(vertical: 4)
+                : const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
             decoration: BoxDecoration(
               color: AppColors.dark ? const Color(0xFF1B2026) : (_onColor ? const Color(0xFFEEF2F4) : Colors.white),
-              borderRadius: BorderRadius.circular(13),
+              borderRadius: BorderRadius.circular(tight ? 11 : 13),
             ),
             child: _name(it, text),
           ),
@@ -239,7 +255,7 @@ class CategoryStrip extends StatelessWidget {
     ),
   );
 
-  Widget _color(Map<String, dynamic> it, int i, TextStyle text, double pic, double nameH, bool big) {
+  Widget _color(Map<String, dynamic> it, int i, TextStyle text, double pic, double nameH, bool tight) {
     final c = AppColors.dark && box == 'tint' && i % 4 == 0
         ? const Color(0xFF2A4460) // الأزرق يختفي على الصندوق الكحلي
         : (AppColors.dark ? _tintsNight : (_onColor ? _tintsDeep : _tints))[i % 4];
@@ -247,9 +263,9 @@ class CategoryStrip extends StatelessWidget {
     return Stack(
       children: [
         Positioned.fill(
-          top: 26,
+          top: tight ? 22 : 26,
           child: DecoratedBox(
-            decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(18)),
+            decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(tight ? 15 : 18)),
           ),
         ),
         Align(
@@ -259,17 +275,17 @@ class CategoryStrip extends StatelessWidget {
               Container(
                 width: pic,
                 height: pic,
-                padding: const EdgeInsets.all(8),
+                padding: EdgeInsets.all(tight ? 6 : 8),
                 decoration: BoxDecoration(
                   color: pad,
-                  borderRadius: BorderRadius.circular(20),
+                  borderRadius: BorderRadius.circular(tight ? 16 : 20),
                   border: Border.all(color: c),
                 ),
                 child: _pic(it, pad),
               ),
               const SizedBox(height: 8),
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 6),
+                padding: EdgeInsets.symmetric(horizontal: tight ? 2 : 6),
                 child: SizedBox(height: nameH, child: _name(it, text)),
               ),
             ],

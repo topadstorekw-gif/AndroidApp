@@ -122,10 +122,10 @@ void main() {
     }
   });
 
-  testWidgets('ثابت: 3 في السطر على الجوال، و6 على الآيباد و4 للصور الكبيرة، وكل الأقسام ظاهرة', (t) async {
+  testWidgets('ثابت: 4 في السطر على الجوال، و6 على الآيباد و4 للصور الكبيرة، وكل الأقسام ظاهرة', (t) async {
     AppFont.style.value = 2;
     for (final s in CategoryStrip.styles) {
-      for (final (w, n) in [(320.0, 3), (393.0, 3), (440.0, 3), (820.0, s == 'strip-photo' ? 4 : 6)]) {
+      for (final (w, n) in [(320.0, 4), (393.0, 4), (440.0, 4), (820.0, s == 'strip-photo' ? 4 : 6)]) {
         for (final scale in [1.0, 1.6]) {
           await show(
             t,
