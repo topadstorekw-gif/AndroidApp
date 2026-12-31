@@ -442,6 +442,7 @@ extension _PdPage on _ProductScreenState {
       child: Stack(
         children: [
           Positioned.fill(child: _pdPager(images, EdgeInsets.fromLTRB(28, top, 28, 36))),
+          PositionedDirectional(top: over ? top + 4 : 18, start: 18, child: NewBadge(product.id, big: true)),
           if (!over)
             PositionedDirectional(top: 14, end: 14, child: FavoriteButton(product: product, size: 44, flat: true)),
           if (images.length > 1)
@@ -533,7 +534,17 @@ extension _PdPage on _ProductScreenState {
               EdgeInsetsDirectional.fromSTEB(20, 18, thumbs, 18).resolve(Directionality.of(context)),
             ),
           ),
-          PositionedDirectional(top: 12, start: 12, child: FavoriteButton(product: product, size: 42, flat: true)),
+          PositionedDirectional(
+            top: 12,
+            start: 12,
+            child: Row(
+              children: [
+                FavoriteButton(product: product, size: 42, flat: true),
+                const SizedBox(width: 8),
+                NewBadge(product.id, big: true),
+              ],
+            ),
+          ),
           if (many)
             PositionedDirectional(
               end: 12,
@@ -601,6 +612,7 @@ extension _PdPage on _ProductScreenState {
           child: Stack(
             children: [
               Positioned.fill(child: _pdPager(images, const EdgeInsets.all(8), tint: false)),
+              PositionedDirectional(top: 12, start: 12, child: NewBadge(product.id, big: true)),
               PositionedDirectional(top: 8, end: 8, child: FavoriteButton(product: product, size: 42, flat: true)),
               if (images.length > 1)
                 PositionedDirectional(

@@ -8,6 +8,7 @@ import '../core/models.dart';
 import '../core/theme.dart';
 import '../core/touch_feel.dart';
 import '../screens/product_screen.dart';
+import 'card_designs.dart';
 import 'common.dart';
 import 'product_week_hero.dart';
 
@@ -295,19 +296,24 @@ class _WeekItemState extends State<_WeekItem> {
                           child: NetImage(p.image),
                         ),
                       ),
+                      PositionedDirectional(top: 6, start: 6, child: NewBadge.of(p)),
                       if (p.discountPercent > 0)
                         PositionedDirectional(
                           top: 6,
                           start: 6,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFC7253E),
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                            child: Text(
-                              tr('خصم {0}%', [p.discountPercent]),
-                              style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800),
+                          child: UnderNew(
+                            p,
+                            dy: 0,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFC7253E),
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: Text(
+                                tr('خصم {0}%', [p.discountPercent]),
+                                style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800),
+                              ),
                             ),
                           ),
                         ),

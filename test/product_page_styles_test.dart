@@ -15,6 +15,8 @@ import 'package:topad/core/library.dart';
 import 'package:topad/core/models.dart';
 import 'package:topad/core/theme.dart';
 import 'package:topad/screens/product_screen.dart';
+import 'package:topad/widgets/favorite_button.dart';
+import 'package:topad/widgets/card_designs.dart';
 import 'package:topad/widgets/app_gate.dart';
 import 'package:topad/widgets/brand_card.dart';
 import 'package:topad/widgets/questions.dart';
@@ -210,6 +212,52 @@ void main() {
   Future<void> show(WidgetTester t, Finder f) async {
     unawaited(Scrollable.ensureVisible(t.element(f), alignment: 0.5));
     await settle(t);
+  }
+
+  // 1.0.30: علامة «جديد» أعلى يمين الصورة في الأساسي وكل الأشكال، بدون تداخل مع المفضلة وأزرار الشريط
+  for (var style = 0; style < ProductDesigns.count; style++) {
+    testWidgets('علامة «جديد» على صورة صفحة المنتج، الشكل $style', (t) async {
+      addTearDown(() {
+        CardDesigns.newest.value = null;
+        CardDesigns.best.value = {};
+      });
+      CardDesigns.best.value = {7};
+      ProductDesigns.style.value = style;
+      final badge = find.byWidgetPredicate((w) => w is NewBadge && w.big);
+      for (final size in const [Size(320, 568), Size(393, 852), Size(852, 393), Size(834, 1194), Size(1376, 1032)]) {
+        for (final (night, en, scale) in [(false, false, 1.0), (true, true, 1.0), (true, false, 1.6)]) {
+          AppColors.dark = night;
+          L.en = en;
+          CardDesigns.newest.value = {7};
+          await open(
+            t,
+            _rich({
+              'images': ['', ''],
+            }),
+            size: size,
+            scale: scale,
+          );
+          final why = '$style $size night=$night en=$en $scale';
+          // الأساسي بالإنجليزي على 320: صف قديم أعرض من الشاشة بخط الاختبار، ولا علاقة له بالعلامة
+          final e = t.takeException();
+          if (style > 0) expect(e, isNull, reason: why);
+          final b = t.getRect(badge);
+          expect(b.width, greaterThan(40), reason: why);
+          final stage = t.getRect(find.byType(PageView).first);
+          expect(en ? b.left < stage.center.dx : b.right > stage.center.dx, isTrue, reason: '$why $b $stage');
+          expect(b.top - stage.top, inInclusiveRange(0, 130), reason: '$why $b $stage');
+          for (final e in find.byWidgetPredicate((w) => w is FavoriteButton || w is IconButton).evaluate()) {
+            final box = e.renderObject! as RenderBox;
+            final r = box.localToGlobal(Offset.zero) & box.size;
+            expect(b.overlaps(r.deflate(4)), isFalse, reason: '$why $b ${e.widget} $r');
+          }
+        }
+      }
+      CardDesigns.newest.value = {99};
+      CardDesigns.best.value = {};
+      await t.pump();
+      expect(t.getSize(badge), Size.zero);
+    });
   }
 
   // 1.0.21: بطاقة العلامة المختارة تظهر في كل أشكال الصفحة، و«الحالي» يترك لكل شكل شعاره الصغير

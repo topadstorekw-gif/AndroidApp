@@ -8,6 +8,7 @@ import '../core/models.dart';
 import '../core/theme.dart';
 import '../core/touch_feel.dart';
 import '../screens/product_screen.dart';
+import 'card_designs.dart';
 import 'common.dart';
 import 'product_card.dart';
 
@@ -139,7 +140,13 @@ class _DealCard extends StatelessWidget {
                   borderRadius: BorderRadius.circular(8),
                   child: ColoredBox(
                     color: Colors.white,
-                    child: NetImage(p.image, decode: NetImage.card),
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        NetImage(p.image, decode: NetImage.card),
+                        PositionedDirectional(top: 5, start: 5, child: NewBadge.of(p)),
+                      ],
+                    ),
                   ),
                 ),
               ),

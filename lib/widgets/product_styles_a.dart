@@ -191,7 +191,7 @@ Widget _row(BuildContext context, Product p, int i) => PsCard(
     children: [
       Expanded(
         flex: 40,
-        child: Align(alignment: Alignment.topCenter, child: PsPhoto(p)),
+        child: Align(alignment: Alignment.topCenter, child: PsPhoto(p, tight: true)),
       ),
       const SizedBox(width: 10),
       Expanded(
@@ -265,7 +265,7 @@ Widget _mini(BuildContext context, Product p, int i) => PsCard(
   child: Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      PsPhoto(p, radius: 8, pad: 4, fav: 26),
+      PsPhoto(p, radius: 8, pad: 4, fav: 26, tight: true),
       const SizedBox(height: 6),
       PsName(p, size: 11.5, center: true),
       const SizedBox(height: 2),

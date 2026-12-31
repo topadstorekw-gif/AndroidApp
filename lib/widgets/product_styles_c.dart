@@ -165,6 +165,7 @@ Widget _sticker(BuildContext context, Product p, int i) {
           radius: 0,
           pad: 8,
           fav: 0,
+          newTop: 31, // تحت المفضلة
           bottom: !PsStock.has(p)
               ? null
               : IgnorePointer(

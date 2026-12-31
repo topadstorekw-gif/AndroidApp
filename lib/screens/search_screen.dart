@@ -10,6 +10,7 @@ import '../core/models.dart';
 import '../core/theme.dart';
 import '../core/touch_feel.dart';
 import '../widgets/bottom_bar.dart';
+import '../widgets/card_designs.dart';
 import '../widgets/common.dart';
 import '../widgets/filter_sheet.dart';
 import '../widgets/listing_toolbar.dart';
@@ -666,19 +667,24 @@ class _ProductSuggestion extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
         child: Row(
           children: [
-            Container(
-              width: 52,
-              height: 52,
-              padding: const EdgeInsets.all(4),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: AppColors.border.withValues(alpha: 0.7)),
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(7),
-                child: NetImage(p.image, decode: NetImage.card),
-              ),
+            Stack(
+              children: [
+                Container(
+                  width: 52,
+                  height: 52,
+                  padding: const EdgeInsets.all(4),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: AppColors.border.withValues(alpha: 0.7)),
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(7),
+                    child: NetImage(p.image, decode: NetImage.card),
+                  ),
+                ),
+                PositionedDirectional(top: 3, start: 3, child: NewBadge.of(p, tight: true)),
+              ],
             ),
             const SizedBox(width: 12),
             Expanded(

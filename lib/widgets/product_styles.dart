@@ -338,7 +338,8 @@ class PsPhoto extends StatelessWidget {
     this.tint = tile,
     this.gradient,
     this.off = false,
-    this.newBadge = true,
+    this.newTop = 0,
+    this.tight = false,
     this.fav = 30,
     this.bottom,
     this.over = const [],
@@ -359,7 +360,12 @@ class PsPhoto extends StatelessWidget {
 
   /// كبسولة الخصم أول الزاوية العلوية
   final bool off;
-  final bool newBadge;
+
+  /// تنزيل علامة «جديد» إذا كانت الزاوية مشغولة
+  final double newTop;
+
+  /// صورة صغيرة: «الأكثر مبيعاً» أيقونة فقط
+  final bool tight;
 
   /// مقاس زر المفضلة في الزاوية العلوية (0 = بدون)
   final double fav;
@@ -389,7 +395,7 @@ class PsPhoto extends StatelessWidget {
               gradient: gradient,
               borderRadius: corners,
             ),
-            child: CardImage(_calm(p), radius: radius, pad: pad),
+            child: CardImage(p, radius: radius, pad: pad, badges: false),
           ),
           if (gone)
             IgnorePointer(
@@ -398,22 +404,26 @@ class PsPhoto extends StatelessWidget {
               ),
             ),
           ...over,
-          if (bottom != null || newBadge)
+          if (bottom != null)
             ValueListenableBuilder<bool>(
               valueListenable: CardDesigns.gallery,
               builder: (context, on, _) => Padding(
                 padding: EdgeInsets.fromLTRB(8, 8, 8, on && p.images.length > 1 ? 24 : 8),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (newBadge) IgnorePointer(child: CardBadge(_calm(p, fresh: true))),
-                    if (bottom != null) ...[const SizedBox(height: 4), bottom!],
-                  ],
-                ),
+                child: Align(alignment: AlignmentDirectional.bottomStart, child: bottom),
               ),
             ),
-          if (off && p.onSale) PositionedDirectional(top: 7, start: 7, child: IgnorePointer(child: PsOff.pill(p))),
+          // «آخر N قطع» سطر تحت السعر مثل الموقع، فلا تتكرر على الصورة
+          PositionedDirectional(
+            top: 7 + newTop,
+            start: 7,
+            child: NewBadge.of(p, tight: tight),
+          ),
+          if (off && p.onSale)
+            PositionedDirectional(
+              top: 7,
+              start: 7,
+              child: UnderNew(p, child: IgnorePointer(child: PsOff.pill(p))),
+            ),
           if (fav > 0)
             PositionedDirectional(
               top: 4,
@@ -424,22 +434,6 @@ class PsPhoto extends StatelessWidget {
       ),
     );
   }
-
-  /// نفس المنتج بدون شارة «آخر N قطع» على الصورة (تظهر سطراً تحت السعر مثل الموقع)؛ و[fresh] = تبقى شارة «جديد»
-  static Product _calm(Product p, {bool fresh = false}) => Product(
-    id: p.id,
-    slug: p.slug,
-    name: p.nameAr,
-    nameEn: p.nameEn,
-    price: p.price,
-    old: p.old,
-    stock: p.inStock ? 1 << 30 : 0,
-    preorder: p.preorder,
-    image: p.image,
-    images: p.images,
-    created: fresh ? p.created : '',
-    options: p.options,
-  );
 }
 
 /// الاسم: سطران، ومكانهما محجوز حتى تتساوى الأسعار بجانب بعض

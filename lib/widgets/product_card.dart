@@ -103,16 +103,20 @@ class _ProductCardState extends State<ProductCard> {
                       PositionedDirectional(
                         top: 6,
                         start: 6,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                          decoration: BoxDecoration(color: AppColors.sale, borderRadius: BorderRadius.circular(20)),
-                          child: Text(
-                            tr('خصم {0}%', ['${p.discountPercent}']),
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w700,
-                              height: 1.2,
+                        child: UnderNew(
+                          p,
+                          dy: 2,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                            decoration: BoxDecoration(color: AppColors.sale, borderRadius: BorderRadius.circular(20)),
+                            child: Text(
+                              tr('خصم {0}%', ['${p.discountPercent}']),
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w700,
+                                height: 1.2,
+                              ),
                             ),
                           ),
                         ),
@@ -471,19 +475,23 @@ class _ProductRowState extends State<ProductRow> {
                             PositionedDirectional(
                               top: 5,
                               start: 5,
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                decoration: BoxDecoration(
-                                  color: AppColors.sale,
-                                  borderRadius: BorderRadius.circular(20),
-                                ),
-                                child: Text(
-                                  tr('خصم {0}%', ['${p.discountPercent}']),
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w700,
-                                    height: 1.2,
+                              child: UnderNew(
+                                p,
+                                dy: 1,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.sale,
+                                    borderRadius: BorderRadius.circular(20),
+                                  ),
+                                  child: Text(
+                                    tr('خصم {0}%', ['${p.discountPercent}']),
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w700,
+                                      height: 1.2,
+                                    ),
                                   ),
                                 ),
                               ),

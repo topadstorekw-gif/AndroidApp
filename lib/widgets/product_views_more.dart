@@ -196,8 +196,13 @@ class _Circle extends StatelessWidget {
                     ),
                   ),
                 ),
+                PositionedDirectional(top: 0, start: 0, child: NewBadge.of(p)),
                 if (p.onSale)
-                  PositionedDirectional(top: 0, start: 0, child: IgnorePointer(child: PsOff.pill(p, size: 10.5))),
+                  PositionedDirectional(
+                    top: 0,
+                    start: 0,
+                    child: UnderNew(p, child: IgnorePointer(child: PsOff.pill(p, size: 10.5))),
+                  ),
                 PositionedDirectional(
                   bottom: 0,
                   end: 0,
@@ -389,20 +394,28 @@ class _Tile extends StatelessWidget {
       ),
     );
     final fav = FavoriteButton(product: p, size: shape == _Shape.big ? 36 : 30);
+    // الزاوية للمفضلة، فالعلامة تحتها وتحت السعر (خارج سطره حتى لا يصغر)
+    Widget marked(Widget line) => Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [line, NewBadge.of(p)],
+    );
     // المفضلة أول السطر والسعر آخره، فوق الصورة
     final top = Positioned(
       top: 0,
       left: 0,
       right: 0,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          fav,
-          const SizedBox(width: 6),
-          Expanded(
-            child: Align(alignment: AlignmentDirectional.topEnd, child: price),
-          ),
-        ],
+      child: marked(
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            fav,
+            const SizedBox(width: 6),
+            Expanded(
+              child: Align(alignment: AlignmentDirectional.topEnd, child: price),
+            ),
+          ],
+        ),
       ),
     );
     final card = PsCard(
@@ -463,7 +476,7 @@ class _Tile extends StatelessWidget {
               child: Stack(
                 children: [
                   Positioned.fill(child: photo),
-                  PositionedDirectional(top: 0, start: 0, child: fav),
+                  PositionedDirectional(top: 0, start: 0, child: marked(fav)),
                 ],
               ),
             ),
@@ -557,7 +570,13 @@ class _BandCard extends StatelessWidget {
                   child: _Shot(p, base: Colors.white, pad: const EdgeInsets.all(14)),
                 ),
               ),
-              if (p.onSale) PositionedDirectional(top: 10, start: 10, child: IgnorePointer(child: PsOff.pill(p))),
+              PositionedDirectional(top: 10, start: 10, child: NewBadge.of(p)),
+              if (p.onSale)
+                PositionedDirectional(
+                  top: 10,
+                  start: 10,
+                  child: UnderNew(p, child: IgnorePointer(child: PsOff.pill(p))),
+                ),
               PositionedDirectional(top: 6, end: 6, child: FavoriteButton(product: p, size: 34)),
               Positioned(
                 left: 8,

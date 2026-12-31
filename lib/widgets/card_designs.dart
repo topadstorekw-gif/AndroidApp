@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -56,6 +57,37 @@ class CardDesigns {
     if (v == lowStock.value) return;
     lowStock.value = v;
     SharedPreferences.getInstance().then((p) => p.setInt(_lowKey, v)).catchError((_) => false);
+  }
+
+  /// علامة «جديد»: أرقام آخر 15 منتجاً أُضيف للمتجر (settings/public.new_products، نفسها في الموقع).
+  /// null = متجر أقدم لا يرسلها، فتظهر لمدة 14 يوماً من إضافة المنتج. تُحفظ في الجهاز حتى تظهر من أول فتح.
+  static final newest = ValueNotifier<Set<int>?>(null);
+  static const _newKey = 'new_products_v1';
+
+  /// علامة «الأكثر مبيعاً»: أكثر 10 منتجات بيعاً آخر 6 أشهر (settings/public.best_products، نفسها في الموقع)
+  static final best = ValueNotifier<Set<int>>(const {});
+  static const _bestKey = 'best_products_v1';
+
+  static Future<void> loadBadges() async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      final n = p.getStringList(_newKey), b = p.getStringList(_bestKey);
+      if (n != null) newest.value = n.map(int.parse).toSet();
+      if (b != null) best.value = b.map(int.parse).toSet();
+    } catch (_) {}
+  }
+
+  static void setNewest(Object? ids) => _setIds(ids, newest, _newKey);
+  static void setBest(Object? ids) => _setIds(ids, best, _bestKey);
+
+  static void _setIds(Object? ids, ValueNotifier<Set<int>?> to, String key) {
+    if (ids is! List) return;
+    final v = ids.map(toI).toSet();
+    if (setEquals(to.value, v)) return;
+    to.value = v;
+    SharedPreferences.getInstance()
+        .then((p) => p.setStringList(key, [for (final i in v) '$i']))
+        .catchError((_) => false);
   }
 
   /// تقليب صور المنتج داخل البطاقة بالسحب (لوحة التحكم ← التطبيق: تحكم وإحصاءات، settings/public.app.card_gallery).
@@ -125,7 +157,108 @@ bool _isNew(String created) {
   return d != null && DateTime.now().difference(d).inDays < 14;
 }
 
-/// شارة «آخر N قطع» أو «جديد» على صورة المنتج
+/// علامتا «جديد» (أخضر) و«الأكثر مبيعاً» (برتقالي) أعلى يمين صورة المنتج، في كل البطاقات وداخل صفحة المنتج.
+/// المنتج الذي له الاثنتان تظهران فوق بعض. نفس شكلهما في الموقع `.nw-b`
+class NewBadge extends StatelessWidget {
+  const NewBadge(this.id, {super.key, this.created = '', this.big = false, this.tight = false});
+  NewBadge.of(Product p, {super.key, this.tight = false}) : id = p.id, created = p.created, big = false;
+
+  final int id;
+  final String created;
+
+  /// داخل صفحة المنتج
+  final bool big;
+
+  /// صورة صغيرة لا تتسع لعبارة «الأكثر مبيعاً»: أيقونة النار فقط
+  final bool tight;
+
+  static final changes = Listenable.merge([CardDesigns.newest, CardDesigns.best]);
+  static bool isNew(int id, String created) => CardDesigns.newest.value?.contains(id) ?? _isNew(created);
+  static bool isBest(int id) => CardDesigns.best.value.contains(id);
+  static int count(int id, String created) => (isNew(id, created) ? 1 : 0) + (isBest(id) ? 1 : 0);
+
+  static const _gap = 3.0;
+
+  /// ارتفاع العلامة الواحدة مع المسافة تحتها (لا تكبر مع خط الجهاز حتى لا تغطي المفضلة)
+  static const height = 16 + _gap;
+
+  Widget _pill(String text, IconData icon, Color bg, {bool iconOnly = false}) => Container(
+    padding: iconOnly
+        ? const EdgeInsets.symmetric(horizontal: 5, vertical: 2)
+        : big
+        ? const EdgeInsetsDirectional.fromSTEB(8, 3, 10, 3)
+        : const EdgeInsetsDirectional.fromSTEB(5, 2, 7, 2),
+    decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(20)),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: big ? 14 : (iconOnly ? 12 : 11), color: Colors.white, semanticLabel: iconOnly ? text : null),
+        if (!iconOnly) ...[
+          SizedBox(width: big ? 4 : 2),
+          Text(
+            text,
+            textScaler: TextScaler.noScaling,
+            maxLines: 1,
+            style: TextStyle(color: Colors.white, fontSize: big ? 12.5 : 10, fontWeight: FontWeight.w800, height: 1.2),
+          ),
+        ],
+      ],
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: changes,
+    builder: (context, _) {
+      final n = isNew(id, created), b = isBest(id);
+      if (!n && !b) return const SizedBox.shrink();
+      return IgnorePointer(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (n) _pill(tr('جديد'), Icons.auto_awesome_rounded, const Color(0xFF067D62)),
+            if (n && b) SizedBox(height: big ? 5 : _gap),
+            if (b)
+              _pill(
+                L.en ? 'Best seller' : tr('الأكثر مبيعاً'),
+                Icons.local_fire_department_rounded,
+                const Color(0xFFD95300),
+                iconOnly: tight,
+              ),
+          ],
+        ),
+      );
+    },
+  );
+}
+
+/// ما كان مكانه أعلى يمين الصورة (الخصم) ينزل تحت علامتي «جديد» و«الأكثر مبيعاً»
+class UnderNew extends StatelessWidget {
+  const UnderNew(this.p, {super.key, this.dy = 0, required this.child});
+  final Product p;
+
+  /// فرق مكان العلامة عن مكان [child]
+  final double dy;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: NewBadge.changes,
+    child: child,
+    builder: (context, child) {
+      final n = NewBadge.count(p.id, p.created);
+      return n == 0
+          ? child!
+          : Padding(
+              padding: EdgeInsets.only(top: n * NewBadge.height + dy),
+              child: child,
+            );
+    },
+  );
+}
+
+/// شارة «آخر N قطع» أسفل صورة المنتج
 class CardBadge extends StatelessWidget {
   const CardBadge(this.p, {super.key});
   final Product p;
@@ -144,10 +277,6 @@ class CardBadge extends StatelessWidget {
       text = p.stock == 1 ? tr('آخر قطعة') : tr('آخر {0} قطع', ['${p.stock}']);
       bg = const Color(0xFFE77600);
       icon = Icons.local_fire_department_rounded;
-    } else if (_isNew(p.created)) {
-      text = tr('جديد');
-      bg = const Color(0xFF067D62);
-      icon = Icons.auto_awesome_rounded;
     } else {
       return const SizedBox.shrink();
     }
@@ -171,7 +300,18 @@ class CardBadge extends StatelessWidget {
 
 /// صورة المنتج في البطاقة: على أبيض (حتى في الليلي)، مع الشارة وحركة Hero لصفحة المنتج
 class CardImage extends StatelessWidget {
-  const CardImage(this.p, {super.key, this.radius = 12, this.pad = 8, this.border, this.decode = NetImage.card});
+  const CardImage(
+    this.p, {
+    super.key,
+    this.radius = 12,
+    this.pad = 8,
+    this.border,
+    this.decode = NetImage.card,
+    this.badges = true,
+  });
+
+  /// العلامات على الصورة: «جديد» فوق و«آخر N قطع» تحت
+  final bool badges;
 
   final Product p;
   final double radius;
@@ -195,7 +335,7 @@ class CardImage extends StatelessWidget {
                   border: border,
                 ),
                 clipBehavior: Clip.antiAlias,
-                child: CardGallery(p, pad: pad, decode: decode, key: ValueKey(p.id)),
+                child: CardGallery(p, pad: pad, decode: decode, badges: badges, key: ValueKey(p.id)),
               )
             : _single(context),
       );
@@ -215,7 +355,10 @@ class CardImage extends StatelessWidget {
         fit: StackFit.expand,
         children: [
           img,
-          PositionedDirectional(bottom: 0, start: 0, child: CardBadge(p)),
+          if (badges) ...[
+            PositionedDirectional(top: 0, start: 0, child: NewBadge.of(p)),
+            PositionedDirectional(bottom: 0, start: 0, child: CardBadge(p)),
+          ],
         ],
       ),
     );
@@ -321,7 +464,7 @@ class _D1 extends StatelessWidget {
                     PositionedDirectional(
                       top: 6,
                       start: 6,
-                      child: _pill('-${p.discountPercent}%', const Color(0xFFE11D48)),
+                      child: UnderNew(p, dy: 4, child: _pill('-${p.discountPercent}%', const Color(0xFFE11D48))),
                     ),
                   PositionedDirectional(top: 2, end: 2, child: FavoriteButton(product: p, size: 30)),
                 ],
@@ -484,7 +627,11 @@ class _D3 extends StatelessWidget {
                     PositionedDirectional(
                       top: 8,
                       start: 8,
-                      child: _pill(tr('خصم {0}%', ['${p.discountPercent}']), const Color(0xFFFF7A00)),
+                      child: UnderNew(
+                        p,
+                        dy: 2,
+                        child: _pill(tr('خصم {0}%', ['${p.discountPercent}']), const Color(0xFFFF7A00)),
+                      ),
                     ),
                   PositionedDirectional(top: 4, end: 4, child: FavoriteButton(product: p, size: 30)),
                   PositionedDirectional(
@@ -574,18 +721,22 @@ class _D4 extends StatelessWidget {
                     PositionedDirectional(
                       top: -2,
                       start: -2,
-                      child: Container(
-                        width: 44,
-                        height: 44,
-                        decoration: const BoxDecoration(
-                          color: Color(0xFFFFC107),
-                          shape: BoxShape.circle,
-                          boxShadow: [BoxShadow(color: Color(0x33000000), blurRadius: 6, offset: Offset(0, 2))],
-                        ),
-                        alignment: Alignment.center,
-                        child: Text(
-                          '-${p.discountPercent}%',
-                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: _ink),
+                      child: UnderNew(
+                        p,
+                        dy: 12,
+                        child: Container(
+                          width: 44,
+                          height: 44,
+                          decoration: const BoxDecoration(
+                            color: Color(0xFFFFC107),
+                            shape: BoxShape.circle,
+                            boxShadow: [BoxShadow(color: Color(0x33000000), blurRadius: 6, offset: Offset(0, 2))],
+                          ),
+                          alignment: Alignment.center,
+                          child: Text(
+                            '-${p.discountPercent}%',
+                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: _ink),
+                          ),
                         ),
                       ),
                     ),
@@ -657,7 +808,7 @@ class _D5 extends StatelessWidget {
                 PositionedDirectional(
                   top: 8,
                   start: 8,
-                  child: _pill(tr('خصم {0}%', ['${p.discountPercent}']), AppColors.sale),
+                  child: UnderNew(p, dy: 4, child: _pill(tr('خصم {0}%', ['${p.discountPercent}']), AppColors.sale)),
                 ),
               PositionedDirectional(top: 4, end: 4, child: FavoriteButton(product: p, size: 30)),
               if (p.canBuy)
@@ -730,7 +881,7 @@ class _D6 extends StatelessWidget {
                     PositionedDirectional(
                       top: 6,
                       start: 6,
-                      child: _pill(tr('خصم {0}%', ['${p.discountPercent}']), AppColors.sale),
+                      child: UnderNew(p, dy: 2, child: _pill(tr('خصم {0}%', ['${p.discountPercent}']), AppColors.sale)),
                     ),
                   PositionedDirectional(top: 2, end: 2, child: FavoriteButton(product: p, size: 30)),
                 ],
@@ -826,7 +977,6 @@ class _D7 extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Material(
     color: AppColors.card,
-    borderRadius: BorderRadius.circular(20),
     clipBehavior: Clip.antiAlias,
     shape: RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(20),
@@ -838,7 +988,11 @@ class _D7 extends StatelessWidget {
         children: [
           Positioned(top: 6, left: 6, right: 6, bottom: 64, child: _pic(p, radius: 16, pad: 10)),
           if (p.onSale)
-            PositionedDirectional(top: 12, start: 12, child: _pill('-${p.discountPercent}%', const Color(0xFFFF6A00))),
+            PositionedDirectional(
+              top: 12,
+              start: 12,
+              child: UnderNew(p, dy: 4, child: _pill('-${p.discountPercent}%', const Color(0xFFFF6A00))),
+            ),
           PositionedDirectional(top: 8, end: 8, child: FavoriteButton(product: p, size: 30)),
           Positioned(
             left: 6,
@@ -916,18 +1070,22 @@ class _D8 extends StatelessWidget {
                       PositionedDirectional(
                         top: 0,
                         start: 0,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                          decoration: const BoxDecoration(
-                            gradient: LinearGradient(colors: [Color(0xFFFF8A00), Color(0xFFFF5722)]),
-                            borderRadius: BorderRadiusDirectional.only(
-                              topStart: Radius.circular(12),
-                              bottomEnd: Radius.circular(12),
+                        child: UnderNew(
+                          p,
+                          dy: 8,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                            decoration: const BoxDecoration(
+                              gradient: LinearGradient(colors: [Color(0xFFFF8A00), Color(0xFFFF5722)]),
+                              borderRadius: BorderRadiusDirectional.only(
+                                topStart: Radius.circular(12),
+                                bottomEnd: Radius.circular(12),
+                              ),
                             ),
-                          ),
-                          child: Text(
-                            '-${p.discountPercent}%',
-                            style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800),
+                            child: Text(
+                              '-${p.discountPercent}%',
+                              style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800),
+                            ),
                           ),
                         ),
                       ),
@@ -1012,7 +1170,12 @@ class _D9 extends StatelessWidget {
               child: Stack(
                 children: [
                   Positioned.fill(child: _pic(p, radius: 16, pad: 10)),
-                  if (p.onSale) PositionedDirectional(top: 6, start: 6, child: _pill('-${p.discountPercent}%', _ink)),
+                  if (p.onSale)
+                    PositionedDirectional(
+                      top: 6,
+                      start: 6,
+                      child: UnderNew(p, dy: 4, child: _pill('-${p.discountPercent}%', _ink)),
+                    ),
                   PositionedDirectional(top: 2, end: 2, child: FavoriteButton(product: p, size: 30)),
                 ],
               ),
@@ -1073,15 +1236,19 @@ class _D10 extends StatelessWidget {
                   PositionedDirectional(
                     top: 16,
                     start: 0,
-                    child: Container(
-                      padding: const EdgeInsets.fromLTRB(8, 4, 10, 4),
-                      decoration: const BoxDecoration(
-                        color: Color(0xFFE11D48),
-                        borderRadius: BorderRadiusDirectional.horizontal(end: Radius.circular(20)),
-                      ),
-                      child: Text(
-                        tr('خصم {0}%', ['${p.discountPercent}']),
-                        style: const TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w800),
+                    child: UnderNew(
+                      p,
+                      dy: 0,
+                      child: Container(
+                        padding: const EdgeInsets.fromLTRB(8, 4, 10, 4),
+                        decoration: const BoxDecoration(
+                          color: Color(0xFFE11D48),
+                          borderRadius: BorderRadiusDirectional.horizontal(end: Radius.circular(20)),
+                        ),
+                        child: Text(
+                          tr('خصم {0}%', ['${p.discountPercent}']),
+                          style: const TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w800),
+                        ),
                       ),
                     ),
                   ),
@@ -1184,11 +1351,15 @@ class _D11 extends StatelessWidget {
                     PositionedDirectional(
                       top: 6,
                       start: 6,
-                      child: _pill(
-                        tr('وفّر {0}', [kwd(p.old! - p.price)]),
-                        AppColors.dark ? const Color(0xFF134E3F) : const Color(0xFFDDF5EA),
-                        fg: AppColors.dark ? const Color(0xFF6EE7B7) : const Color(0xFF067D62),
-                        size: 10,
+                      child: UnderNew(
+                        p,
+                        dy: 2,
+                        child: _pill(
+                          tr('وفّر {0}', [kwd(p.old! - p.price)]),
+                          AppColors.dark ? const Color(0xFF134E3F) : const Color(0xFFDDF5EA),
+                          fg: AppColors.dark ? const Color(0xFF6EE7B7) : const Color(0xFF067D62),
+                          size: 10,
+                        ),
                       ),
                     ),
                   PositionedDirectional(top: 0, end: 0, child: FavoriteButton(product: p, size: 28)),
@@ -1271,7 +1442,11 @@ class _D12 extends StatelessWidget {
                     PositionedDirectional(
                       top: 7,
                       start: 7,
-                      child: _pill('-${p.discountPercent}%', Colors.white, fg: const Color(0xFFE11D48)),
+                      child: UnderNew(
+                        p,
+                        dy: 3,
+                        child: _pill('-${p.discountPercent}%', Colors.white, fg: const Color(0xFFE11D48)),
+                      ),
                     ),
                   PositionedDirectional(top: 3, end: 3, child: FavoriteButton(product: p, size: 30)),
                   Positioned(
@@ -1328,7 +1503,9 @@ class _D12 extends StatelessWidget {
 /// تقليب صور المنتج داخل البطاقة (0.11.58، الشكل 1 «نقاط صفراء» الذي اعتمده المالك):
 /// السحب يمين/يسار بين صور المنتج، والضغط يفتح المنتج كالعادة؛ نقاط صغيرة على كبسولة بيضاء أسفل الصورة والحالية خط أصفر أطول.
 class CardGallery extends StatefulWidget {
-  const CardGallery(this.p, {super.key, this.pad = 8, this.decode = NetImage.card});
+  const CardGallery(this.p, {super.key, this.pad = 8, this.decode = NetImage.card, this.badges = true});
+
+  final bool badges;
 
   final Product p;
   final double pad;
@@ -1421,7 +1598,10 @@ class _CardGalleryState extends State<CardGallery> {
       fit: StackFit.expand,
       children: [
         pages,
-        PositionedDirectional(bottom: 22, start: widget.pad, child: CardBadge(widget.p)),
+        if (widget.badges) ...[
+          PositionedDirectional(top: widget.pad, start: widget.pad, child: NewBadge.of(widget.p)),
+          PositionedDirectional(bottom: 22, start: widget.pad, child: CardBadge(widget.p)),
+        ],
         Positioned(
           left: 0,
           right: 0,

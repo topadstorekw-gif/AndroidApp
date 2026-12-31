@@ -9,6 +9,7 @@ import '../core/models.dart';
 import '../core/theme.dart';
 import '../core/touch_feel.dart';
 import '../screens/product_screen.dart';
+import 'card_designs.dart';
 import 'common.dart';
 
 const _ink = Color(0xFF131921);
@@ -494,6 +495,7 @@ class _HeroCardState extends State<_HeroCard> {
                           ),
                         ),
                       ),
+                      PositionedDirectional(top: 12, end: 12, child: NewBadge.of(p)),
                       PositionedDirectional(
                         start: 0,
                         top: 0,

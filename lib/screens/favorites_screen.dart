@@ -111,6 +111,7 @@ class _AcFav extends StatelessWidget {
               decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
               child: NetImage(p.image, decode: NetImage.card),
             ),
+            PositionedDirectional(top: 7, start: 7, child: NewBadge.of(p)),
             PositionedDirectional(top: 0, end: 0, child: FavoriteButton(product: p)),
           ],
         ),

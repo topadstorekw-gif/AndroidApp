@@ -250,7 +250,12 @@ class _Header extends StatelessWidget {
       ],
     );
     // الصورة بخلفية بيضاء تظهر بطاقة بزوايا ناعمة، والشفافة كما هي
-    final image = ClipRRect(borderRadius: BorderRadius.circular(16), child: NetImage(main.image));
+    final image = Stack(
+      children: [
+        ClipRRect(borderRadius: BorderRadius.circular(16), child: NetImage(main.image)),
+        PositionedDirectional(top: 7, start: 7, child: NewBadge.of(main)),
+      ],
+    );
     return Semantics(
       button: true,
       label: main.name,
@@ -373,7 +378,12 @@ class _Item extends StatelessWidget {
           padding: const EdgeInsetsDirectional.fromSTEB(10, 8, 6, 8),
           child: Row(
             children: [
-              _pic(p, size: 62),
+              Stack(
+                children: [
+                  _pic(p, size: 62),
+                  PositionedDirectional(top: 3, start: 3, child: NewBadge.of(p, tight: true)),
+                ],
+              ),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
@@ -415,7 +425,16 @@ class _ItemCard extends StatelessWidget {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  SizedBox(height: 128, width: double.infinity, child: _pic(p, pad: 6)),
+                  SizedBox(
+                    height: 128,
+                    width: double.infinity,
+                    child: Stack(
+                      children: [
+                        Positioned.fill(child: _pic(p, pad: 6)),
+                        PositionedDirectional(top: 7, start: 7, child: NewBadge.of(p)),
+                      ],
+                    ),
+                  ),
                   const SizedBox(height: 10),
                   _Name(p),
                 ],

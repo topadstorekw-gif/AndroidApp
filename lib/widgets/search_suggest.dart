@@ -195,7 +195,7 @@ class SearchSuggestions extends StatelessWidget {
                             child: Stack(
                               children: [
                                 Positioned.fill(child: _ImageBox(p, radius: 12)),
-                                PositionedDirectional(top: 6, start: 6, child: _Stock(p)),
+                                PositionedDirectional(top: 6, start: 6, child: UnderNew(p, child: _Stock(p))),
                               ],
                             ),
                           ),
@@ -490,7 +490,11 @@ class SearchSuggestions extends StatelessWidget {
                                     child: Stack(
                                       children: [
                                         Positioned.fill(child: _ImageBox(p, radius: 14)),
-                                        PositionedDirectional(top: 5, start: 5, child: _StockSolid(p)),
+                                        PositionedDirectional(
+                                          top: 5,
+                                          start: 5,
+                                          child: UnderNew(p, dy: 1, child: _StockSolid(p)),
+                                        ),
                                       ],
                                     ),
                                   ),
@@ -530,7 +534,11 @@ class SearchSuggestions extends StatelessWidget {
                                         clipBehavior: Clip.none,
                                         children: [
                                           Positioned.fill(child: _ImageBox(p, radius: 16)),
-                                          PositionedDirectional(top: 7, start: 7, child: _StockSolid(p)),
+                                          PositionedDirectional(
+                                            top: 7,
+                                            start: 7,
+                                            child: UnderNew(p, child: _StockSolid(p)),
+                                          ),
                                           PositionedDirectional(bottom: -16, end: 6, child: _AddCircle(p, label: true)),
                                         ],
                                       ),
@@ -705,7 +713,15 @@ class _ImageBox extends StatelessWidget {
   final double radius;
   final bool border;
   @override
-  Widget build(BuildContext context) => Container(
+  Widget build(BuildContext context) => Stack(
+    fit: size == null ? StackFit.expand : StackFit.loose,
+    children: [
+      _box(),
+      PositionedDirectional(top: 6, start: 6, child: NewBadge.of(p)),
+    ],
+  );
+
+  Widget _box() => Container(
     width: size,
     height: size,
     padding: const EdgeInsets.all(6),

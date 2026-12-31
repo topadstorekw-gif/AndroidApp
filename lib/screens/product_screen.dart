@@ -640,6 +640,7 @@ class _ProductScreenState extends State<ProductScreen> with SingleTickerProvider
                       );
                     },
                   ),
+                  PositionedDirectional(top: 14, start: 14, child: NewBadge(p.id, big: true)),
                   PositionedDirectional(top: 12, end: 12, child: FavoriteButton(product: p.toProduct(), size: 42)),
                   if (images.length > 1)
                     PositionedDirectional(
@@ -745,7 +746,15 @@ class _ProductScreenState extends State<ProductScreen> with SingleTickerProvider
           color: Colors.white,
           child: AspectRatio(
             aspectRatio: 1,
-            child: Padding(padding: const EdgeInsets.all(10), child: img),
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: Padding(padding: const EdgeInsets.all(10), child: img),
+                ),
+                if (ProductDesigns.style.value == 0)
+                  PositionedDirectional(top: 14, start: 14, child: NewBadge(pv.id, created: pv.created, big: true)),
+              ],
+            ),
           ),
         ),
         Padding(

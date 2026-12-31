@@ -7,6 +7,7 @@ import '../core/theme.dart';
 import '../core/touch_feel.dart';
 import '../screens/listing_screen.dart';
 import '../screens/product_screen.dart';
+import 'card_designs.dart';
 import 'common.dart';
 
 /// شكل بطاقة العلامة في صفحة المنتج (الشكل الأساسي للصفحة)، من لوحة التحكم ← التطبيق: تحكم وإحصاءات
@@ -478,7 +479,13 @@ class _StripItemState extends State<_StripItem> {
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(color: AppColors.border),
                   ),
-                  child: NetImage(p.image, decode: NetImage.card),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      NetImage(p.image, decode: NetImage.card),
+                      PositionedDirectional(top: 0, start: 0, child: NewBadge.of(p)),
+                    ],
+                  ),
                 ),
                 const SizedBox(height: 6),
                 Text(

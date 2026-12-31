@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/models.dart';
 import '../core/theme.dart';
+import 'card_designs.dart';
 import 'product_styles.dart';
 
 /// أشكال بطاقات المنتجات، المجموعة B: صورة دائرية، شريط كحلي، رف، بولارويد، الزر على الصورة، برتقالي، كحلي
@@ -57,7 +58,12 @@ Widget _circle(BuildContext context, Product p, int i) => PsCard(
               ),
             ),
             // الخصم فوق إطار الدائرة
-            if (p.onSale) PositionedDirectional(top: 6, start: 2, child: IgnorePointer(child: PsOff.pill(p))),
+            if (p.onSale)
+              PositionedDirectional(
+                top: 6,
+                start: 2,
+                child: UnderNew(p, dy: 1, child: IgnorePointer(child: PsOff.pill(p))),
+              ),
           ],
         ),
       ),

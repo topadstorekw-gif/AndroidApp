@@ -43,6 +43,8 @@ void applyStoreLook(Map<String, dynamic> s) {
   if (app.containsKey('suggest_style')) SuggestDesigns.set(toI(app['suggest_style'])); // اقتراحات البحث
   if (app.containsKey('ship_bar')) ShipBar.set(app['ship_bar'] != false); // شريط الشحن أعلى الرئيسية
   // «آخر قطعة / آخر N قطع»: تظهر فقط إذا كانت شغّالة في إعدادات المتجر
+  if (s.containsKey('new_products')) CardDesigns.setNewest(s['new_products']); // علامة «جديد» على صور آخر المنتجات
+  if (s.containsKey('best_products')) CardDesigns.setBest(s['best_products']); // و«الأكثر مبيعاً»
   if (s.containsKey('low_stock')) CardDesigns.setLowStock(s['low_stock'] == true, toI(s['low_stock_max']));
 }
 

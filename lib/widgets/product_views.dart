@@ -158,8 +158,13 @@ class _BigPhoto extends StatelessWidget {
         PositionedDirectional(
           top: 8,
           start: 8,
-          child: _pill(tr('خصم {0}%', ['${p.discountPercent}']), const Color(0xFFCC0C39)),
+          child: UnderNew(
+            p,
+            dy: gallery ? 4 : 0,
+            child: _pill(tr('خصم {0}%', ['${p.discountPercent}']), const Color(0xFFCC0C39)),
+          ),
         ),
+      if (!gallery) PositionedDirectional(top: 8, start: 8, child: NewBadge.of(p)), // CardImage يعرضها بنفسه
       if (p.isPreorder)
         PositionedDirectional(bottom: 8, start: 8, child: _pill(tr('حجز مسبق'), const Color(0xFFB26A00)))
       else if (!p.inStock)
@@ -486,6 +491,7 @@ class _RankedRow extends StatelessWidget {
                     border: AppColors.dark ? null : Border.all(color: const Color(0xFFECEEF0)),
                   ),
                 ),
+                PositionedDirectional(top: 3, start: 3, child: NewBadge.of(p, tight: true)),
                 PositionedDirectional(top: 2, end: 2, child: FavoriteButton(product: p, size: 28)),
               ],
             ),
