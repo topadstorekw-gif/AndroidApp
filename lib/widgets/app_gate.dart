@@ -11,6 +11,7 @@ import '../core/models.dart';
 import '../core/push.dart';
 import '../core/store_settings.dart';
 import '../core/theme.dart';
+import 'auth_designs.dart';
 import 'brand_card.dart';
 import 'card_designs.dart';
 import '../screens/categories_designs.dart';
@@ -33,6 +34,7 @@ void applyStoreLook(Map<String, dynamic> s) {
   if (app.containsKey('nav_style')) NavDesigns.set(toI(app['nav_style']));
   if (app.containsKey('product_style')) ProductDesigns.set(toI(app['product_style'])); // شكل صفحة المنتج
   if (app.containsKey('brand_style')) BrandDesigns.set(toI(app['brand_style'])); // بطاقة العلامة في صفحة المنتج
+  if (app.containsKey('auth_style')) AuthDesigns.set(toI(app['auth_style'])); // صفحة تسجيل الدخول
   if (app.containsKey('cats_style')) CategoryDesigns.set(toI(app['cats_style']));
   if (app.containsKey('bar_style')) ToolbarDesigns.set(toI(app['bar_style'])); // شريط البحث في الأقسام
   if (app.containsKey('suggest_style')) SuggestDesigns.set(toI(app['suggest_style'])); // اقتراحات البحث

@@ -10,6 +10,7 @@ import '../core/links.dart';
 import '../core/models.dart';
 import '../core/store_settings.dart';
 import '../core/theme.dart';
+import '../widgets/auth_designs.dart';
 import '../widgets/common.dart';
 import '../widgets/forgot_sheet.dart';
 import '../widgets/forms.dart';
@@ -35,6 +36,71 @@ class AuthScreen extends StatefulWidget {
 class _AuthScreenState extends State<AuthScreen> {
   late bool _register = widget.startWithRegister;
 
+  /// الشكل من لوحة التحكم، ويثبت طول ما الصفحة مفتوحة (0 = الحالي)
+  final _design = AuthDesigns.style.value;
+
+  /// الشكل 4: رقم السؤال. الشكل 7: 0 اختيار الطريقة، 1 الخانات
+  int _step = 0;
+
+  void _switch(bool register) => setState(() {
+    _register = register;
+    _step = 0;
+  });
+
+  void _goStep(int v) => setState(() => _step = v);
+
+  Widget _formOf() => _register
+      ? _RegisterForm(
+          key: ValueKey('reg${_waRegister?.phone ?? ''}'),
+          design: _design,
+          step: _step,
+          onStep: _goStep,
+          onSwitch: _switch,
+          prefill: _waRegister,
+          onVerify: (email) => setState(() {
+            _verifyEmail = email;
+            _justRegistered = true;
+          }),
+        )
+      : _LoginForm(
+          key: const ValueKey('login'),
+          design: _design,
+          step: _step,
+          onStep: _goStep,
+          onSwitch: _switch,
+          onUnverified: (email) => setState(() {
+            _verifyEmail = email;
+            _justRegistered = false;
+          }),
+          onRegister: (phone, country, message) => setState(() {
+            _waRegister = (phone: phone, country: country, message: message);
+            _register = true;
+            _step = 0;
+          }),
+        );
+
+  /// الأشكال 1 و2 و4 و6 و7 و12 و15 و16 (تفعيل الحساب بالشكل الحالي دائماً)
+  Widget _designed() {
+    void back() => _step > 0 ? _goStep(_step - 1) : Navigator.pop(context, false);
+    return PopScope(
+      canPop: _step == 0,
+      onPopInvokedWithResult: (done, _) {
+        if (!done) back();
+      },
+      child: Scaffold(
+        body: AuthShell(
+          design: _design,
+          register: _register,
+          step: _step,
+          steps: _register ? 5 : 2,
+          onClose: back,
+          onSwitch: _switch,
+          child: _formOf(),
+        ),
+      ),
+    );
+  }
+
   /// بعد إنشاء حساب يحتاج تفعيل، أو محاولة دخول بحساب غير مفعّل
   String? _verifyEmail;
   bool _justRegistered = false;
@@ -44,6 +110,7 @@ class _AuthScreenState extends State<AuthScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (_design != 0 && _verifyEmail == null) return _designed();
     return Scaffold(
       backgroundColor: AppColors.card,
       appBar: AppBar(
@@ -68,34 +135,13 @@ class _AuthScreenState extends State<AuthScreen> {
                 onBack: () => setState(() {
                   _verifyEmail = null;
                   _register = false;
+                  _step = 0;
                 }),
               )
             else ...[
-              _Toggle(register: _register, onChanged: (v) => setState(() => _register = v)),
+              _Toggle(register: _register, onChanged: _switch),
               const SizedBox(height: 20),
-              AnimatedSwitcher(
-                duration: const Duration(milliseconds: 200),
-                child: _register
-                    ? _RegisterForm(
-                        key: ValueKey('reg${_waRegister?.phone ?? ''}'),
-                        prefill: _waRegister,
-                        onVerify: (email) => setState(() {
-                          _verifyEmail = email;
-                          _justRegistered = true;
-                        }),
-                      )
-                    : _LoginForm(
-                        key: const ValueKey('login'),
-                        onUnverified: (email) => setState(() {
-                          _verifyEmail = email;
-                          _justRegistered = false;
-                        }),
-                        onRegister: (phone, country, message) => setState(() {
-                          _waRegister = (phone: phone, country: country, message: message);
-                          _register = true;
-                        }),
-                      ),
-              ),
+              AnimatedSwitcher(duration: const Duration(milliseconds: 200), child: _formOf()),
             ],
           ],
         ),
@@ -149,7 +195,20 @@ class _Toggle extends StatelessWidget {
 }
 
 class _LoginForm extends StatefulWidget {
-  const _LoginForm({super.key, required this.onUnverified, required this.onRegister});
+  const _LoginForm({
+    super.key,
+    required this.onUnverified,
+    required this.onRegister,
+    required this.design,
+    required this.step,
+    required this.onStep,
+    required this.onSwitch,
+  });
+
+  final int design;
+  final int step;
+  final ValueChanged<int> onStep;
+  final ValueChanged<bool> onSwitch;
 
   final ValueChanged<String> onUnverified;
   final void Function(String phone, String country, String message) onRegister;
@@ -227,6 +286,13 @@ class _LoginFormState extends State<_LoginForm> {
     );
   }
 
+  /// الرجوع خطوة يمسح رسالة الخطوة اللي بعدها
+  @override
+  void didUpdateWidget(_LoginForm old) {
+    super.didUpdateWidget(old);
+    if (widget.step < old.step) _error = null;
+  }
+
   @override
   void dispose() {
     _email.dispose();
@@ -236,7 +302,13 @@ class _LoginFormState extends State<_LoginForm> {
   }
 
   Future<void> _submit() async {
+    if (_busy) return; // زر «تم» في لوحة المفاتيح والطلب شغال
     if (!(_form.currentState?.validate() ?? false)) return;
+    // «خطوة بخطوة»: البريد أو الرقم أول، ثم كلمة المرور
+    if (widget.design == 4 && widget.step == 0) {
+      setState(() => _error = _notice = null);
+      return widget.onStep(1);
+    }
     await _login(
       email: _byPhone ? null : _email.text.trim(),
       phone: _byPhone ? localPhone(_phone.text) : null,
@@ -290,7 +362,10 @@ class _LoginFormState extends State<_LoginForm> {
           _byPhone = phone != null;
           if (email != null) _email.text = email;
           if (phone != null) _phone.text = phone;
+          if (country != null) _country = country;
         });
+        // الحساب معبّأ: مباشرة على كلمة المرور
+        if (widget.design == 4 || widget.design == 7) widget.onStep(1);
       }
       setState(() {
         _busy = false;
@@ -346,8 +421,225 @@ class _LoginFormState extends State<_LoginForm> {
     });
   }
 
+  /// نموذج الدخول بأشكال لوحة التحكم (AuthDesigns): نفس الخانات والأزرار والفحص، والشكل فقط يختلف
+  Widget _designed(BuildContext context) {
+    final d = widget.design, p = AuthPal(d);
+    if (d == 7 && widget.step == 0) return _chooser(p);
+    final steps = d == 4, first = widget.step == 0;
+    final numbered = d == 12;
+    final id = _byPhone
+        ? AuthField(
+            key: const ValueKey('tel'),
+            pal: p,
+            controller: _phone,
+            label: numbered ? tr('اكتب رقم جوالك') : tr('رقم الجوال'),
+            hint: countryOf(_country).hint,
+            icon: Icons.smartphone_rounded,
+            keyboard: TextInputType.phone,
+            autofill: const [AutofillHints.telephoneNumberNational],
+            validator: phoneRule(_country),
+            country: _country,
+            onCountry: (v) => setState(() => _country = v),
+            number: numbered ? 1 : null,
+            showLabel: !steps,
+            onSubmit: steps ? _submit : null,
+          )
+        : AuthField(
+            key: const ValueKey('mail'),
+            pal: p,
+            controller: _email,
+            label: numbered ? tr('اكتب بريدك') : tr('البريد الإلكتروني'),
+            hint: 'name@example.com',
+            icon: Icons.mail_rounded,
+            keyboard: TextInputType.emailAddress,
+            autofill: const [AutofillHints.email],
+            validator: (v) => validEmail(v ?? '') ? null : tr('اكتب بريداً إلكترونياً صحيحاً'),
+            number: numbered ? 1 : null,
+            showLabel: !steps,
+            onSubmit: steps ? _submit : null,
+          );
+    final pass = AuthField(
+      key: const ValueKey('pass'),
+      pal: p,
+      controller: _password,
+      label: numbered ? tr('اكتب كلمة المرور') : tr('كلمة المرور'),
+      hint: tr('كلمة المرور'),
+      icon: Icons.lock_rounded,
+      secret: true,
+      autofill: const [AutofillHints.password],
+      validator: (v) => (v ?? '').isEmpty ? tr('اكتب كلمة المرور') : null,
+      number: numbered ? 2 : null,
+      showLabel: !steps,
+      focus: steps,
+      onSubmit: _submit,
+    );
+    Widget small(String label, VoidCallback tap) => AuthButton(
+      label: label,
+      height: 42,
+      size: 14,
+      bg: p.chip,
+      fg: p.text,
+      line: p.plainLine,
+      onPressed: _busy ? null : tap,
+    );
+    final way = small(_byPhone ? tr('الدخول بالبريد') : tr('الدخول برقم الجوال'), () {
+      setState(() => _byPhone = !_byPhone);
+    });
+    final forgot = small(tr('نسيت كلمة المرور؟'), _forgot);
+    final go = AuthButton(
+      label: steps && first ? tr('التالي') : tr('تسجيل الدخول'),
+      bg: p.go,
+      fg: p.onGo,
+      busy: _busy,
+      leading: numbered ? const AuthNumber(3, onButton: true) : null,
+      onPressed: _submit,
+    );
+    final pair = d == 12 || d == 15 || d == 16; // واتساب والبصمة جنب بعض
+    final others = !steps || first;
+    return AutofillGroup(
+      child: Form(
+        key: _form,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (steps)
+              AuthQuestion(
+                pal: p,
+                title: first ? (_byPhone ? tr('وش رقم جوالك؟') : tr('وش بريدك؟')) : tr('كلمة المرور'),
+                sub: first ? tr('عشان ندخلك حسابك') : null,
+                who: first
+                    ? null
+                    : (_byPhone ? '+${countryOf(_country).dial} ${localPhone(_phone.text)}' : _email.text.trim()),
+                onWho: () => widget.onStep(0),
+              ),
+            if (others) id,
+            if (!steps || !first) pass,
+            const SizedBox(height: 8),
+            if (steps)
+              first ? way : forgot
+            else
+              Row(
+                children: [
+                  Expanded(child: way),
+                  const SizedBox(width: 8),
+                  Expanded(child: forgot),
+                ],
+              ),
+            AuthNote(_notice, pal: p, success: true),
+            AuthNote(_error, pal: p),
+            const SizedBox(height: 10),
+            if (_bio != null && !pair && others)
+              Row(
+                children: [
+                  Expanded(child: go),
+                  const SizedBox(width: 10),
+                  IconButton.filled(
+                    tooltip: tr('الدخول ب{0}', [_bioLabel]),
+                    style: IconButton.styleFrom(
+                      fixedSize: const Size(50, 50),
+                      backgroundColor: p.plain,
+                      foregroundColor: p.dark ? p.icon : p.text,
+                      side: BorderSide(color: p.plainLine),
+                    ),
+                    icon: Icon(_bioIcon, size: 26),
+                    onPressed: _busy ? null : _bioLogin,
+                  ),
+                ],
+              )
+            else
+              go,
+            // 6 عنده تبويب فوق، و15 عنده القسم الأصفر تحت
+            if (others && d != 6 && d != 15) ...[const SizedBox(height: 10), _newAccount(p)],
+            if (others && (_wa || pair && _bio != null)) ...[
+              AuthOr(pal: p, text: pair ? tr('أو ادخل بـ') : tr('أو')),
+              Row(
+                children: [
+                  if (_wa)
+                    Expanded(
+                      child: AuthWhatsApp(pal: p, short: pair && _bio != null, onPressed: _busy ? null : _whatsApp),
+                    ),
+                  if (_wa && pair && _bio != null) const SizedBox(width: 9),
+                  if (pair && _bio != null) Expanded(child: _bioButton(p)),
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  IconData get _bioIcon => _bioLabel == tr('بصمة الوجه') ? Icons.face_rounded : Icons.fingerprint;
+
+  Widget _bioButton(AuthPal p) => AuthButton(
+    label: _bioLabel,
+    size: 15,
+    bg: p.plain,
+    fg: p.text,
+    line: p.plainLine,
+    leading: Icon(_bioIcon, size: 22, color: p.dark ? p.icon : p.text),
+    onPressed: _busy ? null : _bioLogin,
+  );
+
+  /// نفس زر تسجيل الدخول بلون ثاني (طلب المالك: أزرار وليس نصاً)
+  Widget _newAccount(AuthPal p) => AuthButton(
+    label: tr('افتح حساب جديد'),
+    bg: p.alt,
+    fg: p.onAlt,
+    onPressed: _busy ? null : () => widget.onSwitch(true),
+  );
+
+  /// الشكل 7: يختار طريقة الدخول أول
+  Widget _chooser(AuthPal p) {
+    void open(bool phone) {
+      setState(() => _byPhone = phone);
+      widget.onStep(1);
+    }
+
+    final phone = AuthButton(
+      label: tr('رقم الجوال'),
+      size: 15,
+      bg: p.plain,
+      fg: p.text,
+      line: p.plainLine,
+      leading: Icon(Icons.smartphone_rounded, size: 21, color: p.icon),
+      onPressed: _busy ? null : () => open(true),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        AuthNote(_error, pal: p),
+        const SizedBox(height: 12),
+        AuthButton(
+          label: tr('الدخول بالبريد'),
+          bg: p.go,
+          fg: p.onGo,
+          busy: _busy,
+          leading: Icon(Icons.mail_rounded, size: 21, color: p.onGo),
+          onPressed: () => open(false),
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(child: phone),
+            if (_wa) ...[
+              const SizedBox(width: 10),
+              Expanded(
+                child: AuthWhatsApp(pal: p, short: true, onPressed: _busy ? null : _whatsApp),
+              ),
+            ],
+          ],
+        ),
+        if (_bio != null) ...[const SizedBox(height: 10), _bioButton(p)],
+        const SizedBox(height: 10),
+        _newAccount(p),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (widget.design != 0) return _designed(context);
     return AutofillGroup(
       child: Form(
         key: _form,
@@ -436,7 +728,20 @@ class _LoginFormState extends State<_LoginForm> {
 }
 
 class _RegisterForm extends StatefulWidget {
-  const _RegisterForm({super.key, required this.onVerify, this.prefill});
+  const _RegisterForm({
+    super.key,
+    required this.onVerify,
+    required this.design,
+    required this.step,
+    required this.onStep,
+    required this.onSwitch,
+    this.prefill,
+  });
+
+  final int design;
+  final int step;
+  final ValueChanged<int> onStep;
+  final ValueChanged<bool> onSwitch;
 
   final ValueChanged<String> onVerify;
 
@@ -460,6 +765,16 @@ class _RegisterFormState extends State<_RegisterForm> {
   String? _error;
   Map<String, String> _fields = {};
 
+  /// الرجوع خطوة يمسح رسالة الخطوة اللي بعدها، إلا إذا الخطأ من المتجر هو اللي رجّعنا
+  bool _keepError = false;
+
+  @override
+  void didUpdateWidget(_RegisterForm old) {
+    super.didUpdateWidget(old);
+    if (widget.step < old.step && !_keepError) _error = null;
+    _keepError = false;
+  }
+
   @override
   void dispose() {
     for (final c in [_name, _email, _phone, _password, _password2]) {
@@ -469,8 +784,14 @@ class _RegisterFormState extends State<_RegisterForm> {
   }
 
   Future<void> _submit() async {
+    if (_busy) return; // زر «تم» في لوحة المفاتيح والطلب شغال
     setState(() => _fields = {});
     if (!(_form.currentState?.validate() ?? false)) return;
+    // «خطوة بخطوة»: سؤال سؤال حتى آخر خانة
+    if (widget.design == 4 && widget.step < 4) {
+      setState(() => _error = null);
+      return widget.onStep(widget.step + 1);
+    }
     if (!_terms) {
       setState(() => _error = tr('يجب الموافقة على الشروط والأحكام.'));
       return;
@@ -501,11 +822,213 @@ class _RegisterFormState extends State<_RegisterForm> {
         _error = e.message;
         _fields = e.fields;
       });
+      // خطأ في خانة سابقة: يرجع لها
+      final bad = _order.indexWhere(e.fields.containsKey);
+      if (widget.design == 4 && bad >= 0) {
+        _keepError = true;
+        widget.onStep(bad);
+      }
     }
   }
 
+  static const _order = ['full_name', 'email', 'phone', 'password'];
+
+  /// نموذج الحساب الجديد بأشكال لوحة التحكم (AuthDesigns)
+  Widget _designed(BuildContext context) {
+    final d = widget.design, p = AuthPal(d);
+    final steps = d == 4, last = widget.step == 4;
+    AuthField field(
+      int i,
+      TextEditingController c,
+      String label,
+      String hint,
+      IconData icon,
+      String? Function(String?) rule, {
+      TextInputType? keyboard,
+      String? autofill,
+      bool phone = false,
+    }) => AuthField(
+      key: ValueKey('r$i'),
+      pal: p,
+      controller: c,
+      label: label,
+      hint: hint,
+      icon: icon,
+      validator: rule,
+      keyboard: keyboard,
+      ltr: i > 0,
+      secret: i > 2,
+      autofill: autofill == null ? null : [autofill],
+      serverError: i < 4 ? _fields[_order[i]] : null,
+      country: phone ? _country : null,
+      onCountry: phone ? (v) => setState(() => _country = v) : null,
+      number: d == 12 ? i + 1 : null,
+      watch: i == 4 ? _password : null,
+      showLabel: !steps,
+      focus: steps && i > 0,
+      onSubmit: steps || i == 4 ? _submit : null,
+    );
+    final fields = [
+      field(
+        0,
+        _name,
+        tr('الاسم الكامل'),
+        tr('اسمك'),
+        Icons.person_rounded,
+        (v) => (v ?? '').trim().length < 2 ? tr('اكتب اسمك') : null,
+        autofill: AutofillHints.name,
+      ),
+      field(
+        1,
+        _email,
+        tr('البريد الإلكتروني'),
+        'name@example.com',
+        Icons.mail_rounded,
+        (v) => validEmail(v ?? '') ? null : tr('اكتب بريداً إلكترونياً صحيحاً'),
+        keyboard: TextInputType.emailAddress,
+        autofill: AutofillHints.email,
+      ),
+      field(
+        2,
+        _phone,
+        tr('رقم الجوال'),
+        countryOf(_country).hint,
+        Icons.smartphone_rounded,
+        phoneRule(_country),
+        keyboard: TextInputType.phone,
+        autofill: AutofillHints.telephoneNumberNational,
+        phone: true,
+      ),
+      field(
+        3,
+        _password,
+        tr('كلمة المرور'),
+        tr('كلمة المرور'),
+        Icons.lock_rounded,
+        passwordRule,
+        autofill: AutofillHints.newPassword,
+      ),
+      field(
+        4,
+        _password2,
+        tr('تأكيد كلمة المرور'),
+        tr('اكتبها مرة ثانية'),
+        Icons.lock_rounded,
+        (v) => (v ?? '').isNotEmpty && v == _password.text ? null : tr('كلمتا المرور غير متطابقتين'),
+        autofill: AutofillHints.newPassword,
+      ),
+    ];
+    final (title, sub) = switch (widget.step) {
+      0 => (tr('وش اسمك؟'), tr('نكتبه على طلباتك')),
+      1 => (tr('وش بريدك؟'), tr('نرسل عليه فواتيرك')),
+      2 => (tr('ورقم جوالك؟'), tr('يتصل عليه المندوب')),
+      3 => (tr('اختر كلمة مرور'), tr('8 أحرف على الأقل، وفيها حرف ورقم.')),
+      _ => (tr('اكتبها مرة ثانية'), tr('للتأكيد')),
+    };
+    return AutofillGroup(
+      child: Form(
+        key: _form,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (steps) AuthQuestion(pal: p, title: title, sub: sub),
+            if (widget.prefill != null && (!steps || widget.step == 0))
+              AuthNote(
+                widget.prefill!.message.isEmpty
+                    ? tr('لا يوجد حساب بهذا الرقم. افتح حسابك الآن.')
+                    : widget.prefill!.message,
+                pal: p,
+                success: true,
+              ),
+            if (steps)
+              fields[widget.step]
+            else
+              for (final (i, f) in fields.indexed) ...[
+                f,
+                if (i == 3)
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(top: 5, start: 4),
+                    child: Text(
+                      tr('8 أحرف على الأقل، وفيها حرف ورقم.'),
+                      style: TextStyle(color: p.muted, fontSize: 13),
+                    ),
+                  ),
+              ],
+            if (!steps || last) _termsRow(p) else const SizedBox(height: 6),
+            AuthNote(_error, pal: p),
+            const SizedBox(height: 8),
+            AuthButton(
+              label: steps && !last ? tr('التالي') : tr('إنشاء الحساب'),
+              bg: p.go,
+              fg: p.onGo,
+              busy: _busy,
+              onPressed: _submit,
+            ),
+            if (d != 6 && d != 15 && (!steps || widget.step == 0)) ...[
+              const SizedBox(height: 10),
+              AuthButton(
+                label: tr('عندي حساب، سجّل دخولي'),
+                bg: p.alt,
+                fg: p.onAlt,
+                onPressed: _busy ? null : () => widget.onSwitch(false),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _termsRow(AuthPal p) => Padding(
+    padding: const EdgeInsets.only(top: 8),
+    child: Row(
+      children: [
+        Checkbox(
+          value: _terms,
+          onChanged: (v) => setState(() => _terms = v ?? false),
+          activeColor: p.dark ? p.go : p.text,
+          checkColor: p.dark ? p.onGo : Colors.white,
+          side: BorderSide(color: p.dark || p.sun ? p.muted : const Color(0xFF8A9198), width: 1.6),
+        ),
+        Expanded(
+          child: Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => setState(() => _terms = !_terms),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: Text(tr('أوافق على '), style: TextStyle(color: p.text, fontSize: 14.5)),
+                ),
+              ),
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => openExternal(Api.page('/page/terms')),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: Text(
+                    tr('الشروط والأحكام'),
+                    style: TextStyle(
+                      color: p.link,
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w700,
+                      decoration: TextDecoration.underline,
+                      decorationColor: p.link,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
+    if (widget.design != 0) return _designed(context);
     return AutofillGroup(
       child: Form(
         key: _form,

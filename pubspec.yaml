@@ -1,7 +1,7 @@
 name: topad
 description: "تطبيق متجر توباد"
 publish_to: 'none'
-version: 1.0.27+103
+version: 1.0.28+104
 
 environment:
   sdk: ^3.14.0
@@ -43,6 +43,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/logo.png
+    - assets/auth/ # صور أشكال صفحة تسجيل الدخول
   fonts:
     # الخطوط: Cairo و IBM Plex Sans Arabic (رخصة OFL في assets/fonts) — يختار المالك من لوحة التحكم؛ الافتراضي: SF بالآيفون و Cairo بأندرويد
     - family: Cairo

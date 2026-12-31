@@ -24,6 +24,13 @@ String? passwordRule(String? v) {
   return null;
 }
 
+/// رقم الجوال حسب الدولة: عدد الأرقام وبدايتها
+String? Function(String?) phoneRule(String country) {
+  final c = countryOf(country);
+  return (v) =>
+      c.validPhone(localPhone(v ?? '')) ? null : tr('الرقم {0} أرقام ويبدأ بـ {1}', [c.len, c.hint.substring(0, 1)]);
+}
+
 /// ===== تصميم الحقول مثل المتجر أونلاين =====
 /// ارتفاع 48، حدود #C4C8C8 بزوايا 10، ظل خفيف، وعند الكتابة حدود برتقالية مع هالة ناعمة
 const _fieldBorder = Color(0xFFC4C8C8);
@@ -329,56 +336,62 @@ class PhoneInput extends StatelessWidget {
   }
 
   Future<void> _pick(BuildContext context, List<Country> list) async {
-    FocusScope.of(context).unfocus();
-    final v = await showModalBottomSheet<String>(
-      context: context,
-      showDragHandle: true,
-      backgroundColor: AppColors.card,
-      builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: EdgeInsets.fromLTRB(20, 0, 20, 8),
-              child: Text(tr('اختر الدولة'), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-            ),
-            Flexible(
-              child: ListView(
-                shrinkWrap: true,
-                children: [
-                  for (final x in list)
-                    ListTile(
-                      onTap: () => Navigator.pop(ctx, x.code),
-                      leading: Text(flagOf(x.code), style: const TextStyle(fontSize: 26)),
-                      title: Text(x.label, style: const TextStyle(fontSize: 15)),
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            '+${x.dial}',
-                            textDirection: TextDirection.ltr,
-                            style: TextStyle(color: AppColors.muted, fontSize: 15),
-                          ),
-                          const SizedBox(width: 8),
-                          Icon(
-                            Icons.check_rounded,
-                            size: 20,
-                            color: x.code == country ? AppColors.orange : Colors.transparent,
-                          ),
-                        ],
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 8),
-          ],
-        ),
-      ),
-    );
-    if (v != null && v != country) onCountry(v);
+    final v = await pickCountry(context, country, list);
+    if (v != null) onCountry(v);
   }
+}
+
+/// قائمة الدول بأعلامها. يرجع رمز الدولة الجديدة، أو null إذا لم تتغير
+Future<String?> pickCountry(BuildContext context, String country, [List<Country> list = countries]) async {
+  FocusScope.of(context).unfocus();
+  final v = await showModalBottomSheet<String>(
+    context: context,
+    showDragHandle: true,
+    backgroundColor: AppColors.card,
+    builder: (ctx) => SafeArea(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: EdgeInsets.fromLTRB(20, 0, 20, 8),
+            child: Text(tr('اختر الدولة'), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+          ),
+          Flexible(
+            child: ListView(
+              shrinkWrap: true,
+              children: [
+                for (final x in list)
+                  ListTile(
+                    onTap: () => Navigator.pop(ctx, x.code),
+                    leading: Text(flagOf(x.code), style: const TextStyle(fontSize: 26)),
+                    title: Text(x.label, style: const TextStyle(fontSize: 15)),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          '+${x.dial}',
+                          textDirection: TextDirection.ltr,
+                          style: TextStyle(color: AppColors.muted, fontSize: 15),
+                        ),
+                        const SizedBox(width: 8),
+                        Icon(
+                          Icons.check_rounded,
+                          size: 20,
+                          color: x.code == country ? AppColors.orange : Colors.transparent,
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+        ],
+      ),
+    ),
+  );
+  return v == country ? null : v;
 }
 
 /// زر رئيسي مع مؤشر انتظار
