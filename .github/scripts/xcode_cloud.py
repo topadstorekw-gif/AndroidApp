@@ -67,6 +67,13 @@ for n, g in enumerate(groups, 1):
           '| builds:', [x['attributes'].get('version') for x in has])
 
 if mode == 'status':
+    # صلاحية الإشعارات داخل كل نسخة عند أبل: لازم production في TestFlight والمتجر وإلا ما توصل الإشعارات
+    b = call('GET', f'/builds?filter[app]={app}&sort=-uploadedDate&limit=25&include=buildBundles')
+    bundles = {i['id']: i['attributes'] for i in b.get('included', []) if i['type'] == 'buildBundles'}
+    for x in b['data']:
+        for r in (x['relationships'].get('buildBundles') or {}).get('data') or []:
+            for path, e in ((bundles.get(r['id']) or {}).get('entitlements') or {}).items():
+                print('push', x['attributes'].get('version'), path.rsplit('/', 1)[-1], (e or {}).get('aps-environment'))
     sys.exit(0)
 
 if mode == 'testflight':
