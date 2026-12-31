@@ -62,9 +62,12 @@ Future<void> main() async {
   final cart = Cart();
   final auth = Auth();
   await cart.load();
+  auth.watch(); // ومع كل رجوع للتطبيق
+  auth.onSignedOut = _signedOut;
   auth.refresh(); // حالة الدخول (بدون انتظار، حتى يفتح التطبيق بسرعة)
   // إشعارات العروض والطلبات: يربط الجهاز بحساب العميل عند الدخول أو الخروج
   auth.addListener(() => Push.customerChanged(auth.customer?.id));
+  Push.onMismatch = auth.refresh;
   Inbox.instance.watch(); // صفحة الإشعارات (الجرس)
   Push.watchCart(cart); // تذكير السلة المتروكة
   final library = Library();
@@ -83,6 +86,12 @@ Future<void> main() async {
   Push.init();
   DeepLinks.init(); // روابط الموقع المشتركة تفتح في التطبيق
 }
+
+/// سُجّل خروج هذا الجوال لأن الحساب داخل من أكثر من 3 جوالات
+void _signedOut() => WidgetsBinding.instance.addPostFrameCallback((_) {
+  final ctx = Push.navigatorKey.currentContext;
+  if (ctx != null) showSignedOut(ctx);
+});
 
 class TopadApp extends StatefulWidget {
   const TopadApp({super.key});

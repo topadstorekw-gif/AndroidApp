@@ -549,6 +549,20 @@ void toast(BuildContext context, String message) {
     ..showSnackBar(SnackBar(content: Text(message), behavior: SnackBarBehavior.floating));
 }
 
+/// الحساب داخل من أكثر من 3 جوالات: خرج هذا الجوال تلقائياً
+Future<void> showSignedOut(BuildContext context) => showDialog<void>(
+  context: context,
+  builder: (c) => AlertDialog(
+    icon: Icon(Icons.phonelink_lock_rounded, size: 40, color: AppColors.accentDark),
+    title: Text(tr('تم تسجيل خروجك من هذا الجوال')),
+    content: Text(
+      tr('الحساب يعمل على 3 أجهزة كحد أقصى، وتم الدخول من جهاز جديد. تستطيع تسجيل الدخول هنا مرة أخرى.'),
+      style: const TextStyle(height: 1.6),
+    ),
+    actions: [FilledButton(onPressed: () => Navigator.pop(c), child: Text(tr('حسناً')))],
+  ),
+);
+
 /// تحميل بيانات من الخادم مع شاشة انتظار وخطأ وإعادة محاولة
 class AsyncLoader<T> extends StatefulWidget {
   const AsyncLoader({super.key, required this.load, required this.builder, this.skeleton = false, this.top = 0});

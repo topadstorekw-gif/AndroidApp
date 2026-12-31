@@ -827,4 +827,7 @@ const Map<String, String> enStrings = {
   'قيد المراجعة': 'Under review',
   'تمت الموافقة': 'Approved',
   'استلمنا المنتج': 'Item received',
+  'تم تسجيل خروجك من هذا الجوال': 'You have been signed out on this phone',
+  'الحساب يعمل على 3 أجهزة كحد أقصى، وتم الدخول من جهاز جديد. تستطيع تسجيل الدخول هنا مرة أخرى.':
+      'An account works on up to 3 devices, and a new device signed in. You can sign in here again.',
 };

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'api.dart';
@@ -24,6 +26,14 @@ class Customer {
 
   String get firstName => name.trim().split(RegExp(r'\s+')).first;
 
+  bool same(Customer? o) =>
+      o != null &&
+      o.id == id &&
+      o.name == name &&
+      o.email == email &&
+      o.phoneCountry == phoneCountry &&
+      o.phone == phone;
+
   factory Customer.fromJson(Map<String, dynamic> j) => Customer(
     id: toI(j['id']),
     name: toS(j['name']),
@@ -34,11 +44,23 @@ class Customer {
   );
 }
 
+/// متى نعيد المحاولة بعد فشل الاتصال (والتطبيق مفتوح): 5 ثوانٍ، 15، 45، دقيقتين، ثم كل 5 دقائق
+Duration retryAfter(int fails) => retryDelays[fails < retryDelays.length ? fails : retryDelays.length - 1];
+
+@visibleForTesting
+List<Duration> retryDelays = const [
+  Duration(seconds: 5),
+  Duration(seconds: 15),
+  Duration(seconds: 45),
+  Duration(minutes: 2),
+  Duration(minutes: 5),
+];
+
 /// نتيجة إنشاء الحساب: إما دخل مباشرة، أو يحتاج تفعيل البريد
 enum RegisterResult { loggedIn, verifyEmail }
 
 /// حساب العميل: نفس جلسة الموقع (الكوكيز محفوظة في الجهاز)
-class Auth extends ChangeNotifier {
+class Auth extends ChangeNotifier with WidgetsBindingObserver {
   Customer? _customer;
   bool _ready = false;
 
@@ -48,22 +70,71 @@ class Auth extends ChangeNotifier {
   /// تم التحقق من حالة الدخول عند فتح التطبيق
   bool get ready => _ready;
 
+  /// الحساب داخل من جوالات أكثر من الحد، فسجّل المتجر خروج هذا الجوال (يعرض السبب)
+  VoidCallback? onSignedOut;
+
+  int _seq = 0;
+  Future<void>? _refreshing;
+  DateTime _last = DateTime(2000);
+  bool _watching = false;
+  int _fails = 0;
+  Timer? _retry;
+
+  /// يُستدعى مرة وحدة عند فتح التطبيق: حالة الدخول تتأكد مع كل رجوع للتطبيق، وتعيد المحاولة إذا لم يصل الرد
+  void watch() {
+    if (_watching) return;
+    _watching = true;
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    _retry?.cancel();
+    if (_watching) WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused) _retry?.cancel();
+    if (state != AppLifecycleState.resumed) return;
+    if (_fails > 0 || DateTime.now().difference(_last) > const Duration(seconds: 30)) refresh();
+  }
+
   void _set(dynamic json) {
+    _seq++; // رد قديم من refresh لا يرجّع حالة قبل الدخول أو الخروج
+    _retry?.cancel();
+    _fails = 0;
     _customer = json is Map ? Customer.fromJson(Map<String, dynamic>.from(json)) : null;
     _ready = true;
     notifyListeners();
   }
 
-  Future<void> refresh() async {
+  Future<void> refresh() => _refreshing ??= _refresh().whenComplete(() => _refreshing = null);
+
+  Future<void> _refresh() async {
+    final my = _seq;
+    _last = DateTime.now();
+    _retry?.cancel();
     try {
       final r = await Api.instance.get('account/me');
-      _set(r['customer']);
-    } on ApiException catch (e) {
-      // 401/403: غير مسجّل أو الحساب موقوف
-      if (e.status != null) _set(null);
-      _ready = true;
-      notifyListeners();
-    } catch (_) {
+      if (my != _seq) return;
+      final c = r['customer'];
+      if (_ready && c is Map && Customer.fromJson(Map<String, dynamic>.from(c)).same(_customer)) {
+        _fails = 0;
+        return;
+      }
+      _set(c);
+      if (r['signed_out'] == true) onSignedOut?.call();
+    } catch (e) {
+      if (my != _seq) return;
+      // 401/403: غير مسجّل أو الحساب موقوف. غيرها (الخادم مشغول أو لا يوجد إنترنت) لا يعني الخروج: تبقى الحالة ونعيد المحاولة
+      if (e is ApiException && (e.status == 401 || e.status == 403)) return _set(null);
+      if (_watching) {
+        _retry = Timer(retryAfter(_fails), refresh);
+        _fails++;
+      }
+      if (_ready) return;
       _ready = true;
       notifyListeners();
     }

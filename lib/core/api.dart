@@ -75,7 +75,10 @@ class Api {
   /// يمسح جلسة الدخول من الجوال (خروج لم يصل للمتجر)
   Future<void> forgetSession() async {
     try {
+      // mj_app يعرّف الجوال فقط (لا يدخله الحساب): بدونه يُحسب نفس الجوال جهازين عند الدخول القادم
+      final phone = (await _jar.loadForRequest(_site)).where((c) => c.name == 'mj_app').toList();
       await _jar.deleteAll();
+      if (phone.isNotEmpty) await _jar.saveFromResponse(_site, phone);
     } catch (_) {}
   }
 
