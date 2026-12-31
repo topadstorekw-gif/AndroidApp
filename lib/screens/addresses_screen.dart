@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../core/account_data.dart';
 import '../core/api.dart';
 import '../core/countries.dart';
 import '../core/i18n.dart';
@@ -8,6 +9,7 @@ import '../core/theme.dart';
 import '../widgets/account_designs.dart';
 import '../widgets/common.dart';
 import '../widgets/forms.dart';
+import '../widgets/keyboard.dart';
 
 /// يزيد مع كل تعديل على العناوين (حفظ/حذف/افتراضي) حتى تتحدث صفحة الدفع المفتوحة فوراً
 final addressesChanged = ValueNotifier<int>(0);
@@ -42,8 +44,17 @@ class AddressesScreen extends StatefulWidget {
 }
 
 class _AddressesScreenState extends State<AddressesScreen> {
-  List<Map<String, dynamic>>? _list;
+  /// اللي وصل لصفحة حسابي يظهر مباشرة ويتحدث بهدوء. عند اختيار عنوان للطلب ننتظر آخر نسخة
+  late List<Map<String, dynamic>>? _list = _seed;
+  List<Map<String, dynamic>>? get _seed {
+    final l = AccountDesigns.on && !widget.pick ? AccountData.instance.addresses : null;
+    return l == null || l.isEmpty ? null : l;
+  }
+
   String? _error;
+
+  /// رد بدأ قبل إضافة أو تعديل أقدم من اللي على الشاشة
+  int _version = 0;
 
   @override
   void initState() {
@@ -63,9 +74,10 @@ class _AddressesScreenState extends State<AddressesScreen> {
   }
 
   Future<void> _load() async {
+    final v = ++_version;
     try {
       final r = await Api.instance.get('account/addresses');
-      if (mounted) {
+      if (mounted && v == _version) {
         setState(() {
           _list = toList(r['addresses']);
           _error = null;
@@ -83,7 +95,10 @@ class _AddressesScreenState extends State<AddressesScreen> {
       ),
     );
     if (r != null) addressesChanged.value++;
-    if (r != null && mounted) setState(() => _list = r);
+    if (r != null && mounted) {
+      _version++;
+      setState(() => _list = r);
+    }
   }
 
   Future<void> _action(Future<Map<String, dynamic>> Function() call) async {
@@ -91,6 +106,7 @@ class _AddressesScreenState extends State<AddressesScreen> {
       final r = await call();
       addressesChanged.value++;
       if (!mounted) return;
+      _version++;
       setState(() => _list = toList(r['addresses']));
       toast(context, toS(r['message']));
     } catch (e) {
@@ -338,7 +354,7 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
 
   Future<void> _save() async {
     setState(() => _fields = {});
-    if (!(_form.currentState?.validate() ?? false)) return;
+    if (!checkForm(_form)) return;
     setState(() {
       _busy = true;
       _error = null;
@@ -390,125 +406,127 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
     }
     return Scaffold(
       appBar: AppBar(title: Text(widget.address == null ? tr('عنوان جديد') : tr('تعديل العنوان'))),
-      body: Form(
-        key: _form,
-        child: ListView(
-          padding: EdgeInsets.symmetric(horizontal: wideSide(context, 720, 16), vertical: 16),
-          children: [
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    AppField(controller: _label, label: tr('اسم العنوان (اختياري)'), hint: tr('مثال: البيت، العمل')),
-                    AppField(
-                      controller: _recipient,
-                      label: tr('اسم المستلم'),
-                      serverError: _fields['recipient'],
-                      validator: (v) => (v ?? '').trim().length < 2 ? tr('اكتب اسم المستلم') : null,
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: DropdownButtonFormField<String>(
-                        initialValue: _country,
-                        decoration: InputDecoration(labelText: tr('الدولة')),
-                        items: [for (final x in countries) DropdownMenuItem(value: x.code, child: Text(x.label))],
-                        onChanged: (v) => setState(() {
-                          _country = v ?? 'KW';
-                          _city = null;
-                        }),
+      body: TapToHideKeyboard(
+        child: Form(
+          key: _form,
+          child: ListView(
+            padding: EdgeInsets.symmetric(horizontal: wideSide(context, 720, 16), vertical: 16),
+            children: [
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      AppField(controller: _label, label: tr('اسم العنوان (اختياري)'), hint: tr('مثال: البيت، العمل')),
+                      AppField(
+                        controller: _recipient,
+                        label: tr('اسم المستلم'),
+                        serverError: _fields['recipient'],
+                        validator: (v) => (v ?? '').trim().length < 2 ? tr('اكتب اسم المستلم') : null,
                       ),
-                    ),
-                    PhoneInput(
-                      controller: _phone,
-                      country: _country,
-                      allowed: [_country],
-                      onCountry: (_) {},
-                      label: tr('جوال المستلم'),
-                      serverError: _fields['phone'],
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: DropdownButtonFormField<String>(
-                        key: ValueKey('city-$_country'),
-                        initialValue: _city,
-                        decoration: InputDecoration(labelText: tr('المحافظة'), errorText: _fields['city']),
-                        items: [for (final g in regions) DropdownMenuItem(value: g, child: Text(g))],
-                        validator: (v) => v == null ? tr('اختر المحافظة') : null,
-                        onChanged: (v) => setState(() => _city = v),
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: DropdownButtonFormField<String>(
+                          initialValue: _country,
+                          decoration: InputDecoration(labelText: tr('الدولة')),
+                          items: [for (final x in countries) DropdownMenuItem(value: x.code, child: Text(x.label))],
+                          onChanged: (v) => setState(() {
+                            _country = v ?? 'KW';
+                            _city = null;
+                          }),
+                        ),
                       ),
-                    ),
-                    AppField(
-                      controller: _area,
-                      label: tr('المنطقة'),
-                      hint: c.areaHint,
-                      serverError: _fields['area'],
-                      validator: (v) => (v ?? '').trim().isEmpty ? tr('اكتب المنطقة') : null,
-                    ),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        if (kw) ...[
+                      PhoneInput(
+                        controller: _phone,
+                        country: _country,
+                        allowed: [_country],
+                        onCountry: (_) {},
+                        label: tr('جوال المستلم'),
+                        serverError: _fields['phone'],
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: DropdownButtonFormField<String>(
+                          key: ValueKey('city-$_country'),
+                          initialValue: _city,
+                          decoration: InputDecoration(labelText: tr('المحافظة'), errorText: _fields['city']),
+                          items: [for (final g in regions) DropdownMenuItem(value: g, child: Text(g))],
+                          validator: (v) => v == null ? tr('اختر المحافظة') : null,
+                          onChanged: (v) => setState(() => _city = v),
+                        ),
+                      ),
+                      AppField(
+                        controller: _area,
+                        label: tr('المنطقة'),
+                        hint: c.areaHint,
+                        serverError: _fields['area'],
+                        validator: (v) => (v ?? '').trim().isEmpty ? tr('اكتب المنطقة') : null,
+                      ),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (kw) ...[
+                            Expanded(
+                              child: AppField(
+                                controller: _block,
+                                label: tr('القطعة'),
+                                keyboard: TextInputType.number,
+                                serverError: _fields['block'],
+                                validator: (v) => (v ?? '').trim().isEmpty ? tr('اكتب القطعة') : null,
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                          ],
                           Expanded(
+                            flex: 2,
                             child: AppField(
-                              controller: _block,
-                              label: tr('القطعة'),
-                              keyboard: TextInputType.number,
-                              serverError: _fields['block'],
-                              validator: (v) => (v ?? '').trim().isEmpty ? tr('اكتب القطعة') : null,
+                              controller: _street,
+                              label: tr('الشارع'),
+                              serverError: _fields['street'],
+                              validator: (v) => (v ?? '').trim().isEmpty ? tr('اكتب الشارع') : null,
+                            ),
+                          ),
+                        ],
+                      ),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            flex: 2,
+                            child: AppField(
+                              controller: _building,
+                              label: tr('المنزل / المبنى'),
+                              serverError: _fields['building'],
+                              validator: (v) => (v ?? '').trim().isEmpty ? tr('اكتب رقم المنزل') : null,
                             ),
                           ),
                           const SizedBox(width: 10),
+                          Expanded(
+                            child: AppField(controller: _floor, label: tr('الدور')),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: AppField(controller: _apartment, label: tr('الشقة')),
+                          ),
                         ],
-                        Expanded(
-                          flex: 2,
-                          child: AppField(
-                            controller: _street,
-                            label: tr('الشارع'),
-                            serverError: _fields['street'],
-                            validator: (v) => (v ?? '').trim().isEmpty ? tr('اكتب الشارع') : null,
-                          ),
-                        ),
-                      ],
-                    ),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          flex: 2,
-                          child: AppField(
-                            controller: _building,
-                            label: tr('المنزل / المبنى'),
-                            serverError: _fields['building'],
-                            validator: (v) => (v ?? '').trim().isEmpty ? tr('اكتب رقم المنزل') : null,
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: AppField(controller: _floor, label: tr('الدور')),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: AppField(controller: _apartment, label: tr('الشقة')),
-                        ),
-                      ],
-                    ),
-                    AppField(controller: _notes, label: tr('إرشادات للمندوب (اختياري)'), maxLines: 2),
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      value: _default,
-                      onChanged: widget.first ? null : (v) => setState(() => _default = v),
-                      title: Text(tr('العنوان الافتراضي')),
-                    ),
-                  ],
+                      ),
+                      AppField(controller: _notes, label: tr('إرشادات للمندوب (اختياري)'), maxLines: 2),
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        value: _default,
+                        onChanged: widget.first ? null : (v) => setState(() => _default = v),
+                        title: Text(tr('العنوان الافتراضي')),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(height: 16),
-            FormMessage(_error),
-            BusyButton(label: tr('حفظ العنوان'), busy: _busy, onPressed: _save),
-          ],
+              const SizedBox(height: 16),
+              FormMessage(_error),
+              BusyButton(label: tr('حفظ العنوان'), busy: _busy, onPressed: _save),
+            ],
+          ),
         ),
       ),
     );

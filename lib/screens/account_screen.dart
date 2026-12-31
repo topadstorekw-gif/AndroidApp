@@ -32,6 +32,8 @@ import 'notifications_screen.dart';
 import 'order_screen.dart';
 import 'profile_screen.dart';
 import 'track_screen.dart';
+import '../widgets/app_gate.dart' show refreshStoreLook;
+import '../widgets/keyboard.dart';
 
 part 'account_home.dart';
 
@@ -48,7 +50,11 @@ class AccountScreen extends StatelessWidget {
       appBar: AppBar(automaticallyImplyLeading: false, title: Text(tr('حسابي'))),
       body: RefreshIndicator(
         color: AppColors.orange,
-        onRefresh: auth.refresh,
+        onRefresh: () {
+          refreshStoreLook();
+          SiteInfo.load();
+          return auth.refresh();
+        },
         child: ListView(
           padding: EdgeInsets.fromLTRB(
             wideSide(context, 720),
@@ -549,11 +555,8 @@ class _Support extends StatelessWidget {
   };
 
   @override
-  Widget build(BuildContext context) => FutureBuilder<Map<String, dynamic>>(
-    future: site(),
-    builder: (context, snap) {
-      final site = snap.data;
-      if (site == null) return const SizedBox.shrink();
+  Widget build(BuildContext context) => SiteInfo(
+    builder: (context, site) {
       final store = site['store'] is Map ? Map<String, dynamic>.from(site['store'] as Map) : <String, dynamic>{};
       final footer = site['footer'] is Map ? Map<String, dynamic>.from(site['footer'] as Map) : <String, dynamic>{};
       final phone = toS(store['phone']);
@@ -612,40 +615,184 @@ class _Support extends StatelessWidget {
       );
     },
   );
-
-  static Future<Map<String, dynamic>>? _site;
-  static Future<Map<String, dynamic>> site() => _site ??= Api.instance.get('site');
 }
 
-/// فتح طلب من طلبات الحساب برقمه. ينتهي بعد فتح الصفحة (أو رسالة الخطأ)
+/// معلومات الموقع (التواصل والصفحات). إذا ما وصلت (انقطع النت) تُطلب مرة ثانية
+/// عند فتح «حسابي» أو سحبها أو الرجوع للتطبيق، وتظهر أول ما توصل
+class SiteInfo extends StatefulWidget {
+  const SiteInfo({super.key, required this.builder});
+  final Widget Function(BuildContext context, Map<String, dynamic> site) builder;
+
+  static final _data = ValueNotifier<Map<String, dynamic>?>(null);
+  static bool _busy = false;
+
+  static Future<void> load() async {
+    if (_busy || _data.value != null) return;
+    _busy = true;
+    try {
+      _data.value = await Api.instance.get('site');
+    } catch (_) {
+    } finally {
+      _busy = false;
+    }
+  }
+
+  @visibleForTesting
+  static void reset() => _data.value = null;
+
+  @override
+  State<SiteInfo> createState() => _SiteInfoState();
+}
+
+class _SiteInfoState extends State<SiteInfo> with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    SiteInfo.load();
+    shellTab.addListener(_onTab);
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    shellTab.removeListener(_onTab);
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  void _onTab() {
+    if (shellTab.value == 4) SiteInfo.load();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _onTab();
+  }
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: SiteInfo._data,
+    builder: (context, site, _) => site == null ? const SizedBox.shrink() : widget.builder(context, site),
+  );
+}
+
+/// فتح طلب من طلبات الحساب برقمه: الصفحة تنفتح مباشرة، والتفاصيل تجي داخلها. ينتهي بعد الرجوع منها
 Future<void> openAccountOrder(BuildContext context, String number) async {
-  try {
-    // تفاصيل الطلب الكاملة بنفس شكل صفحة «تم الطلب» (عبر رابط الفاتورة الخاص بالطلب)
-    final r = await Api.instance.get('account/orders/${Uri.encodeComponent(number)}');
-    final o = Map<String, dynamic>.from(r['order'] as Map);
-    final keys = orderKeys(toS(o['invoice_url']));
-    final view = await Api.instance.get('orders/view', query: {'n': keys?.n ?? number, 'k': keys?.k ?? ''});
-    // حالة تقييم كل منتج في الطلب المكتمل (قيّم المنتج / قيد المراجعة …)
-    final reviews = <String, String>{
-      for (final i in toList(o['items']))
-        if (toS(i['product_slug']).isNotEmpty && toS(i['review']).isNotEmpty) toS(i['product_slug']): toS(i['review']),
-    };
-    if (!context.mounted) return;
-    unawaited(
-      Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => OrderScreen(
-            order: Map<String, dynamic>.from(view['order'] as Map),
-            reviews: reviews,
-            viewN: keys?.n,
-            viewK: keys?.k,
-            invoicePath: toS(o['invoice_pdf_url']),
-          ),
-        ),
-      ),
+  if (_pushing) return; // إصبعين على طلبين بنفس اللحظة: صفحة وحدة
+  _pushing = true;
+  WidgetsBinding.instance.addPostFrameCallback((_) => _pushing = false);
+  hideKeyboard();
+  await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AccountOrderScreen(number: number)));
+  // صفحة الطلب جابت آخر حالة، فتتحدث القوائم معها
+  if (AccountDesigns.on) unawaited(AccountData.instance.refreshOrders());
+}
+
+bool _pushing = false;
+
+/// صفحة طلب من الحساب: تحميل، ثم [OrderScreen]، أو الخطأ مع إعادة المحاولة
+class AccountOrderScreen extends StatefulWidget {
+  const AccountOrderScreen({super.key, required this.number});
+  final String number;
+
+  @override
+  State<AccountOrderScreen> createState() => _AccountOrderScreenState();
+}
+
+class _AccountOrderScreenState extends State<AccountOrderScreen> {
+  OrderScreen? _page;
+  String? _error;
+
+  /// انتهى الدخول (إشعار طلب بعد الخروج مثلاً): زر الدخول بدل إعادة لا تنفع
+  bool _signedOut = false;
+
+  Future<void> _signIn() async {
+    await openAuth(context);
+    if (mounted && context.read<Auth>().customer != null) await _load();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final number = widget.number;
+    if (_error != null) {
+      setState(() {
+        _error = null;
+        _signedOut = false;
+      });
+    }
+    try {
+      // تفاصيل الطلب الكاملة بنفس شكل صفحة «تم الطلب» (عبر رابط الفاتورة الخاص بالطلب)
+      final r = await Api.instance.get('account/orders/${Uri.encodeComponent(number)}');
+      final o = Map<String, dynamic>.from(r['order'] as Map);
+      final keys = orderKeys(toS(o['invoice_url']));
+      final view = await Api.instance.get('orders/view', query: {'n': keys?.n ?? number, 'k': keys?.k ?? ''});
+      // حالة تقييم كل منتج في الطلب المكتمل (قيّم المنتج / قيد المراجعة …)
+      final reviews = <String, String>{
+        for (final i in toList(o['items']))
+          if (toS(i['product_slug']).isNotEmpty && toS(i['review']).isNotEmpty)
+            toS(i['product_slug']): toS(i['review']),
+      };
+      if (!mounted) return;
+      final page = OrderScreen(
+        order: Map<String, dynamic>.from(view['order'] as Map),
+        reviews: reviews,
+        viewN: keys?.n,
+        viewK: keys?.k,
+        invoicePath: toS(o['invoice_pdf_url']),
+      );
+      setState(() => _page = page);
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _error = e.toString();
+          _signedOut = e is ApiException && e.status == 401;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_page case final page?) return page;
+    if (AccountDesigns.on) {
+      return AcPage(
+        width: 760,
+        title: Text(orderNo(widget.number), overflow: TextOverflow.ellipsis),
+        children: [
+          if (_signedOut)
+            AcEmpty(
+              icon: 'box',
+              title: tr('سجّل دخولك وتابع طلباتك واحفظ عناوينك.'),
+              action: tr('تسجيل الدخول'),
+              onAction: _signIn,
+            )
+          else
+            AcLoad(error: _error, onRetry: _load),
+        ],
+      );
+    }
+    return Scaffold(
+      appBar: AppBar(title: Text(tr('الطلب {0}', [widget.number]), overflow: TextOverflow.ellipsis)),
+      body: _signedOut
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(28),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(tr('سجّل دخولك وتابع طلباتك واحفظ عناوينك.'), textAlign: TextAlign.center),
+                    const SizedBox(height: 16),
+                    FilledButton(onPressed: _signIn, child: Text(tr('تسجيل الدخول'))),
+                  ],
+                ),
+              ),
+            )
+          : (_error == null ? const LoadingView() : ErrorView(message: _error!, onRetry: _load)),
     );
-  } catch (e) {
-    if (context.mounted) toast(context, e.toString());
   }
 }
 
@@ -661,24 +808,19 @@ class AccountOrdersScreen extends StatefulWidget {
 }
 
 class _AccountOrdersScreenState extends State<AccountOrdersScreen> {
-  String? _opening;
-
   @override
   void initState() {
     super.initState();
     final n = widget.open;
-    if (n != null && n.isNotEmpty) WidgetsBinding.instance.addPostFrameCallback((_) => _open(n));
-  }
-
-  Future<void> _open(String number) async {
-    setState(() => _opening = number);
-    await openAccountOrder(context, number);
-    if (AccountDesigns.on) unawaited(AccountData.instance.refreshOrders());
-    if (mounted) setState(() => _opening = null);
+    if (n != null && n.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) openAccountOrder(context, n);
+      });
+    }
   }
 
   @override
-  Widget build(BuildContext context) => AccountDesigns.on ? _AcOrders(opening: _opening, open: _open) : _classic();
+  Widget build(BuildContext context) => AccountDesigns.on ? const _AcOrders() : _classic();
 
   Widget _classic() => Scaffold(
     appBar: AppBar(title: Text(tr('طلباتي'))),
@@ -709,7 +851,7 @@ class _AccountOrdersScreenState extends State<AccountOrdersScreen> {
                   return Card(
                     clipBehavior: Clip.antiAlias,
                     child: InkWell(
-                      onTap: () => _open(n),
+                      onTap: () => openAccountOrder(context, n),
                       child: Padding(
                         padding: const EdgeInsets.all(14),
                         child: Column(
@@ -768,16 +910,10 @@ class _AccountOrdersScreenState extends State<AccountOrdersScreen> {
                                     child: NetImage(img),
                                   ),
                                 const Spacer(),
-                                _opening == n
-                                    ? const SizedBox(
-                                        width: 20,
-                                        height: 20,
-                                        child: CircularProgressIndicator(strokeWidth: 2),
-                                      )
-                                    : Text(
-                                        kwd(toD(o['total'])),
-                                        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
-                                      ),
+                                Text(
+                                  kwd(toD(o['total'])),
+                                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+                                ),
                               ],
                             ),
                           ],

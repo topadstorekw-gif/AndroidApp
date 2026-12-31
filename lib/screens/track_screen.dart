@@ -10,6 +10,7 @@ import '../widgets/common.dart';
 import '../widgets/forms.dart';
 import '../widgets/order_extras.dart';
 import 'order_screen.dart';
+import '../widgets/keyboard.dart';
 
 /// «تتبع طلبك» مثل صفحة /track في الموقع:
 /// برقم الطلب + الجوال أو البريد، أو بدون رقم الطلب برمز تحقق يصل على واتساب أو البريد
@@ -45,7 +46,7 @@ class _TrackOrderScreenState extends State<TrackOrderScreen> {
   }
 
   Future<void> _run(Future<void> Function() job) async {
-    FocusScope.of(context).unfocus();
+    hideKeyboard();
     setState(() {
       _busy = true;
       _error = null;
@@ -90,7 +91,7 @@ class _TrackOrderScreenState extends State<TrackOrderScreen> {
 
   Future<void> _open(Map<String, dynamic> o) async {
     final keys = orderKeys(toS(o['url']));
-    if (keys == null) return;
+    if (keys == null || _opening != null) return; // طلب ثاني والأول يتحمل: ما ينفتحون فوق بعض
     setState(() => _opening = toS(o['number']));
     try {
       final order = await fetchOrderView(context, keys.n, keys.k);
@@ -113,65 +114,67 @@ class _TrackOrderScreenState extends State<TrackOrderScreen> {
     if (AccountDesigns.on) return _designed(orders);
     return Scaffold(
       appBar: AppBar(title: Text(tr('تتبع طلبك'))),
-      body: ListView(
-        padding: EdgeInsets.symmetric(horizontal: wideSide(context, 720, 12), vertical: 12),
-        children: [
-          if (orders != null) ...[
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    orders.isEmpty ? tr('لا توجد طلبات') : tr('طلباتك ({0})', [orders.length]),
-                    style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+      body: TapToHideKeyboard(
+        child: ListView(
+          padding: EdgeInsets.symmetric(horizontal: wideSide(context, 720, 12), vertical: 12),
+          children: [
+            if (orders != null) ...[
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      orders.isEmpty ? tr('لا توجد طلبات') : tr('طلباتك ({0})', [orders.length]),
+                      style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                  TextButton(
+                    style: TextButton.styleFrom(foregroundColor: AppColors.link),
+                    onPressed: () => setState(() {
+                      _orders = null;
+                      _codeSent = false;
+                      _code.clear();
+                    }),
+                    child: Text(tr('بحث جديد')),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              for (final o in orders) _orderCard(o),
+            ] else
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        tr('اعرف حالة طلبك ورقم تتبع الشحنة'),
+                        style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+                      ),
+                      const SizedBox(height: 12),
+                      SegmentedButton<bool>(
+                        showSelectedIcon: false,
+                        segments: [
+                          ButtonSegment(value: true, label: Text(tr('برقم الطلب'))),
+                          ButtonSegment(value: false, label: Text(tr('بدون رقم الطلب'))),
+                        ],
+                        selected: {_withNumber},
+                        onSelectionChanged: (v) => setState(() {
+                          _withNumber = v.first;
+                          _error = null;
+                          _info = null;
+                        }),
+                      ),
+                      const SizedBox(height: 16),
+                      FormMessage(_error),
+                      FormMessage(_info, success: true),
+                      if (_withNumber) ..._numberForm() else ..._codeForm(),
+                    ],
                   ),
                 ),
-                TextButton(
-                  style: TextButton.styleFrom(foregroundColor: AppColors.link),
-                  onPressed: () => setState(() {
-                    _orders = null;
-                    _codeSent = false;
-                    _code.clear();
-                  }),
-                  child: Text(tr('بحث جديد')),
-                ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            for (final o in orders) _orderCard(o),
-          ] else
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(
-                      tr('اعرف حالة طلبك ورقم تتبع الشحنة'),
-                      style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
-                    ),
-                    const SizedBox(height: 12),
-                    SegmentedButton<bool>(
-                      showSelectedIcon: false,
-                      segments: [
-                        ButtonSegment(value: true, label: Text(tr('برقم الطلب'))),
-                        ButtonSegment(value: false, label: Text(tr('بدون رقم الطلب'))),
-                      ],
-                      selected: {_withNumber},
-                      onSelectionChanged: (v) => setState(() {
-                        _withNumber = v.first;
-                        _error = null;
-                        _info = null;
-                      }),
-                    ),
-                    const SizedBox(height: 16),
-                    FormMessage(_error),
-                    FormMessage(_info, success: true),
-                    if (_withNumber) ..._numberForm() else ..._codeForm(),
-                  ],
-                ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }

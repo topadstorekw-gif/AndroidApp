@@ -10,6 +10,7 @@ import '../core/models.dart';
 import '../core/theme.dart';
 import '../screens/notifications_screen.dart';
 import 'common.dart';
+import 'keyboard.dart';
 
 part 'account_icons.dart';
 
@@ -291,29 +292,39 @@ class AcPage extends StatelessWidget {
         child: Scaffold(
           backgroundColor: Ac.bg,
           appBar: acBar(context, title, actions),
-          body:
-              body ??
-              Builder(
-                builder: (context) {
-                  final pad = acInsets(context, width: width);
-                  const always = AlwaysScrollableScrollPhysics();
-                  final page = item != null
-                      ? ListView.builder(
-                          padding: pad,
-                          physics: onRefresh == null ? null : always,
-                          itemCount: count,
-                          itemBuilder: item!,
-                        )
-                      : SingleChildScrollView(
-                          padding: pad,
-                          physics: onRefresh == null ? null : always,
-                          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children ?? const []),
-                        );
-                  return onRefresh == null
-                      ? page
-                      : RefreshIndicator(color: Ac.ink, backgroundColor: Ac.yellow, onRefresh: onRefresh!, child: page);
-                },
-              ),
+          body: TapToHideKeyboard(
+            child:
+                body ??
+                Builder(
+                  builder: (context) {
+                    final pad = acInsets(context, width: width);
+                    const always = AlwaysScrollableScrollPhysics();
+                    final page = item != null
+                        ? ListView.builder(
+                            padding: pad,
+                            physics: onRefresh == null ? null : always,
+                            itemCount: count,
+                            itemBuilder: item!,
+                          )
+                        : SingleChildScrollView(
+                            padding: pad,
+                            physics: onRefresh == null ? null : always,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: children ?? const [],
+                            ),
+                          );
+                    return onRefresh == null
+                        ? page
+                        : RefreshIndicator(
+                            color: Ac.ink,
+                            backgroundColor: Ac.yellow,
+                            onRefresh: onRefresh!,
+                            child: page,
+                          );
+                  },
+                ),
+          ),
         ),
       ),
     ),
@@ -1041,7 +1052,11 @@ class AcBell extends StatelessWidget {
     listenable: Inbox.instance,
     builder: (context, _) {
       final n = Inbox.instance.unread;
-      void open() => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const NotificationsScreen()));
+      void open() {
+        hideKeyboard();
+        Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const NotificationsScreen()));
+      }
+
       return Semantics(
         button: true,
         label: n > 0 ? tr('الإشعارات، {0} غير مقروءة', [n]) : tr('الإشعارات'),
@@ -1161,25 +1176,28 @@ class AcLoad extends StatelessWidget {
 }
 
 /// نافذة من تحت بشكل «حسابي»
-Future<T?> acSheet<T>(BuildContext context, WidgetBuilder builder, {bool drag = true}) => showModalBottomSheet<T>(
-  context: context,
-  enableDrag: drag,
-  isScrollControlled: true,
-  useSafeArea: true,
-  backgroundColor: Ac.card,
-  barrierColor: const Color(0x99000000),
-  elevation: 0,
-  constraints: const BoxConstraints(maxWidth: 560),
-  shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-  builder: (context) => AcScope(
-    child: Builder(
-      builder: (context) => Theme(
-        data: acTheme(context),
-        child: Builder(builder: builder),
+Future<T?> acSheet<T>(BuildContext context, WidgetBuilder builder, {bool drag = true}) {
+  hideKeyboard(); // حتى ما ترجع تنفتح بعد ما تتسكر النافذة
+  return showModalBottomSheet<T>(
+    context: context,
+    enableDrag: drag,
+    isScrollControlled: true,
+    useSafeArea: true,
+    backgroundColor: Ac.card,
+    barrierColor: const Color(0x99000000),
+    elevation: 0,
+    constraints: const BoxConstraints(maxWidth: 560),
+    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+    builder: (context) => AcScope(
+      child: Builder(
+        builder: (context) => Theme(
+          data: acTheme(context),
+          child: Builder(builder: builder),
+        ),
       ),
     ),
-  ),
-);
+  );
+}
 
 /// محتوى نافذة: ينزل إذا زاد عن الشاشة، ويرتفع فوق الكيبورد
 class AcSheetBody extends StatelessWidget {
@@ -1189,9 +1207,15 @@ class AcSheetBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-    child: SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(16, 20, 16, 16 + MediaQuery.viewPaddingOf(context).bottom),
-      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+    child: TapToHideKeyboard(
+      child: SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(16, 20, 16, 16 + MediaQuery.viewPaddingOf(context).bottom),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: children,
+        ),
+      ),
     ),
   );
 }
@@ -1329,7 +1353,17 @@ String acName(Map<String, dynamic> p) => pickName(toS(p['name']), toS(p['name_en
 
 /// صفحة قائمة من الخادم: تحميل، خطأ مع إعادة، فاضية، أو العناصر. تتحدث بالسحب
 class AcListPage extends StatefulWidget {
-  const AcListPage({super.key, required this.title, required this.load, required this.empty, required this.item});
+  const AcListPage({
+    super.key,
+    required this.title,
+    required this.load,
+    required this.empty,
+    required this.item,
+    this.initial,
+  });
+
+  /// قائمة وصلت من قبل: تظهر مباشرة وتتحدث بهدوء
+  final List<Map<String, dynamic>>? initial;
   final String title;
   final Future<List<Map<String, dynamic>>> Function() load;
   final Widget empty;
@@ -1340,7 +1374,8 @@ class AcListPage extends StatefulWidget {
 }
 
 class _AcListPageState extends State<AcListPage> {
-  List<Map<String, dynamic>>? _list;
+  /// الفاضية ما نعتمد عليها: ممكن العميل كتب أول تقييم أو سؤال بعدها
+  late List<Map<String, dynamic>>? _list = (widget.initial?.isEmpty ?? true) ? null : widget.initial;
   String? _error;
 
   @override

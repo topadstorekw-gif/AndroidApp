@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../core/account_data.dart';
 import '../core/api.dart';
 import '../core/auth.dart';
 import '../core/i18n.dart';
@@ -222,6 +223,7 @@ class _AskSheetState extends State<_AskSheet> {
     });
     try {
       final r = await Api.instance.post('products/${widget.productId}/questions', {'question': q});
+      AccountData.instance.forget('questions'); // «أسئلتي» تجيب القائمة الجديدة
       if (!mounted) return;
       toast(context, toS(r['message']));
       Navigator.pop(context, true);

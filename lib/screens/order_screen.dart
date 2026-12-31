@@ -17,6 +17,7 @@ import '../widgets/order_extras.dart';
 import '../widgets/warranty.dart';
 import '../widgets/order_requests.dart';
 import 'product_screen.dart';
+import '../widgets/keyboard.dart';
 
 part 'order_designs.dart';
 
@@ -148,6 +149,12 @@ class _Timeline extends StatelessWidget {
   }
 }
 
+/// صفحة المنتج لكتابة التقييم (لوحة المفاتيح ما ترجع تنفتح بعد الرجوع للطلب)
+void _rate(BuildContext context, String slug) {
+  hideKeyboard();
+  openProduct(context, slug, writeReview: true);
+}
+
 /// تفاصيل طلب (بعد الطلب مباشرة، أو من «طلباتي»)
 class OrderScreen extends StatefulWidget {
   const OrderScreen({
@@ -178,6 +185,8 @@ class OrderScreen extends StatefulWidget {
 }
 
 class _OrderScreenState extends State<OrderScreen> {
+  /// بطاقة الحالة (زر «تتبع الطلب» ينزل لها). لكل صفحة مفتاحها: صفحتين طلب ممكن تكونون فوق بعض
+  final _statusKey = GlobalKey();
   late Map<String, dynamic> _order = widget.order;
 
   bool get justPlaced => widget.justPlaced;
@@ -232,174 +241,180 @@ class _OrderScreenState extends State<OrderScreen> {
           ],
         ),
       ),
-      body: ListView(
-        padding: EdgeInsets.symmetric(horizontal: wideSide(context, 760, 12), vertical: 12),
-        children: [
-          if (justPlaced)
-            _PlacedHeader(
-              number: toS(o['number']),
-              onTrack: () {
-                final c = _statusKey.currentContext;
-                if (c != null) {
-                  Scrollable.ensureVisible(c, duration: const Duration(milliseconds: 400), alignment: 0.05);
-                }
-              },
-            ),
-          if (justPlaced) const SizedBox(height: 12),
-          // «قيّم طلبك»: بعد التوصيل، إذا بقي منتج لم يقيّمه العميل (الإشعار يفتح هذه الصفحة)
-          if (_toRate(items) case final left? when left.isNotEmpty) ...[
-            _RateOrderCard(count: left.length, onTap: () => openProduct(context, left.first, writeReview: true)),
-            const SizedBox(height: 12),
-          ],
-          // «كيف كانت تجربة التوصيل؟» 😊 😐 😞 (مرة واحدة بعد اكتمال الطلب، النتيجة في لوحة التحكم)
-          if (keys != null && o['delivery_feedback'] is Map)
-            if (DeliveryFeedbackCard.wanted(o['delivery_feedback'] as Map, status)) ...[
-              DeliveryFeedbackCard(
-                data: Map<String, dynamic>.from(o['delivery_feedback'] as Map),
-                n: keys.n,
-                k: keys.k,
-                onSaved: (x) => setState(() => _order = x),
+      body: TapToHideKeyboard(
+        child: ListView(
+          padding: EdgeInsets.symmetric(horizontal: wideSide(context, 760, 12), vertical: 12),
+          children: [
+            if (justPlaced)
+              _PlacedHeader(
+                number: toS(o['number']),
+                onTrack: () {
+                  final c = _statusKey.currentContext;
+                  if (c != null) {
+                    Scrollable.ensureVisible(c, duration: const Duration(milliseconds: 400), alignment: 0.05);
+                  }
+                },
               ),
+            if (justPlaced) const SizedBox(height: 12),
+            // «قيّم طلبك»: بعد التوصيل، إذا بقي منتج لم يقيّمه العميل (الإشعار يفتح هذه الصفحة)
+            if (_toRate(items) case final left? when left.isNotEmpty) ...[
+              _RateOrderCard(count: left.length, onTap: () => _rate(context, left.first)),
               const SizedBox(height: 12),
             ],
-          Card(
-            key: _statusKey,
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Text(tr('حالة الطلب'), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-                      const Spacer(),
-                      StatusChip(status: toS(o['status']), label: toS(o['status_ar'])),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  _Timeline(status: toS(o['status']), history: toList(o['history'])),
-                  if (shipment != null) ...[ShipmentBox(shipment: shipment), const SizedBox(height: 8)],
-                  const Divider(),
-                  _row(tr('تاريخ الطلب'), orderDate(toS(o['created_at']))),
-                  _row(tr('طريقة الدفع'), toS(o['payment_label'])),
-                  _row(tr('حالة الدفع'), toS(o['payment_status_ar'])),
-                  if (delivery != null)
-                    _row(
-                      tr('التوصيل'),
-                      [toS(delivery['label']), toS(delivery['eta'])].where((s) => s.isNotEmpty).join(' · '),
+            // «كيف كانت تجربة التوصيل؟» 😊 😐 😞 (مرة واحدة بعد اكتمال الطلب، النتيجة في لوحة التحكم)
+            if (keys != null && o['delivery_feedback'] is Map)
+              if (DeliveryFeedbackCard.wanted(o['delivery_feedback'] as Map, status)) ...[
+                DeliveryFeedbackCard(
+                  data: Map<String, dynamic>.from(o['delivery_feedback'] as Map),
+                  n: keys.n,
+                  k: keys.k,
+                  onSaved: (x) => setState(() => _order = x),
+                ),
+                const SizedBox(height: 12),
+              ],
+            Card(
+              key: _statusKey,
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Text(tr('حالة الطلب'), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                        const Spacer(),
+                        StatusChip(status: toS(o['status']), label: toS(o['status_ar'])),
+                      ],
                     ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(tr('المنتجات'), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-                  const SizedBox(height: 10),
-                  for (final i in items)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: Column(
-                        children: [
-                          Row(
-                            children: [
-                              SizedBox(width: 56, height: 56, child: NetImage(toS(i['image']), decode: NetImage.card)),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(orderItemName(i), maxLines: 3, overflow: TextOverflow.ellipsis),
-                                    if (i['preorder'] == true)
-                                      Text(
-                                        tr('حجز مسبق — يُشحن عند توفره'),
-                                        style: TextStyle(
-                                          color: AppColors.warn,
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                      ),
-                                    Text(
-                                      '${kwd(toD(i['price']))} × ${toI(i['qty'])}',
-                                      style: TextStyle(color: AppColors.muted, fontSize: 12.5),
-                                    ),
-                                    ..._serialLines(i),
-                                    if (reviews[toS(i['slug'])] != null) _reviewLink(context, toS(i['slug'])),
-                                  ],
-                                ),
-                              ),
-                              Text(kwd(toD(i['total'])), style: const TextStyle(fontWeight: FontWeight.w700)),
-                            ],
-                          ),
-                          ?_warrantyCard(i),
-                        ],
+                    const SizedBox(height: 16),
+                    _Timeline(status: toS(o['status']), history: toList(o['history'])),
+                    if (shipment != null) ...[ShipmentBox(shipment: shipment), const SizedBox(height: 8)],
+                    const Divider(),
+                    _row(tr('تاريخ الطلب'), orderDate(toS(o['created_at']))),
+                    _row(tr('طريقة الدفع'), toS(o['payment_label'])),
+                    _row(tr('حالة الدفع'), toS(o['payment_status_ar'])),
+                    if (delivery != null)
+                      _row(
+                        tr('التوصيل'),
+                        [toS(delivery['label']), toS(delivery['eta'])].where((s) => s.isNotEmpty).join(' · '),
                       ),
-                    ),
-                  const Divider(),
-                  _row(tr('المجموع الفرعي'), kwd(toD(o['subtotal']))),
-                  if (toD(o['discount']) > 0)
-                    _row(
-                      toS(o['coupon']).isEmpty ? tr('الخصم') : tr('الخصم ({0})', [toS(o['coupon'])]),
-                      '- ${kwd(toD(o['discount']))}',
-                    ),
-                  _row(tr('التوصيل'), toD(o['shipping_fee']) == 0 ? tr('مجاني') : kwd(toD(o['shipping_fee']))),
-                  _row(tr('الإجمالي'), kwd(toD(o['total'])), bold: true),
-                  if (!justPlaced && items.isNotEmpty) ...[const SizedBox(height: 10), ReorderButton(items: items)],
-                  if (canPdf) ...[
-                    const SizedBox(height: 10),
-                    InvoicePdfButton(number: viewN ?? toS(o['number']), k: viewK ?? '', path: invoicePath),
                   ],
-                ],
+                ),
               ),
             ),
-          ),
-          const SizedBox(height: 12),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    pickup ? tr('الاستلام من المحل') : tr('عنوان التوصيل'),
-                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(toS(addr['recipient'])),
-                  Text(toS(addr['phone']), textDirection: TextDirection.ltr),
-                  const SizedBox(height: 4),
-                  if (pickup) ...[
-                    Text(toS(delivery?['address']), style: const TextStyle(height: 1.5)),
-                    if (toS(delivery?['map_url']).isNotEmpty)
-                      TextButton.icon(
-                        style: TextButton.styleFrom(foregroundColor: AppColors.link, padding: EdgeInsets.zero),
-                        onPressed: () => openExternal(toS(delivery?['map_url'])),
-                        icon: const Icon(Icons.map_outlined, size: 18),
-                        label: Text(tr('الموقع على الخريطة')),
-                      ),
-                  ] else
-                    Text(addressLine, style: const TextStyle(height: 1.5)),
-                ],
-              ),
-            ),
-          ),
-          if (keys != null) ...[
             const SizedBox(height: 12),
-            OrderRequestsBox(order: o, n: keys.n, k: keys.k, onChanged: (x) => setState(() => _order = x)),
-          ],
-          if (justPlaced) ...[
-            const SizedBox(height: 16),
-            FilledButton(
-              onPressed: () => Navigator.of(context).popUntil((r) => r.isFirst),
-              child: Text(tr('متابعة التسوق')),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(tr('المنتجات'), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                    const SizedBox(height: 10),
+                    for (final i in items)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: Column(
+                          children: [
+                            Row(
+                              children: [
+                                SizedBox(
+                                  width: 56,
+                                  height: 56,
+                                  child: NetImage(toS(i['image']), decode: NetImage.card),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(orderItemName(i), maxLines: 3, overflow: TextOverflow.ellipsis),
+                                      if (i['preorder'] == true)
+                                        Text(
+                                          tr('حجز مسبق — يُشحن عند توفره'),
+                                          style: TextStyle(
+                                            color: AppColors.warn,
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      Text(
+                                        '${kwd(toD(i['price']))} × ${toI(i['qty'])}',
+                                        style: TextStyle(color: AppColors.muted, fontSize: 12.5),
+                                      ),
+                                      ..._serialLines(i),
+                                      if (reviews[toS(i['slug'])] != null) _reviewLink(context, toS(i['slug'])),
+                                    ],
+                                  ),
+                                ),
+                                Text(kwd(toD(i['total'])), style: const TextStyle(fontWeight: FontWeight.w700)),
+                              ],
+                            ),
+                            ?_warrantyCard(i),
+                          ],
+                        ),
+                      ),
+                    const Divider(),
+                    _row(tr('المجموع الفرعي'), kwd(toD(o['subtotal']))),
+                    if (toD(o['discount']) > 0)
+                      _row(
+                        toS(o['coupon']).isEmpty ? tr('الخصم') : tr('الخصم ({0})', [toS(o['coupon'])]),
+                        '- ${kwd(toD(o['discount']))}',
+                      ),
+                    _row(tr('التوصيل'), toD(o['shipping_fee']) == 0 ? tr('مجاني') : kwd(toD(o['shipping_fee']))),
+                    _row(tr('الإجمالي'), kwd(toD(o['total'])), bold: true),
+                    if (!justPlaced && items.isNotEmpty) ...[const SizedBox(height: 10), ReorderButton(items: items)],
+                    if (canPdf) ...[
+                      const SizedBox(height: 10),
+                      InvoicePdfButton(number: viewN ?? toS(o['number']), k: viewK ?? '', path: invoicePath),
+                    ],
+                  ],
+                ),
+              ),
             ),
+            const SizedBox(height: 12),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      pickup ? tr('الاستلام من المحل') : tr('عنوان التوصيل'),
+                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(toS(addr['recipient'])),
+                    Text(toS(addr['phone']), textDirection: TextDirection.ltr),
+                    const SizedBox(height: 4),
+                    if (pickup) ...[
+                      Text(toS(delivery?['address']), style: const TextStyle(height: 1.5)),
+                      if (toS(delivery?['map_url']).isNotEmpty)
+                        TextButton.icon(
+                          style: TextButton.styleFrom(foregroundColor: AppColors.link, padding: EdgeInsets.zero),
+                          onPressed: () => openExternal(toS(delivery?['map_url'])),
+                          icon: const Icon(Icons.map_outlined, size: 18),
+                          label: Text(tr('الموقع على الخريطة')),
+                        ),
+                    ] else
+                      Text(addressLine, style: const TextStyle(height: 1.5)),
+                  ],
+                ),
+              ),
+            ),
+            if (keys != null) ...[
+              const SizedBox(height: 12),
+              OrderRequestsBox(order: o, n: keys.n, k: keys.k, onChanged: (x) => setState(() => _order = x)),
+            ],
+            if (justPlaced) ...[
+              const SizedBox(height: 16),
+              FilledButton(
+                onPressed: () => Navigator.of(context).popUntil((r) => r.isFirst),
+                child: Text(tr('متابعة التسوق')),
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
@@ -422,7 +437,7 @@ class _OrderScreenState extends State<OrderScreen> {
       _ => (tr('قيّم المنتج'), Icons.star_outline_rounded, AppColors.link),
     };
     return InkWell(
-      onTap: () => openProduct(context, slug, writeReview: true),
+      onTap: () => _rate(context, slug),
       child: Padding(
         padding: const EdgeInsets.only(top: 4),
         child: Row(
@@ -517,6 +532,7 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
   }
 
   Future<void> _open(Map<String, dynamic> o) async {
+    if (_opening != null) return; // طلب ثاني والأول يتحمل: ما ينفتحون فوق بعض
     setState(() => _opening = toS(o['n']));
     try {
       final order = await fetchOrderView(context, toS(o['n']), toS(o['k']));
@@ -605,8 +621,6 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
     );
   }
 }
-
-final _statusKey = GlobalKey();
 
 /// رأس صفحة «تم الطلب»: علامة ✓ بحركة، رقم الطلب كبير مع نسخ، وزرّان
 class _PlacedHeader extends StatefulWidget {

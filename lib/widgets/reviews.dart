@@ -1,11 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../core/account_data.dart';
 import '../core/api.dart';
 import '../core/i18n.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
 import '../screens/auth_screen.dart';
 import 'common.dart';
+import 'keyboard.dart';
 
 /// تقييمات المنتج (مثل الموقع): يقيّم فقط من اشترى المنتج واستلمه، وتُنشر بعد موافقة المتجر
 
@@ -194,7 +196,9 @@ class _ReviewsSectionState extends State<ReviewsSection> {
       isScrollControlled: true,
       showDragHandle: true,
       backgroundColor: AppColors.card,
-      builder: (_) => _ReviewForm(productId: widget.productId, existing: existing),
+      builder: (_) => TapToHideKeyboard(
+        child: _ReviewForm(productId: widget.productId, existing: existing),
+      ),
     );
     if (saved != null && mounted) {
       toast(context, saved);
@@ -220,6 +224,7 @@ class _ReviewsSectionState extends State<ReviewsSection> {
     if (ok != true || !mounted) return;
     try {
       final res = await Api.instance.send('DELETE', 'reviews/${toI(r['id'])}');
+      AccountData.instance.forget('reviews');
       if (!mounted) return;
       toast(context, toS(res['message']).isEmpty ? tr('تم حذف تقييمك.') : toS(res['message']));
       _load();
@@ -674,6 +679,7 @@ class _ReviewFormState extends State<_ReviewForm> {
       final r = ex == null
           ? await Api.instance.post('products/${widget.productId}/reviews', data)
           : await Api.instance.send('PUT', 'reviews/${toI(ex['id'])}', data);
+      AccountData.instance.forget('reviews'); // «تقييماتي» تجيب القائمة الجديدة
       if (mounted) Navigator.pop(context, toS(r['message']).isEmpty ? tr('تم حفظ تقييمك.') : toS(r['message']));
     } on ApiException catch (err) {
       if (!mounted) return;
@@ -731,12 +737,14 @@ class _ReviewFormState extends State<_ReviewForm> {
             const SizedBox(height: 12),
             TextField(
               controller: _title,
+              selectionControls: pageDragControls(_title),
               maxLength: 100,
               decoration: InputDecoration(labelText: tr('عنوان التقييم (اختياري)'), errorText: _errors['title']),
             ),
             const SizedBox(height: 4),
             TextField(
               controller: _body,
+              selectionControls: pageDragControls(_body),
               maxLength: 2000,
               minLines: 4,
               maxLines: 8,

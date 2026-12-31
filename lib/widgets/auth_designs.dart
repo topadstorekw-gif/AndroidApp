@@ -9,6 +9,7 @@ import '../core/i18n.dart';
 import '../core/theme.dart';
 import '../screens/product_screen.dart' show WhatsAppLogo;
 import 'forms.dart' show flagOf, pickCountry;
+import 'keyboard.dart';
 
 /// أشكال صفحة تسجيل الدخول (1.0.28): 0 = الحالي، والباقي بأرقام المعاينة اللي اعتمدها المالك:
 /// 1 صور المنتجات، 2 أصفر كامل، 4 خطوة بخطوة، 6 فوق المتجر، 7 ليلي، 12 مرقّمة، 15 قسمين، 16 مع الفوائد.
@@ -364,7 +365,14 @@ class _AuthFieldState extends State<AuthField> {
               controller: widget.controller,
               focusNode: _node,
               // يبان طرف الخانة اللي بعدها فوق لوحة المفاتيح
-              scrollPadding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.sizeOf(context).height > 600 ? 84 : 20),
+              // (وفي 1 و7 ما ترجع تحت شريط الساعة وزر الإغلاق)
+              scrollPadding: EdgeInsets.fromLTRB(
+                20,
+                p.design == 1 || p.design == 7 ? MediaQuery.paddingOf(context).top + 78 : 20,
+                20,
+                MediaQuery.sizeOf(context).height > 600 ? 84 : 20,
+              ),
+              selectionControls: pageDragControls(widget.controller),
               validator: widget.validator,
               keyboardType: widget.keyboard,
               keyboardAppearance: p.dark ? Brightness.dark : Brightness.light,
@@ -580,10 +588,7 @@ class AuthShell extends StatelessWidget {
               top: _plainTop ? top + 58 : 0,
               // السحب ما يسكّر لوحة المفاتيح (كان يمنع النزول للخانة اللي بعدها ويهز الصفحة، بلاغ المالك).
               // تتسكر بالضغط على مكان فاضي: لوحة أرقام الآيفون ما فيها زر «تم»
-              child: GestureDetector(
-                behavior: HitTestBehavior.translucent,
-                excludeFromSemantics: true,
-                onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
+              child: TapToHideKeyboard(
                 child: design == 1 || design == 7
                     ? _UnderClock(
                         key: ValueKey(register),

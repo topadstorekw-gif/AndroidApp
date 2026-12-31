@@ -11,6 +11,7 @@ import '../core/models.dart';
 import '../core/theme.dart';
 import '../screens/product_screen.dart' show WhatsAppLogo;
 import 'forms.dart';
+import 'keyboard.dart';
 
 /// نتيجة الدخول بواتساب: دخل، أو رقم غير مسجّل ← فتح حساب، أو حساب غير مفعّل
 typedef WhatsAppLoginResult = ({String kind, String message, String phone, String country, String email});
@@ -53,6 +54,7 @@ Future<WhatsAppLoginResult?> showWhatsAppLogin(BuildContext context, {String pho
     showModalBottomSheet<WhatsAppLoginResult>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       backgroundColor: AppColors.card,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (_) => _Sheet(phone: phone, country: country),
@@ -99,8 +101,8 @@ class _SheetState extends State<_Sheet> {
   }
 
   Future<void> _run(Future<void> Function() job, {bool validate = true}) async {
-    if (validate && !(_form.currentState?.validate() ?? false)) return;
-    FocusScope.of(context).unfocus();
+    if (validate && !checkForm(_form)) return;
+    hideKeyboard();
     setState(() {
       _busy = true;
       _error = null;
@@ -163,111 +165,113 @@ class _SheetState extends State<_Sheet> {
   @override
   Widget build(BuildContext context) {
     final dial = countryOf(_country).dial;
-    return Padding(
-      padding: EdgeInsets.fromLTRB(20, 14, 20, 18 + MediaQuery.viewInsetsOf(context).bottom),
-      child: SafeArea(
-        top: false,
-        child: SingleChildScrollView(
-          child: Form(
-            key: _form,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Center(
-                  child: Container(
-                    width: 40,
-                    height: 4,
-                    decoration: BoxDecoration(color: AppColors.border, borderRadius: BorderRadius.circular(2)),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    Container(
-                      width: 44,
-                      height: 44,
-                      decoration: const BoxDecoration(
-                        gradient: LinearGradient(colors: [Color(0xFF5FFC7B), Color(0xFF25D366)]),
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Center(child: WhatsAppLogo(size: 26)),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            tr('الدخول عن طريق واتساب'),
-                            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.text),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            _codeStep
-                                ? tr('أرسلنا الرمز إلى +{0} {1}', [dial, localPhone(_phone.text)])
-                                : tr('بدون كلمة مرور: يوصلك رمز على واتساب'),
-                            style: TextStyle(fontSize: 12.5, color: AppColors.muted),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                FormMessage(_error),
-                FormMessage(_info, success: true),
-                if (!_codeStep) ...[
-                  PhoneInput(
-                    controller: _phone,
-                    country: _country,
-                    onCountry: (c) => setState(() => _country = c),
-                    serverError: _fields['phone'],
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: Text(
-                      tr('إذا ما عندك حساب بهذا الرقم، نفتح لك صفحة إنشاء حساب بعد التحقق.'),
-                      style: TextStyle(fontSize: 12.5, color: AppColors.muted, height: 1.5),
+    return TapToHideKeyboard(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(20, 14, 20, 18 + MediaQuery.viewInsetsOf(context).bottom),
+        child: SafeArea(
+          top: false,
+          child: SingleChildScrollView(
+            child: Form(
+              key: _form,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(color: AppColors.border, borderRadius: BorderRadius.circular(2)),
                     ),
                   ),
-                  BusyButton(label: tr('إرسال الرمز'), busy: _busy, onPressed: _send, color: _green),
-                ] else ...[
-                  AppField(
-                    controller: _code,
-                    label: tr('رمز التحقق (6 أرقام)'),
-                    keyboard: TextInputType.number,
-                    ltr: true,
-                    autofill: const [AutofillHints.oneTimeCode],
-                    serverError: _fields['code'],
-                    validator: (v) =>
-                        RegExp(r'^\d{6}$').hasMatch(localPhone(v ?? '')) ? null : tr('اكتب الرمز المكوّن من 6 أرقام'),
-                  ),
-                  BusyButton(label: tr('دخول'), busy: _busy, onPressed: _verify, color: _green),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 16),
                   Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      TextButton(
-                        style: TextButton.styleFrom(foregroundColor: AppColors.link),
-                        onPressed: _busy
-                            ? null
-                            : () => setState(() {
-                                _codeStep = false;
-                                _info = null;
-                                _error = null;
-                              }),
-                        child: Text(tr('تغيير الرقم')),
+                      Container(
+                        width: 44,
+                        height: 44,
+                        decoration: const BoxDecoration(
+                          gradient: LinearGradient(colors: [Color(0xFF5FFC7B), Color(0xFF25D366)]),
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Center(child: WhatsAppLogo(size: 26)),
                       ),
-                      TextButton(
-                        style: TextButton.styleFrom(foregroundColor: AppColors.link),
-                        onPressed: _busy || _wait > 0 ? null : _send,
-                        child: Text(_wait > 0 ? tr('إرسال رمز جديد ({0})', [_wait]) : tr('إرسال رمز جديد')),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              tr('الدخول عن طريق واتساب'),
+                              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.text),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              _codeStep
+                                  ? tr('أرسلنا الرمز إلى +{0} {1}', [dial, localPhone(_phone.text)])
+                                  : tr('بدون كلمة مرور: يوصلك رمز على واتساب'),
+                              style: TextStyle(fontSize: 12.5, color: AppColors.muted),
+                            ),
+                          ],
+                        ),
                       ),
                     ],
                   ),
+                  const SizedBox(height: 16),
+                  FormMessage(_error),
+                  FormMessage(_info, success: true),
+                  if (!_codeStep) ...[
+                    PhoneInput(
+                      controller: _phone,
+                      country: _country,
+                      onCountry: (c) => setState(() => _country = c),
+                      serverError: _fields['phone'],
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: Text(
+                        tr('إذا ما عندك حساب بهذا الرقم، نفتح لك صفحة إنشاء حساب بعد التحقق.'),
+                        style: TextStyle(fontSize: 12.5, color: AppColors.muted, height: 1.5),
+                      ),
+                    ),
+                    BusyButton(label: tr('إرسال الرمز'), busy: _busy, onPressed: _send, color: _green),
+                  ] else ...[
+                    AppField(
+                      controller: _code,
+                      label: tr('رمز التحقق (6 أرقام)'),
+                      keyboard: TextInputType.number,
+                      ltr: true,
+                      autofill: const [AutofillHints.oneTimeCode],
+                      serverError: _fields['code'],
+                      validator: (v) =>
+                          RegExp(r'^\d{6}$').hasMatch(localPhone(v ?? '')) ? null : tr('اكتب الرمز المكوّن من 6 أرقام'),
+                    ),
+                    BusyButton(label: tr('دخول'), busy: _busy, onPressed: _verify, color: _green),
+                    const SizedBox(height: 4),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        TextButton(
+                          style: TextButton.styleFrom(foregroundColor: AppColors.link),
+                          onPressed: _busy
+                              ? null
+                              : () => setState(() {
+                                  _codeStep = false;
+                                  _info = null;
+                                  _error = null;
+                                }),
+                          child: Text(tr('تغيير الرقم')),
+                        ),
+                        TextButton(
+                          style: TextButton.styleFrom(foregroundColor: AppColors.link),
+                          onPressed: _busy || _wait > 0 ? null : _send,
+                          child: Text(_wait > 0 ? tr('إرسال رمز جديد ({0})', [_wait]) : tr('إرسال رمز جديد')),
+                        ),
+                      ],
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
         ),

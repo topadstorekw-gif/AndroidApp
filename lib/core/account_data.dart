@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'api.dart';
@@ -87,6 +89,17 @@ class AccountData extends ChangeNotifier {
 
   Future<void> refreshOrders() async {
     if (_who != null) await _get('orders', true);
+  }
+
+  /// كتب تقييماً أو سؤالاً أو عدّله: المحفوظ صار قديماً، ويُطلب من جديد
+  void forget(String k) {
+    final had = _lists.remove(k) != null;
+    _at.remove(k);
+    if (_busy.contains(k)) {
+      _again.add(k);
+    } else if (had && _who != null) {
+      unawaited(_get(k, true)); // «حسابي» تحت الصفحة، والرجوع من إشعار ما يحدّثها
+    }
   }
 
   /// خروج: لا يبقى شيء من الحساب السابق

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../core/account_data.dart';
 import '../core/api.dart';
 import '../core/i18n.dart';
 import '../core/models.dart';
@@ -18,6 +19,7 @@ class MyReviewsScreen extends StatelessWidget {
     if (AccountDesigns.on) {
       return AcListPage(
         title: tr('تقييماتي'),
+        initial: AccountData.instance.reviews,
         load: () async => toList((await Api.instance.get('account/reviews'))['reviews']),
         empty: AcEmpty(
           icon: 'star',
@@ -62,6 +64,7 @@ class MyQuestionsScreen extends StatelessWidget {
     if (AccountDesigns.on) {
       return AcListPage(
         title: tr('أسئلتي'),
+        initial: AccountData.instance.questions,
         load: () async => toList((await Api.instance.get('account/questions'))['questions']),
         empty: AcEmpty(
           icon: 'ask',

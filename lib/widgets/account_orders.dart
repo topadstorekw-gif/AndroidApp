@@ -195,11 +195,9 @@ class AcSteps extends StatelessWidget {
 /// بطاقة طلب في القائمة بشكل «حسابي» المختار.
 /// [open] يجيب التفاصيل ثم يفتح الصفحة (البطاقة تبهت وتظهر دائرة حتى يجهز).
 class AcOrderCard extends StatefulWidget {
-  const AcOrderCard({super.key, required this.order, required this.open, this.last = false, this.busy = false});
+  const AcOrderCard({super.key, required this.order, required this.open, this.last = false});
   final AcOrder order;
 
-  /// يُفتح من خارج البطاقة (إشعار)
-  final bool busy;
   final Future<void> Function() open;
 
   /// آخر عنصر (الشكل 5: ينتهي الخط)
@@ -232,16 +230,15 @@ class _AcOrderCardState extends State<AcOrderCard> {
       6 => _paper(),
       _ => _box(),
     };
-    final busy = _busy || widget.busy;
     return Stack(
       alignment: Alignment.center,
       children: [
         // قارئ الشاشة يقرأ البطاقة كلها كزر واحد (الشكل 4 فيه أزراره)
         Opacity(
-          opacity: busy ? .45 : 1,
+          opacity: _busy ? .45 : 1,
           child: Ac.d == 4 ? card : MergeSemantics(child: card),
         ),
-        if (busy) const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2.4)),
+        if (_busy) const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2.4)),
       ],
     );
   }

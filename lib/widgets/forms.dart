@@ -4,6 +4,7 @@ import '../core/countries.dart';
 import '../core/i18n.dart';
 import '../core/theme.dart';
 import 'account_designs.dart';
+import 'keyboard.dart';
 
 /// تحويل الأرقام العربية إلى إنجليزية وحذف أي شيء غير الأرقام
 String digitsOnly(String s) {
@@ -158,7 +159,11 @@ class AppField extends StatelessWidget {
     this.suffix,
     this.action,
     this.autofill,
+    this.onSubmit,
   });
+
+  /// زر «تم» في لوحة المفاتيح
+  final VoidCallback? onSubmit;
 
   final TextEditingController controller;
   final String label;
@@ -182,6 +187,8 @@ class AppField extends StatelessWidget {
         FieldLabel(label),
         TextFormField(
           controller: controller,
+          selectionControls: pageDragControls(controller),
+          onFieldSubmitted: onSubmit == null ? null : (_) => onSubmit!(),
           validator: validator,
           keyboardType: keyboard,
           textDirection: ltr ? TextDirection.ltr : null,
@@ -210,7 +217,10 @@ class PasswordField extends StatefulWidget {
     this.validator,
     this.serverError,
     this.isNew = false,
+    this.onSubmit,
   });
+
+  final VoidCallback? onSubmit;
 
   final TextEditingController controller;
   final String label;
@@ -233,6 +243,7 @@ class _PasswordFieldState extends State<PasswordField> {
     ltr: true,
     validator: widget.validator,
     serverError: widget.serverError,
+    onSubmit: widget.onSubmit,
     autofill: [widget.isNew ? AutofillHints.newPassword : AutofillHints.password],
     suffix: IconButton(
       tooltip: _hidden ? tr('إظهار') : tr('إخفاء'),
@@ -287,6 +298,7 @@ class PhoneInput extends StatelessWidget {
           FieldLabel(tr(label)),
           TextFormField(
             controller: controller,
+            selectionControls: pageDragControls(controller),
             keyboardType: TextInputType.phone,
             textDirection: TextDirection.ltr,
             textAlign: TextAlign.left,
@@ -353,7 +365,7 @@ class PhoneInput extends StatelessWidget {
 
 /// قائمة الدول بأعلامها. يرجع رمز الدولة الجديدة، أو null إذا لم تتغير
 Future<String?> pickCountry(BuildContext context, String country, [List<Country> list = countries]) async {
-  FocusScope.of(context).unfocus();
+  hideKeyboard();
   final v = await showModalBottomSheet<String>(
     context: context,
     showDragHandle: true,

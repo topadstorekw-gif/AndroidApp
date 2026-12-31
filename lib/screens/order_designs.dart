@@ -85,11 +85,7 @@ extension _AcOrderPage on _OrderScreenState {
       if (left.isNotEmpty)
         AcNote(
           title: tr('كيف كان طلبك؟'),
-          child: AcLink(
-            tr('قيّم المنتج'),
-            under: true,
-            onTap: () => openProduct(context, left.first, writeReview: true),
-          ),
+          child: AcLink(tr('قيّم المنتج'), under: true, onTap: () => _rate(context, left.first)),
         ),
       if (keys != null &&
           o['delivery_feedback'] is Map &&
@@ -212,7 +208,7 @@ extension _AcOrderPage on _OrderScreenState {
             },
             under: true,
             size: 14.5,
-            onTap: () => openProduct(context, slug, writeReview: true),
+            onTap: () => _rate(context, slug),
           ),
       ],
     );

@@ -22,9 +22,10 @@ import 'nav_designs.dart';
 import 'search_suggest.dart';
 import 'ship_bar.dart';
 import 'common.dart';
+import 'splash.dart';
 
 /// الأشكال والخيارات من لوحة التحكم (settings/public) تُطبّق مباشرة:
-/// عند فتح التطبيق، وعند سحب الرئيسية للتحديث (1.0.7)
+/// عند فتح التطبيق، والرجوع له، وعند سحب الرئيسية (1.0.7) أو «حسابي» (1.0.30) للتحديث
 void applyStoreLook(Map<String, dynamic> s) {
   final app = toMap(s['app']);
   // شكل بطاقة المنتج من لوحة التحكم ← التطبيق (يتغير بدون تحديث التطبيق)
@@ -44,6 +45,9 @@ void applyStoreLook(Map<String, dynamic> s) {
   // «آخر قطعة / آخر N قطع»: تظهر فقط إذا كانت شغّالة في إعدادات المتجر
   if (s.containsKey('low_stock')) CardDesigns.setLowStock(s['low_stock'] == true, toI(s['low_stock_max']));
 }
+
+/// آخر شكل من لوحة التحكم الآن وبهدوء (بدون إنترنت يبقى الشكل المحفوظ)
+void refreshStoreLook() => StoreSettings.get(fresh: true).then(applyStoreLook, onError: (_) {});
 
 /// بوابة التطبيق: تُفحص عند الفتح وعند الرجوع للتطبيق
 /// - لا يوجد إنترنت ← شاشة «لا يوجد اتصال» مع إعادة المحاولة
@@ -68,6 +72,7 @@ class _AppGateState extends State<AppGate> with WidgetsBindingObserver {
   bool _retried = false;
   bool _popupShown = false; // في هذه الجلسة
   DateTime _lastCheck = DateTime(2000);
+  bool _away = false; // طلع من التطبيق فعلاً (مو مركز التحكم أو بصمة الوجه)
   Map<String, dynamic> _app = {};
 
   @override
@@ -86,10 +91,16 @@ class _AppGateState extends State<AppGate> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused) _away = true;
+    if (state != AppLifecycleState.resumed) return;
+    final back = _away;
+    _away = false;
     // عند الرجوع للتطبيق: فحص جديد كل 5 دقائق (أو فوراً إذا كان محجوباً)
-    if (state == AppLifecycleState.resumed &&
-        (_block != _Block.none || DateTime.now().difference(_lastCheck) > const Duration(minutes: 5))) {
+    if (_block != _Block.none || DateTime.now().difference(_lastCheck) > const Duration(minutes: 5)) {
       _check();
+    } else if (back && !_checking) {
+      // قبل الخمس دقائق: الأشكال فقط، ولا تظهر «لا يوجد إنترنت» إذا ما وصل الرد
+      refreshStoreLook();
     }
   }
 
@@ -102,6 +113,7 @@ class _AppGateState extends State<AppGate> with WidgetsBindingObserver {
       if (!mounted) return;
       _app = toMap(s['app']);
       applyStoreLook(s);
+      FirstLook.done(saved: true);
       final v = Push.version;
       final block = _app['maintenance'] == true
           ? _Block.maintenance
@@ -114,6 +126,7 @@ class _AppGateState extends State<AppGate> with WidgetsBindingObserver {
         WidgetsBinding.instance.addPostFrameCallback((_) => _afterOpen(s));
       }
     } catch (e) {
+      FirstLook.done();
       if (!mounted) return;
       setState(() {
         // بدون رد من الخادم = لا يوجد إنترنت (أو الخادم لا يصل). خطأ آخر من الخادم لا يحجب التطبيق

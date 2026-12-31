@@ -9,6 +9,7 @@ import '../core/theme.dart';
 import '../widgets/account_designs.dart';
 import '../widgets/common.dart';
 import '../widgets/forms.dart';
+import '../widgets/keyboard.dart';
 
 /// معلوماتي: الاسم والجوال (البريد ثابت)
 class ProfileScreen extends StatefulWidget {
@@ -40,7 +41,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Future<void> _save() async {
     setState(() => _fields = {});
-    if (!(_form.currentState?.validate() ?? false)) return;
+    if (!checkForm(_form)) return;
     setState(() {
       _busy = true;
       _error = null;
@@ -54,7 +55,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       if (!mounted) return;
       toast(context, msg);
       if (widget.embedded) {
-        FocusScope.of(context).unfocus();
+        hideKeyboard();
         setState(() => _busy = false);
       } else {
         Navigator.pop(context);
@@ -120,47 +121,52 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Widget _classic() => Scaffold(
     appBar: AppBar(title: Text(tr('معلوماتي'))),
-    body: Form(
-      key: _form,
-      child: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  AppField(
-                    controller: _name,
-                    label: tr('الاسم الكامل'),
-                    serverError: _fields['full_name'],
-                    validator: (v) => (v ?? '').trim().length < 2 ? tr('اكتب اسمك') : null,
-                  ),
-                  PhoneInput(
-                    controller: _phone,
-                    country: _country,
-                    onCountry: (v) => setState(() => _country = v),
-                    serverError: _fields['phone'],
-                  ),
-                  InputDecorator(
-                    decoration: InputDecoration(labelText: tr('البريد الإلكتروني'), enabled: false),
-                    child: Text(
-                      _c.email,
-                      textDirection: TextDirection.ltr,
-                      style: TextStyle(color: AppColors.muted),
+    body: TapToHideKeyboard(
+      child: Form(
+        key: _form,
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    AppField(
+                      controller: _name,
+                      label: tr('الاسم الكامل'),
+                      serverError: _fields['full_name'],
+                      validator: (v) => (v ?? '').trim().length < 2 ? tr('اكتب اسمك') : null,
                     ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(tr('لا يمكن تغيير البريد الإلكتروني.'), style: TextStyle(color: AppColors.muted, fontSize: 12)),
-                ],
+                    PhoneInput(
+                      controller: _phone,
+                      country: _country,
+                      onCountry: (v) => setState(() => _country = v),
+                      serverError: _fields['phone'],
+                    ),
+                    InputDecorator(
+                      decoration: InputDecoration(labelText: tr('البريد الإلكتروني'), enabled: false),
+                      child: Text(
+                        _c.email,
+                        textDirection: TextDirection.ltr,
+                        style: TextStyle(color: AppColors.muted),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      tr('لا يمكن تغيير البريد الإلكتروني.'),
+                      style: TextStyle(color: AppColors.muted, fontSize: 12),
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
-          const SizedBox(height: 16),
-          FormMessage(_error),
-          BusyButton(label: tr('حفظ'), busy: _busy, onPressed: _save),
-        ],
+            const SizedBox(height: 16),
+            FormMessage(_error),
+            BusyButton(label: tr('حفظ'), busy: _busy, onPressed: _save),
+          ],
+        ),
       ),
     ),
   );
@@ -270,7 +276,7 @@ class _SecurityScreenState extends State<SecurityScreen> {
 
   Future<void> _change() async {
     setState(() => _fields = {});
-    if (!(_form.currentState?.validate() ?? false)) return;
+    if (!checkForm(_form)) return;
     setState(() {
       _busy = true;
       _msg = null;
@@ -299,6 +305,7 @@ class _SecurityScreenState extends State<SecurityScreen> {
   }
 
   Future<void> _delete() async {
+    hideKeyboard();
     final pass = TextEditingController();
     final password = await showDialog<String>(
       context: context,
@@ -415,58 +422,60 @@ class _SecurityScreenState extends State<SecurityScreen> {
 
   Widget _classic() => Scaffold(
     appBar: AppBar(title: Text(tr('الأمان'))),
-    body: ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Form(
-              key: _form,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(tr('تغيير كلمة المرور'), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-                  const SizedBox(height: 14),
-                  PasswordField(
-                    controller: _current,
-                    label: tr('كلمة المرور الحالية'),
-                    serverError: _fields['current_password'],
-                    validator: (v) => (v ?? '').isEmpty ? tr('اكتب كلمة المرور الحالية') : null,
-                  ),
-                  PasswordField(
-                    controller: _next,
-                    label: tr('كلمة المرور الجديدة'),
-                    isNew: true,
-                    serverError: _fields['password'],
-                    validator: passwordRule,
-                  ),
-                  PasswordField(
-                    controller: _next2,
-                    label: tr('تأكيد كلمة المرور الجديدة'),
-                    isNew: true,
-                    validator: (v) => v == _next.text ? null : tr('كلمتا المرور غير متطابقتين'),
-                  ),
-                  FormMessage(_msg, success: _ok),
-                  BusyButton(label: tr('تغيير كلمة المرور'), busy: _busy, onPressed: _change),
-                ],
+    body: TapToHideKeyboard(
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Form(
+                key: _form,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(tr('تغيير كلمة المرور'), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                    const SizedBox(height: 14),
+                    PasswordField(
+                      controller: _current,
+                      label: tr('كلمة المرور الحالية'),
+                      serverError: _fields['current_password'],
+                      validator: (v) => (v ?? '').isEmpty ? tr('اكتب كلمة المرور الحالية') : null,
+                    ),
+                    PasswordField(
+                      controller: _next,
+                      label: tr('كلمة المرور الجديدة'),
+                      isNew: true,
+                      serverError: _fields['password'],
+                      validator: passwordRule,
+                    ),
+                    PasswordField(
+                      controller: _next2,
+                      label: tr('تأكيد كلمة المرور الجديدة'),
+                      isNew: true,
+                      validator: (v) => v == _next.text ? null : tr('كلمتا المرور غير متطابقتين'),
+                    ),
+                    FormMessage(_msg, success: _ok),
+                    BusyButton(label: tr('تغيير كلمة المرور'), busy: _busy, onPressed: _change),
+                  ],
+                ),
               ),
             ),
           ),
-        ),
-        const SizedBox(height: 16),
-        Card(
-          child: ListTile(
-            leading: Icon(Icons.delete_forever_outlined, color: AppColors.sale),
-            title: Text(
-              tr('حذف الحساب'),
-              style: TextStyle(color: AppColors.sale, fontWeight: FontWeight.w600),
+          const SizedBox(height: 16),
+          Card(
+            child: ListTile(
+              leading: Icon(Icons.delete_forever_outlined, color: AppColors.sale),
+              title: Text(
+                tr('حذف الحساب'),
+                style: TextStyle(color: AppColors.sale, fontWeight: FontWeight.w600),
+              ),
+              subtitle: Text(tr('حذف حسابك وبياناتك نهائياً')),
+              onTap: _delete,
             ),
-            subtitle: Text(tr('حذف حسابك وبياناتك نهائياً')),
-            onTap: _delete,
           ),
-        ),
-      ],
+        ],
+      ),
     ),
   );
 }

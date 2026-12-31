@@ -6,6 +6,7 @@ import '../core/models.dart';
 import '../core/store_settings.dart';
 import '../core/theme.dart';
 import 'forms.dart';
+import 'keyboard.dart';
 
 /// نتيجة «نسيت كلمة المرور»: رسالة للعرض في نموذج الدخول، والبريد لتعبئته
 typedef ForgotResult = ({String message, String? email, bool changed});
@@ -21,6 +22,7 @@ Future<ForgotResult?> showForgotSheet(BuildContext context, {String email = '', 
   return showModalBottomSheet<ForgotResult>(
     context: context,
     isScrollControlled: true,
+    useSafeArea: true,
     backgroundColor: AppColors.card,
     shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
     builder: (_) => _ForgotSheet(email: email, whatsapp: s?['reset_whatsapp'] == true, startPhone: byPhone),
@@ -64,8 +66,8 @@ class _ForgotSheetState extends State<_ForgotSheet> {
   }
 
   Future<void> _run(Future<void> Function() job) async {
-    if (!(_form.currentState?.validate() ?? false)) return;
-    FocusScope.of(context).unfocus();
+    if (!checkForm(_form)) return;
+    hideKeyboard();
     setState(() {
       _busy = true;
       _error = null;
@@ -127,42 +129,44 @@ class _ForgotSheetState extends State<_ForgotSheet> {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.fromLTRB(20, 18, 20, 18 + MediaQuery.viewInsetsOf(context).bottom),
-      child: SafeArea(
-        top: false,
-        child: SingleChildScrollView(
-          child: Form(
-            key: _form,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  _step == _Step.password ? tr('كلمة مرور جديدة') : tr('نسيت كلمة المرور؟'),
-                  style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
-                ),
-                const SizedBox(height: 12),
-                if (widget.whatsapp && _step == _Step.start) ...[
-                  SegmentedButton<bool>(
-                    showSelectedIcon: false,
-                    segments: [
-                      ButtonSegment(value: false, label: Text(tr('البريد الإلكتروني'))),
-                      ButtonSegment(value: true, label: Text(tr('واتساب'))),
-                    ],
-                    selected: {_byPhone},
-                    onSelectionChanged: (v) => setState(() {
-                      _byPhone = v.first;
-                      _error = null;
-                      _fields = const {};
-                    }),
+    return TapToHideKeyboard(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(20, 18, 20, 18 + MediaQuery.viewInsetsOf(context).bottom),
+        child: SafeArea(
+          top: false,
+          child: SingleChildScrollView(
+            child: Form(
+              key: _form,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    _step == _Step.password ? tr('كلمة مرور جديدة') : tr('نسيت كلمة المرور؟'),
+                    style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
                   ),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 12),
+                  if (widget.whatsapp && _step == _Step.start) ...[
+                    SegmentedButton<bool>(
+                      showSelectedIcon: false,
+                      segments: [
+                        ButtonSegment(value: false, label: Text(tr('البريد الإلكتروني'))),
+                        ButtonSegment(value: true, label: Text(tr('واتساب'))),
+                      ],
+                      selected: {_byPhone},
+                      onSelectionChanged: (v) => setState(() {
+                        _byPhone = v.first;
+                        _error = null;
+                        _fields = const {};
+                      }),
+                    ),
+                    const SizedBox(height: 14),
+                  ],
+                  FormMessage(_error),
+                  FormMessage(_info, success: true),
+                  ..._body(),
                 ],
-                FormMessage(_error),
-                FormMessage(_info, success: true),
-                ..._body(),
-              ],
+              ),
             ),
           ),
         ),

@@ -1,6 +1,38 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/theme.dart';
+
+/// أول فتح بعد التثبيت: ما فيه أشكال محفوظة، فشاشة البداية تنتظر أشكال المتجر (بحد أقصى [limit])
+/// حتى ما يشوف العميل الشكل القديم ثم يتبدل قدامه. بعدها ما تنتظر أبداً.
+class FirstLook {
+  FirstLook._();
+  static const _key = 'store_look_v1';
+  static const limit = Duration(milliseconds: 1500);
+  static Completer<void>? _wait;
+
+  static Future<void>? get wait => _wait?.future;
+
+  static Future<void> load() async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      if (p.getBool(_key) != true) _wait = Completer<void>();
+    } catch (_) {}
+  }
+
+  /// [saved] وصلت الأشكال وانحفظت. بدون رد (لا إنترنت) تكمل البداية وتنتظر المرة الجاية
+  static void done({bool saved = false}) {
+    final w = _wait;
+    if (w == null) return;
+    if (!w.isCompleted) w.complete();
+    if (saved) {
+      _wait = null;
+      SharedPreferences.getInstance().then((p) => p.setBool(_key, true)).catchError((_) => false);
+    }
+  }
+}
 
 /// شاشة البداية: شعار توباد يظهر بحركة بسيطة (تكبير ناعم + ظهور) لثانية تقريباً ثم تتلاشى فوق التطبيق
 class SplashOverlay extends StatefulWidget {
@@ -18,13 +50,29 @@ class _SplashOverlayState extends State<SplashOverlay> with SingleTickerProvider
   @override
   void initState() {
     super.initState();
-    _c.forward().whenComplete(() {
-      if (mounted) setState(() => _done = true);
-    });
+    _run();
+  }
+
+  Timer? _limit;
+
+  Future<void> _run() async {
+    if (FirstLook.wait case final look?) {
+      // الشعار ثابت مكانه لين توصل الأشكال أو ينتهي الوقت، ثم يتلاشى كالعادة
+      await _c.animateTo(.75);
+      if (!mounted) return;
+      final late = Completer<void>();
+      _limit = Timer(FirstLook.limit, late.complete);
+      await Future.any([look, late.future]);
+      _limit?.cancel();
+      if (!mounted) return;
+    }
+    await _c.forward();
+    if (mounted) setState(() => _done = true);
   }
 
   @override
   void dispose() {
+    _limit?.cancel();
     _c.dispose();
     super.dispose();
   }

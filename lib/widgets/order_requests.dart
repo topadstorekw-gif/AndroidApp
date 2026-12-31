@@ -9,6 +9,7 @@ import '../core/theme.dart';
 import 'account_designs.dart';
 import 'common.dart';
 import 'order_extras.dart';
+import 'keyboard.dart';
 
 /// إلغاء الطلب (قبل تجهيزه) وطلب الإرجاع أو الاستبدال (بعد اكتماله) — مثل صفحة الطلب في الموقع
 /// يعمل بمفتاح رابط الطلب (n + k). إذا لم تصل حالة الطلب (من «طلباتي» في الحساب) يجلبها من orders/view.
@@ -116,14 +117,17 @@ class _OrderRequestsBoxState extends State<OrderRequestsBox> {
     );
   }
 
-  Future<T?> _sheet<T>(Widget child) => showModalBottomSheet<T>(
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    showDragHandle: true,
-    backgroundColor: AppColors.card,
-    builder: (_) => child,
-  );
+  Future<T?> _sheet<T>(Widget child) {
+    hideKeyboard();
+    return showModalBottomSheet<T>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      backgroundColor: AppColors.card,
+      builder: (_) => TapToHideKeyboard(child: child),
+    );
+  }
 }
 
 /// نافذة الإلغاء بشكل «حسابي» المختار. ترجع الطلب بعد الإلغاء، أو null
@@ -305,6 +309,7 @@ class _CancelSheetState extends State<_CancelSheet> {
         const SizedBox(height: 6),
         TextField(
           controller: _note,
+          selectionControls: pageDragControls(_note),
           maxLength: 300,
           minLines: 2,
           maxLines: 4,
@@ -345,6 +350,7 @@ class _CancelSheetState extends State<_CancelSheet> {
               _reasonList(toList(snap.data!['cancel']), _reason, (v) => setState(() => _reason = v)),
             TextField(
               controller: _note,
+              selectionControls: pageDragControls(_note),
               maxLength: 300,
               maxLines: 2,
               decoration: InputDecoration(hintText: tr('ملاحظة (اختياري)')),
@@ -515,6 +521,7 @@ class _ReturnSheetState extends State<_ReturnSheet> {
         const SizedBox(height: 6),
         TextField(
           controller: _note,
+          selectionControls: pageDragControls(_note),
           maxLength: 1000,
           minLines: 2,
           maxLines: 5,
@@ -618,6 +625,7 @@ class _ReturnSheetState extends State<_ReturnSheet> {
                 _reasonList(toList(snap.data!['return']), _reason, (v) => setState(() => _reason = v)),
               TextField(
                 controller: _note,
+                selectionControls: pageDragControls(_note),
                 maxLength: 1000,
                 maxLines: 3,
                 decoration: InputDecoration(hintText: tr('اشرح المشكلة (يساعدنا على خدمتك أسرع)')),

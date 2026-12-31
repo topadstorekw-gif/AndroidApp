@@ -7,6 +7,7 @@ import '../core/models.dart';
 import '../core/theme.dart';
 import 'account_designs.dart';
 import 'common.dart';
+import 'keyboard.dart';
 
 /// «كيف كانت تجربة التوصيل؟» في تفاصيل الطلب المكتمل: ثلاثة وجوه 😊 😐 😞 مرة واحدة.
 /// 😊 تُرسل مباشرة، و😐/😞 تفتح خانة ملاحظة اختيارية ثم «إرسال». النتيجة في لوحة التحكم (صفحة الطلب وقائمة الطلبات).
@@ -110,6 +111,7 @@ class _DeliveryFeedbackCardState extends State<DeliveryFeedbackCard> {
             const SizedBox(height: 10),
             TextField(
               controller: _note,
+              selectionControls: pageDragControls(_note),
               maxLength: 300,
               minLines: 2,
               maxLines: 4,
@@ -210,6 +212,7 @@ class _DeliveryFeedbackCardState extends State<DeliveryFeedbackCard> {
                         children: [
                           TextField(
                             controller: _note,
+                            selectionControls: pageDragControls(_note),
                             maxLength: 300,
                             minLines: 2,
                             maxLines: 4,

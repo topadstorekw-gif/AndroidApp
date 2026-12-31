@@ -16,6 +16,7 @@ import '../screens/cart_screen.dart';
 import 'account_designs.dart';
 import 'common.dart';
 import 'forms.dart';
+import 'keyboard.dart';
 
 /// رقم الطلب ومفتاحه من رابط الطلب (/order?n=…&k=… أو رابط الفاتورة)
 ({String n, String k})? orderKeys(String? url) {
@@ -43,7 +44,9 @@ Future<Map<String, dynamic>?> fetchOrderView(BuildContext context, String n, Str
             isScrollControlled: true,
             backgroundColor: AppColors.card,
             shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
-            builder: (_) => _VerifySheet(number: n, message: e.message),
+            builder: (_) => TapToHideKeyboard(
+              child: _VerifySheet(number: n, message: e.message),
+            ),
           );
     if (ok != true) return null;
     final r = await Api.instance.get('orders/view', query: {'n': n, 'k': k});

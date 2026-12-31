@@ -13,7 +13,9 @@ import '../core/theme.dart';
 import '../widgets/auth_designs.dart';
 import '../widgets/common.dart';
 import '../widgets/forgot_sheet.dart';
+import '../widgets/app_gate.dart' show applyStoreLook;
 import '../widgets/forms.dart';
+import '../widgets/keyboard.dart';
 import '../widgets/whatsapp_login.dart';
 
 /// يفتح شاشة الدخول ويرجع true إذا دخل العميل
@@ -118,32 +120,34 @@ class _AuthScreenState extends State<AuthScreen> {
         title: Text(_verifyEmail != null ? tr('تفعيل الحساب') : (_register ? tr('إنشاء حساب') : tr('تسجيل الدخول'))),
       ),
       body: SafeArea(
-        child: ListView(
-          padding: EdgeInsets.fromLTRB(wideSide(context, 560, 20), 20, wideSide(context, 560, 20), 32),
-          children: [
-            Center(
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(16),
-                child: Image.asset('assets/logo.png', width: 72, height: 72),
+        child: TapToHideKeyboard(
+          child: ListView(
+            padding: EdgeInsets.fromLTRB(wideSide(context, 560, 20), 20, wideSide(context, 560, 20), 32),
+            children: [
+              Center(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(16),
+                  child: Image.asset('assets/logo.png', width: 72, height: 72),
+                ),
               ),
-            ),
-            const SizedBox(height: 20),
-            if (_verifyEmail != null)
-              _VerifyPanel(
-                email: _verifyEmail!,
-                justRegistered: _justRegistered,
-                onBack: () => setState(() {
-                  _verifyEmail = null;
-                  _register = false;
-                  _step = 0;
-                }),
-              )
-            else ...[
-              _Toggle(register: _register, onChanged: _switch),
               const SizedBox(height: 20),
-              AnimatedSwitcher(duration: const Duration(milliseconds: 200), child: _formOf()),
+              if (_verifyEmail != null)
+                _VerifyPanel(
+                  email: _verifyEmail!,
+                  justRegistered: _justRegistered,
+                  onBack: () => setState(() {
+                    _verifyEmail = null;
+                    _register = false;
+                    _step = 0;
+                  }),
+                )
+              else ...[
+                _Toggle(register: _register, onChanged: _switch),
+                const SizedBox(height: 20),
+                AnimatedSwitcher(duration: const Duration(milliseconds: 200), child: _formOf()),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );
@@ -241,12 +245,15 @@ class _LoginFormState extends State<_LoginForm> {
     _loadBio();
     StoreSettings.get()
         .then((s) {
+          // شكل جديد من لوحة التحكم: يُحفظ الآن ويظهر أول ما تنفتح الصفحة مرة ثانية (المفتوحة ما تتغير)
+          applyStoreLook(s);
           if (mounted && s['login_whatsapp'] == true) setState(() => _wa = true);
         })
         .catchError((_) {});
   }
 
   Future<void> _whatsApp() async {
+    hideKeyboard(); // حتى ما ترجع تنفتح بعد النافذة
     final r = await showWhatsAppLogin(context, phone: _byPhone ? localPhone(_phone.text) : '', country: _country);
     if (r == null || !mounted) return;
     switch (r.kind) {
@@ -303,7 +310,7 @@ class _LoginFormState extends State<_LoginForm> {
 
   Future<void> _submit() async {
     if (_busy) return; // زر «تم» في لوحة المفاتيح والطلب شغال
-    if (!(_form.currentState?.validate() ?? false)) return;
+    if (!checkForm(_form)) return;
     // «خطوة بخطوة»: البريد أو الرقم أول، ثم كلمة المرور
     if (widget.design == 4 && widget.step == 0) {
       setState(() => _error = _notice = null);
@@ -406,8 +413,10 @@ class _LoginFormState extends State<_LoginForm> {
 
   /// رسالة نجاح (بعد تغيير كلمة المرور أو إرسال رابط الاستعادة)
   String? _notice;
+  final _noticeKey = GlobalKey();
 
   Future<void> _forgot() async {
+    hideKeyboard(); // حتى ما ترجع تنفتح وتغطي رسالة «افتح الرابط من بريدك»
     final r = await showForgotSheet(context, email: _byPhone ? '' : _email.text.trim(), byPhone: _byPhone);
     if (r == null || !mounted) return;
     setState(() {
@@ -418,6 +427,10 @@ class _LoginFormState extends State<_LoginForm> {
         _email.text = r.email!;
       }
       if (r.changed) _password.clear();
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final c = _noticeKey.currentContext;
+      if (c != null) showInPage(c);
     });
   }
 
@@ -525,7 +538,7 @@ class _LoginFormState extends State<_LoginForm> {
                   Expanded(child: forgot),
                 ],
               ),
-            AuthNote(_notice, pal: p, success: true),
+            AuthNote(_notice, key: _noticeKey, pal: p, success: true),
             AuthNote(_error, pal: p),
             const SizedBox(height: 10),
             if (_bio != null && !pair && others)
@@ -683,15 +696,22 @@ class _LoginFormState extends State<_LoginForm> {
               ),
             Align(
               alignment: AlignmentDirectional.centerStart,
-              child: TextButton.icon(
-                style: TextButton.styleFrom(foregroundColor: AppColors.link, padding: EdgeInsets.zero),
-                onPressed: () => setState(() => _byPhone = !_byPhone),
-                icon: Icon(_byPhone ? Icons.alternate_email : Icons.smartphone, size: 18),
-                label: Text(_byPhone ? tr('الدخول بالبريد الإلكتروني') : tr('الدخول برقم الجوال')),
+              // «التالي» في لوحة المفاتيح يروح لكلمة المرور، مو لهذا الزر
+              child: ExcludeFocus(
+                child: TextButton.icon(
+                  style: TextButton.styleFrom(foregroundColor: AppColors.link, padding: EdgeInsets.zero),
+                  onPressed: () => setState(() => _byPhone = !_byPhone),
+                  icon: Icon(_byPhone ? Icons.alternate_email : Icons.smartphone, size: 18),
+                  label: Text(_byPhone ? tr('الدخول بالبريد الإلكتروني') : tr('الدخول برقم الجوال')),
+                ),
               ),
             ),
             const SizedBox(height: 4),
-            PasswordField(controller: _password, validator: (v) => (v ?? '').isEmpty ? tr('اكتب كلمة المرور') : null),
+            PasswordField(
+              controller: _password,
+              validator: (v) => (v ?? '').isEmpty ? tr('اكتب كلمة المرور') : null,
+              onSubmit: _submit,
+            ),
             Align(
               alignment: AlignmentDirectional.centerEnd,
               child: TextButton(
@@ -701,7 +721,7 @@ class _LoginFormState extends State<_LoginForm> {
               ),
             ),
             const SizedBox(height: 8),
-            FormMessage(_notice, success: true),
+            FormMessage(_notice, key: _noticeKey, success: true),
             FormMessage(_error),
             BusyButton(label: tr('تسجيل الدخول'), busy: _busy, onPressed: _submit),
             if (_wa) ...[
@@ -786,7 +806,7 @@ class _RegisterFormState extends State<_RegisterForm> {
   Future<void> _submit() async {
     if (_busy) return; // زر «تم» في لوحة المفاتيح والطلب شغال
     setState(() => _fields = {});
-    if (!(_form.currentState?.validate() ?? false)) return;
+    if (!checkForm(_form)) return;
     // «خطوة بخطوة»: سؤال سؤال حتى آخر خانة
     if (widget.design == 4 && widget.step < 4) {
       setState(() => _error = null);

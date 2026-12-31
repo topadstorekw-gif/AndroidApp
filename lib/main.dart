@@ -57,6 +57,7 @@ Future<void> main() async {
   await CardDesigns.loadGallery(); // تقليب صور المنتج داخل البطاقة (تشغيل/إيقاف من لوحة التحكم)
   await ShipBar.load(); // شريط الشحن أعلى الرئيسية (تشغيل/إيقاف من لوحة التحكم)
   await CardDesigns.loadLowStock(); // «آخر قطعة» شغّالة أو موقفة من إعدادات المتجر
+  await FirstLook.load(); // أول فتح بعد التثبيت: البداية تنتظر أشكال المتجر
   final cart = Cart();
   final auth = Auth();
   await cart.load();

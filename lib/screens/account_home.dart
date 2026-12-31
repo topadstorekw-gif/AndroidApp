@@ -38,6 +38,10 @@ class _AcHomeState extends State<_AcHome> with WidgetsBindingObserver {
       _tab = 0;
       if (widget.customer == null) {
         _data.clear();
+        // بعد الخروج يبان الترحيب وزر الدخول من فوق
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && _scroll.hasClients) _scroll.jumpTo(0);
+        });
       } else {
         _load();
       }
@@ -89,6 +93,8 @@ class _AcHomeState extends State<_AcHome> with WidgetsBindingObserver {
   Future<void> _refresh() async {
     final auth = context.read<Auth>();
     if (Ac.d == 4 && _tab == 1) accountPulled.value++;
+    refreshStoreLook(); // شكل جديد من لوحة التحكم
+    unawaited(SiteInfo.load());
     await Future.wait([auth.refresh(), _load(force: true), Inbox.instance.load()]);
   }
 
@@ -100,14 +106,19 @@ class _AcHomeState extends State<_AcHome> with WidgetsBindingObserver {
         unawaited(Inbox.instance.read(i.id));
       }
     }
+    if (!mounted) return;
+    hideKeyboard();
     await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
     if (mounted) await _load();
   }
 
-  /// صفحة الطلب تجيب آخر حالة، فتتحدث هنا معها
   Future<void> _order(String number) async {
-    await openAccountOrder(context, number);
-    unawaited(_data.refreshOrders());
+    // بعد الرجوع: اللي تغيّر من صفحة الطلب (تقييم) يتحدث هنا
+    unawaited(
+      openAccountOrder(context, number).then((_) {
+        if (mounted) _load();
+      }),
+    );
   }
 
   @override
@@ -117,9 +128,11 @@ class _AcHomeState extends State<_AcHome> with WidgetsBindingObserver {
       child: Builder(
         builder: (context) => Scaffold(
           backgroundColor: Ac.bg,
-          body: ListenableBuilder(
-            listenable: Listenable.merge([_data, Inbox.instance]),
-            builder: (context, _) => _body(context),
+          body: TapToHideKeyboard(
+            child: ListenableBuilder(
+              listenable: Listenable.merge([_data, Inbox.instance]),
+              builder: (context, _) => _body(context),
+            ),
           ),
         ),
       ),
@@ -688,7 +701,7 @@ class _AcHomeState extends State<_AcHome> with WidgetsBindingObserver {
 
   void _pickTab(int i) {
     if (i == _tab) return;
-    FocusScope.of(context).unfocus();
+    hideKeyboard();
     setState(() => _tab = i);
     // إذا كانت التبويبات ملتصقة فوق: المحتوى الجديد يبدأ من أوله
     final pinned = _whoHeight;
@@ -1145,11 +1158,8 @@ class _AcSupport extends StatelessWidget {
   static const _icons = {'whatsapp': 'chat', 'instagram': 'cam', 'snapchat': 'cam', 'tiktok': 'note'};
 
   @override
-  Widget build(BuildContext context) => FutureBuilder<Map<String, dynamic>>(
-    future: _Support.site(),
-    builder: (context, snap) {
-      final s = snap.data;
-      if (s == null) return const SizedBox.shrink();
+  Widget build(BuildContext context) => SiteInfo(
+    builder: (context, s) {
       final x = _SiteLinks(s);
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1193,9 +1203,7 @@ class _AcSupport extends StatelessWidget {
 
 /// «طلباتي» بالشكل المختار
 class _AcOrders extends StatefulWidget {
-  const _AcOrders({required this.opening, required this.open});
-  final String? opening;
-  final Future<void> Function(String number) open;
+  const _AcOrders();
 
   @override
   State<_AcOrders> createState() => _AcOrdersState();
@@ -1265,8 +1273,7 @@ class _AcOrdersState extends State<_AcOrders> {
             return AcOrderCard(
               key: ValueKey(o.number),
               order: o,
-              busy: widget.opening == o.number,
-              open: () => widget.open(o.number),
+              open: () async => unawaited(openAccountOrder(context, o.number)),
               last: i == list.length - 1,
             );
           },

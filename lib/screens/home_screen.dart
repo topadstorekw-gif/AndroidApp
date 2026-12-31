@@ -11,7 +11,6 @@ import '../core/i18n.dart';
 import '../core/inbox.dart';
 import '../core/links.dart';
 import '../core/models.dart';
-import '../core/store_settings.dart';
 import '../core/theme.dart';
 import '../widgets/app_gate.dart';
 import '../widgets/brands_mosaic.dart';
@@ -124,7 +123,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   static Future<HomeData> _load() async {
     // سحب الصفحة للتحديث يحدّث إعدادات المتجر أيضاً (شريط الشحن، شكل البطاقات…) بدون انتظارها
-    StoreSettings.get(fresh: true).then(applyStoreLook, onError: (_) {});
+    refreshStoreLook();
     if (Inbox.instance.loaded) Inbox.instance.load(); // عدد الجرس
     final results = await Future.wait([Api.instance.get('home'), Api.instance.get('brands')]);
     return HomeData(results[0], toList(results[1]['brands']).map(Brand.fromJson).toList());
