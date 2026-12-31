@@ -63,6 +63,15 @@ DateTime? _parseDay(String s) {
 /// «14 ديسمبر 2026» (أسماء الشهور بالعربي والأرقام إنجليزية)
 String _fmtDay(DateTime d) => '${d.day} ${(L.en ? _enMonths : _arMonths)[d.month - 1]} ${d.year}';
 
+/// سطر الضمان تحت المنتج في أشكال «حسابي»: «ضمان سنة كاملة، حتى 20 ديسمبر 2027»
+String warrantyLine(int months, String until) {
+  final to = _parseDay(until);
+  if (to == null) return warrantyTitle(months);
+  final now = DateTime.now();
+  final ended = to.isBefore(DateTime(now.year, now.month, now.day));
+  return tr(ended ? '{0}، انتهى في {1}' : '{0}، حتى {1}', [warrantyTitle(months), _fmtDay(to)]);
+}
+
 // ألوان البطاقة (فاتح / ليلي)
 Color get _border => AppColors.dark ? const Color(0xFF1F5A48) : const Color(0xFFB7E4D3);
 Color get _bgFrom => AppColors.dark ? const Color(0xFF0F2A23) : const Color(0xFFEFFAF5);

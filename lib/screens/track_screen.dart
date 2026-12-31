@@ -4,6 +4,8 @@ import '../core/api.dart';
 import '../core/i18n.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
+import '../widgets/account_designs.dart';
+import '../widgets/account_orders.dart';
 import '../widgets/common.dart';
 import '../widgets/forms.dart';
 import '../widgets/order_extras.dart';
@@ -108,6 +110,7 @@ class _TrackOrderScreenState extends State<TrackOrderScreen> {
   @override
   Widget build(BuildContext context) {
     final orders = _orders;
+    if (AccountDesigns.on) return _designed(orders);
     return Scaffold(
       appBar: AppBar(title: Text(tr('تتبع طلبك'))),
       body: ListView(
@@ -173,6 +176,75 @@ class _TrackOrderScreenState extends State<TrackOrderScreen> {
     );
   }
 
+  void _mode(bool number) => setState(() {
+    _withNumber = number;
+    _error = null;
+    _info = null;
+  });
+
+  Widget _designed(List<Map<String, dynamic>>? orders) => AcPage(
+    title: Text(tr('تتبع طلبك')),
+    children: orders == null
+        ? [
+            acPad(
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (_withNumber) txm(tr('اعرف حالة طلبك ورقم تتبع الشحنة')),
+                  if (_withNumber) const SizedBox(height: 14),
+                  FormMessage(_error),
+                  FormMessage(_info, success: true),
+                  if (_withNumber) ..._numberForm() else ..._codeForm(),
+                  const SizedBox(height: 9),
+                  AcButton(
+                    _withNumber ? tr('ما عندي رقم الطلب') : tr('عندي رقم الطلب'),
+                    kind: AcKind.alt,
+                    onTap: _busy ? null : () => _mode(!_withNumber),
+                  ),
+                ],
+              ),
+            ),
+          ]
+        : [
+            acPad(
+              Row(
+                children: [
+                  Expanded(
+                    child: tx(
+                      orders.isEmpty ? tr('لا توجد طلبات') : tr('طلباتك ({0})', [orders.length]),
+                      size: 17,
+                      w: w7,
+                    ),
+                  ),
+                  AcLink(
+                    tr('بحث جديد'),
+                    onTap: () => setState(() {
+                      _orders = null;
+                      _codeSent = false;
+                      _code.clear();
+                    }),
+                  ),
+                ],
+              ),
+              bottom: 6,
+            ),
+            for (final (i, o) in orders.indexed) ...[
+              AcOrderCard(
+                key: ValueKey(toS(o['number'])),
+                order: AcOrder(o),
+                open: () => _open(o),
+                last: i == orders.length - 1,
+              ),
+              if (AcOrder(o).shipment != null)
+                AcBox(
+                  padding: const EdgeInsets.symmetric(vertical: 5),
+                  // الشكل 4: زر «تتبع الطلب» موجود في البطاقة
+                  children: [AcShip(AcOrder(o), link: Ac.d != 4)],
+                ),
+            ],
+          ],
+  );
+
   List<Widget> _numberForm() => [
     AppField(
       controller: _order,
@@ -197,7 +269,7 @@ class _TrackOrderScreenState extends State<TrackOrderScreen> {
       padding: EdgeInsets.only(bottom: 12),
       child: Text(
         tr('نسيت رقم الطلب؟ أدخل جوالك أو بريدك وسنرسل لك رمز تحقق (واتساب للجوال) لعرض كل طلباتك.'),
-        style: TextStyle(color: AppColors.muted, height: 1.5),
+        style: TextStyle(color: AccountDesigns.on ? Ac.muted : AppColors.muted, height: 1.5),
       ),
     ),
     AppField(
@@ -217,7 +289,7 @@ class _TrackOrderScreenState extends State<TrackOrderScreen> {
       ),
       BusyButton(label: tr('تأكيد الرمز'), busy: _busy, onPressed: _verify),
       TextButton(
-        style: TextButton.styleFrom(foregroundColor: AppColors.link),
+        style: TextButton.styleFrom(foregroundColor: AccountDesigns.on ? Ac.text : AppColors.link),
         onPressed: _busy ? null : _send,
         child: Text(tr('إرسال رمز جديد')),
       ),

@@ -7,6 +7,7 @@ import 'package:local_auth_android/local_auth_android.dart';
 import 'package:local_auth_darwin/local_auth_darwin.dart';
 
 import 'i18n.dart';
+import 'models.dart' show toS;
 
 /// الدخول بالبصمة أو بصمة الوجه:
 /// بعد دخول ناجح بكلمة المرور نسأل العميل إن أراد التفعيل، فنحفظ بيانات الدخول مشفّرة في خزنة الجوال
@@ -48,6 +49,17 @@ class Biometric {
     } catch (_) {
       return null;
     }
+  }
+
+  /// هل المحفوظ لهذا الحساب؟ (الجوال قد يكون محفوظاً فيه دخول حساب ثاني)
+  static Future<bool> savedFor({required String email, required String phone}) async {
+    final m = await saved();
+    if (m == null) return false;
+    final mail = toS(m['email']).trim().toLowerCase();
+    if (mail.isNotEmpty) return mail == email.trim().toLowerCase();
+    String digits(String s) => s.replaceAll(RegExp(r'\D'), '').replaceFirst(RegExp(r'^0+'), '');
+    final p = digits(toS(m['phone']));
+    return p.isNotEmpty && digits(phone).endsWith(p);
   }
 
   static Future<void> save({String? email, String? phone, String? country, required String password}) => _storage.write(

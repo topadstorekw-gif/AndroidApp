@@ -13,6 +13,7 @@ import '../core/links.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
 import '../screens/cart_screen.dart';
+import 'account_designs.dart';
 import 'common.dart';
 import 'forms.dart';
 
@@ -35,13 +36,15 @@ Future<Map<String, dynamic>?> fetchOrderView(BuildContext context, String n, Str
     return Map<String, dynamic>.from(r['order'] as Map);
   } on ApiException catch (e) {
     if (e.code != 'order_link_expired' || !context.mounted) rethrow;
-    final ok = await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: AppColors.card,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
-      builder: (_) => _VerifySheet(number: n, message: e.message),
-    );
+    final ok = AccountDesigns.on
+        ? await acSheet<bool>(context, (_) => _VerifySheet(number: n, message: e.message))
+        : await showModalBottomSheet<bool>(
+            context: context,
+            isScrollControlled: true,
+            backgroundColor: AppColors.card,
+            shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
+            builder: (_) => _VerifySheet(number: n, message: e.message),
+          );
     if (ok != true) return null;
     final r = await Api.instance.get('orders/view', query: {'n': n, 'k': k});
     return Map<String, dynamic>.from(r['order'] as Map);
@@ -84,7 +87,27 @@ class _VerifySheetState extends State<_VerifySheet> {
   }
 
   @override
-  Widget build(BuildContext context) => Padding(
+  Widget build(BuildContext context) => AcScope.on(context) ? _designed() : _classic(context);
+
+  Widget _designed() => AcSheetBody(
+    children: [
+      tx(orderNo(widget.number), size: 18, w: w7),
+      const SizedBox(height: 4),
+      txm(widget.message),
+      const SizedBox(height: 14),
+      FormMessage(_error),
+      AppField(
+        controller: _contact,
+        label: tr('الجوال أو البريد المستخدم في الطلب'),
+        hint: tr('9xxxxxxx أو name@email.com'),
+        keyboard: TextInputType.emailAddress,
+        ltr: true,
+      ),
+      BusyButton(label: tr('عرض الطلب'), busy: _busy, onPressed: _submit),
+    ],
+  );
+
+  Widget _classic(BuildContext context) => Padding(
     padding: EdgeInsets.fromLTRB(18, 18, 18, 18 + MediaQuery.viewInsetsOf(context).bottom),
     child: SafeArea(
       top: false,
@@ -123,6 +146,36 @@ class _VerifySheetState extends State<_VerifySheet> {
   );
 }
 
+/// تحميل الفاتورة داخل التطبيق (بنفس الجلسة) ثم نافذة المشاركة/الحفظ. [context] للزر نفسه (مكان النافذة على الآيباد)
+Future<void> shareInvoice(BuildContext context, {required String number, required String k, String? path}) async {
+  final box = context.findRenderObject() as RenderBox?;
+  final origin = box == null ? null : box.localToGlobal(Offset.zero) & box.size;
+  try {
+    final keys = orderKeys(path);
+    final bytes = await Api.instance.download(
+      'orders/invoice.pdf',
+      query: {'n': keys?.n ?? number, 'k': keys?.k ?? k, 'download': 1},
+    );
+    if (!context.mounted) return;
+    if (bytes == null) {
+      toast(context, tr('تعذّر تحميل الفاتورة. حاول مرة أخرى.'));
+      return;
+    }
+    final dir = await getTemporaryDirectory();
+    final file = File('${dir.path}/invoice-$number.pdf');
+    await file.writeAsBytes(bytes, flush: true);
+    await SharePlus.instance.share(
+      ShareParams(
+        files: [XFile(file.path, mimeType: 'application/pdf', name: 'invoice-$number.pdf')],
+        title: tr('فاتورة الطلب {0}', [number]),
+        sharePositionOrigin: origin,
+      ),
+    );
+  } catch (e) {
+    if (context.mounted) toast(context, e.toString());
+  }
+}
+
 /// زر «الفاتورة PDF»: يحمّلها داخل التطبيق (بنفس الجلسة) ثم يفتح نافذة المشاركة/الحفظ
 class InvoicePdfButton extends StatefulWidget {
   const InvoicePdfButton({super.key, required this.number, required this.k, this.path});
@@ -141,35 +194,9 @@ class _InvoicePdfButtonState extends State<InvoicePdfButton> {
   bool _busy = false;
 
   Future<void> _download() async {
-    final box = context.findRenderObject() as RenderBox?;
-    final origin = box == null ? null : box.localToGlobal(Offset.zero) & box.size;
     setState(() => _busy = true);
-    try {
-      final keys = orderKeys(widget.path);
-      final bytes = await Api.instance.download(
-        'orders/invoice.pdf',
-        query: {'n': keys?.n ?? widget.number, 'k': keys?.k ?? widget.k, 'download': 1},
-      );
-      if (!mounted) return;
-      if (bytes == null) {
-        toast(context, tr('تعذّر تحميل الفاتورة. حاول مرة أخرى.'));
-        return;
-      }
-      final dir = await getTemporaryDirectory();
-      final file = File('${dir.path}/invoice-${widget.number}.pdf');
-      await file.writeAsBytes(bytes, flush: true);
-      await SharePlus.instance.share(
-        ShareParams(
-          files: [XFile(file.path, mimeType: 'application/pdf', name: 'invoice-${widget.number}.pdf')],
-          title: tr('فاتورة الطلب {0}', [widget.number]),
-          sharePositionOrigin: origin,
-        ),
-      );
-    } catch (e) {
-      if (mounted) toast(context, e.toString());
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
+    await shareInvoice(context, number: widget.number, k: widget.k, path: widget.path);
+    if (mounted) setState(() => _busy = false);
   }
 
   @override
@@ -272,6 +299,61 @@ class ShipmentBox extends StatelessWidget {
 String orderItemName(Map<String, dynamic> i) =>
     toS(i['variant']).isEmpty ? toS(i['name']) : '${toS(i['name'])} — ${toS(i['variant'])}';
 
+/// يضيف منتجات الطلب للسلة بالأسعار والمخزون الحالي، ويذكر غير المتوفر، ثم يفتح السلة.
+/// [onAdded] بعد انتهاء الإضافة وقبل فتح أي نافذة
+Future<void> reorderItems(BuildContext context, List<Map<String, dynamic>> items, {VoidCallback? onAdded}) async {
+  final cart = context.read<Cart>();
+  var added = 0;
+  final missing = <String>[];
+  for (final i in items) {
+    final slug = toS(i['slug']).isNotEmpty ? toS(i['slug']) : toS(i['product_slug']);
+    final name = orderItemName(i);
+    if (slug.isEmpty) {
+      missing.add(name);
+      continue;
+    }
+    try {
+      final d = await Api.instance.get('products/${Uri.encodeComponent(slug)}');
+      var full = ProductDetail.fromJson(Map<String, dynamic>.from(d['product'] as Map));
+      // منتج له خيارات: نفس اللون الذي اشتراه، وإذا انحذف نعتبره غير متوفر
+      final variant = full.options?.variants.where((v) => v.name == toS(i['variant'])).firstOrNull;
+      if (full.options != null && variant == null) {
+        missing.add(name);
+        continue;
+      }
+      if (variant != null) full = full.choose(variant.id);
+      final p = full.toCart();
+      final n = p.inStock ? cart.add(p, toI(i['qty']).clamp(1, 99)) : 0;
+      if (n > 0) {
+        added += n;
+      } else {
+        missing.add(name);
+      }
+    } catch (_) {
+      missing.add(name);
+    }
+  }
+  onAdded?.call();
+  if (!context.mounted) return;
+  if (missing.isNotEmpty) {
+    await showDialog<void>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: Text(added > 0 ? tr('أضفنا المتوفر للسلة') : tr('المنتجات غير متوفرة حالياً')),
+        content: Text(
+          tr('غير متوفر الآن:\n{0}', [missing.map((m) => '• $m').join('\n')]),
+          style: const TextStyle(height: 1.6),
+        ),
+        actions: [TextButton(onPressed: () => Navigator.pop(d), child: Text(tr('حسناً')))],
+      ),
+    );
+    if (!context.mounted) return;
+  }
+  if (added > 0) {
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CartScreen()));
+  }
+}
+
 /// «اطلب مرة ثانية»: يضيف منتجات الطلب للسلة بالأسعار والمخزون الحالي، ثم يفتح السلة
 class ReorderButton extends StatefulWidget {
   const ReorderButton({super.key, required this.items});
@@ -287,57 +369,14 @@ class _ReorderButtonState extends State<ReorderButton> {
   bool _busy = false;
 
   Future<void> _reorder() async {
-    final cart = context.read<Cart>();
     setState(() => _busy = true);
-    var added = 0;
-    final missing = <String>[];
-    for (final i in widget.items) {
-      final slug = toS(i['slug']).isNotEmpty ? toS(i['slug']) : toS(i['product_slug']);
-      final name = orderItemName(i);
-      if (slug.isEmpty) {
-        missing.add(name);
-        continue;
-      }
-      try {
-        final d = await Api.instance.get('products/${Uri.encodeComponent(slug)}');
-        var full = ProductDetail.fromJson(Map<String, dynamic>.from(d['product'] as Map));
-        // منتج له خيارات: نفس اللون الذي اشتراه، وإذا انحذف نعتبره غير متوفر
-        final variant = full.options?.variants.where((v) => v.name == toS(i['variant'])).firstOrNull;
-        if (full.options != null && variant == null) {
-          missing.add(name);
-          continue;
-        }
-        if (variant != null) full = full.choose(variant.id);
-        final p = full.toCart();
-        final n = p.inStock ? cart.add(p, toI(i['qty']).clamp(1, 99)) : 0;
-        if (n > 0) {
-          added += n;
-        } else {
-          missing.add(name);
-        }
-      } catch (_) {
-        missing.add(name);
-      }
-    }
-    if (!mounted) return;
-    setState(() => _busy = false);
-    if (missing.isNotEmpty) {
-      await showDialog<void>(
-        context: context,
-        builder: (d) => AlertDialog(
-          title: Text(added > 0 ? tr('أضفنا المتوفر للسلة') : tr('المنتجات غير متوفرة حالياً')),
-          content: Text(
-            tr('غير متوفر الآن:\n{0}', [missing.map((m) => '• $m').join('\n')]),
-            style: const TextStyle(height: 1.6),
-          ),
-          actions: [TextButton(onPressed: () => Navigator.pop(d), child: Text(tr('حسناً')))],
-        ),
-      );
-      if (!mounted) return;
-    }
-    if (added > 0) {
-      Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CartScreen()));
-    }
+    await reorderItems(
+      context,
+      widget.items,
+      onAdded: () {
+        if (mounted) setState(() => _busy = false);
+      },
+    );
   }
 
   @override

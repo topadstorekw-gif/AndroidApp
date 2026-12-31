@@ -5,11 +5,15 @@ import '../core/countries.dart';
 import '../core/i18n.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
+import '../widgets/account_designs.dart';
 import '../widgets/common.dart';
 import '../widgets/forms.dart';
 
 /// يزيد مع كل تعديل على العناوين (حفظ/حذف/افتراضي) حتى تتحدث صفحة الدفع المفتوحة فوراً
 final addressesChanged = ValueNotifier<int>(0);
+
+/// سحب للتحديث في «حسابي» (الشكل 4) وتبويب «عناويني» مفتوح: يعيد تحميل القائمة فقط، بدون تنبيه صفحة الدفع
+final accountPulled = ValueNotifier<int>(0);
 
 /// سطر العنوان المختصر
 String addressLine(Map<String, dynamic> a) => [
@@ -25,7 +29,10 @@ String addressLine(Map<String, dynamic> a) => [
 
 /// عناويني
 class AddressesScreen extends StatefulWidget {
-  const AddressesScreen({super.key, this.pick = false});
+  const AddressesScreen({super.key, this.pick = false, this.embedded = false});
+
+  /// داخل تبويبات صفحة حسابي (الشكل 4)
+  final bool embedded;
 
   /// اختيار عنوان للطلب (يرجع العنوان المختار)
   final bool pick;
@@ -41,7 +48,18 @@ class _AddressesScreenState extends State<AddressesScreen> {
   @override
   void initState() {
     super.initState();
+    if (widget.embedded) {
+      addressesChanged.addListener(_load);
+      accountPulled.addListener(_load);
+    }
     _load();
+  }
+
+  @override
+  void dispose() {
+    addressesChanged.removeListener(_load);
+    accountPulled.removeListener(_load);
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -83,6 +101,15 @@ class _AddressesScreenState extends State<AddressesScreen> {
   @override
   Widget build(BuildContext context) {
     final list = _list;
+    if (AccountDesigns.on) {
+      return widget.embedded
+          ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: _designed(list))
+          : AcPage(
+              title: Text(widget.pick ? tr('اختر عنوان التوصيل') : tr('عناويني')),
+              onRefresh: _load,
+              children: _designed(list),
+            );
+    }
     return Scaffold(
       appBar: AppBar(title: Text(widget.pick ? tr('اختر عنوان التوصيل') : tr('عناويني'))),
       floatingActionButton: list == null || list.length >= 10
@@ -196,6 +223,78 @@ class _AddressesScreenState extends State<AddressesScreen> {
             ),
     );
   }
+
+  List<Widget> _designed(List<Map<String, dynamic>>? list) => [
+    if (list == null)
+      AcLoad(error: _error, onRetry: _load)
+    else ...[
+      if (list.isEmpty) AcEmpty(icon: 'pin', title: tr('لا توجد عناوين محفوظة.')),
+      for (final (i, a) in list.indexed) _card(a, top: i == 0 ? 0 : 12),
+      if (list.length < 10) acPad(AcButton(tr('عنوان جديد'), icon: 'plus', onTap: _edit), top: 14),
+    ],
+  ];
+
+  Widget _card(Map<String, dynamic> a, {required double top}) {
+    final id = toI(a['id']);
+    final isDefault = a['is_default'] == true;
+    final label = toS(a['label']);
+    final notes = toS(a['notes']);
+    return AcBox(
+      key: ValueKey(id),
+      top: top,
+      children: [
+        InkWell(
+          onTap: widget.pick ? () => Navigator.pop(context, a) : null,
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(Ac.side, 14, Ac.side, widget.pick ? 14 : 4),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Expanded(child: tx(label.isEmpty ? toS(a['recipient']) : label, size: 16, w: w7)),
+                    if (isDefault) AcTag(tr('الافتراضي')),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                tx(addressLine(a)),
+                txm(
+                  [
+                    if (label.isNotEmpty) toS(a['recipient']),
+                    ltr('+${countryOf(toS(a['country_code'])).dial} ${toS(a['phone'])}'),
+                  ].join(' · '),
+                ),
+                if (notes.isNotEmpty) txm(tr('للمندوب: {0}', [notes])),
+                if (!widget.pick)
+                  Transform.translate(
+                    offset: Offset(L.en ? -8 : 8, 0),
+                    child: Wrap(
+                      spacing: 8,
+                      children: [
+                        AcLink(tr('تعديل'), onTap: () => _edit(a)),
+                        if (!isDefault)
+                          AcLink(
+                            tr('اجعله الافتراضي'),
+                            onTap: () => _action(() => Api.instance.post('account/addresses/$id/default', {})),
+                          ),
+                        AcLink(
+                          tr('حذف'),
+                          danger: true,
+                          onTap: () async {
+                            if (!await acConfirm(context, tr('تحذف هذا العنوان؟'), tr('حذف'))) return;
+                            await _action(() => Api.instance.send('DELETE', 'account/addresses/$id'));
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 /// إضافة أو تعديل عنوان (يرجع قائمة العناوين بعد الحفظ)
@@ -283,6 +382,12 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
     final c = countryOf(_country);
     final kw = _country == 'KW';
     final regions = [...c.regions, if (_city != null && !c.regions.contains(_city)) _city!];
+    if (AccountDesigns.on) {
+      return AcPage(
+        title: Text(widget.address == null ? tr('عنوان جديد') : tr('تعديل العنوان')),
+        children: [acPad(Form(key: _form, child: _designed(c, kw, regions)), top: 4)],
+      );
+    }
     return Scaffold(
       appBar: AppBar(title: Text(widget.address == null ? tr('عنوان جديد') : tr('تعديل العنوان'))),
       body: Form(
@@ -408,4 +513,135 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
       ),
     );
   }
+
+  TextStyle get _dropText =>
+      TextStyle(fontFamily: Theme.of(context).textTheme.bodyMedium?.fontFamily, fontSize: 16, color: Ac.text);
+
+  Widget _designed(Country c, bool kw, List<String> regions) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      AppField(controller: _label, label: tr('اسم العنوان (اختياري)'), hint: tr('مثال: البيت، العمل')),
+      AppField(
+        controller: _recipient,
+        label: tr('اسم المستلم'),
+        serverError: _fields['recipient'],
+        validator: (v) => (v ?? '').trim().length < 2 ? tr('اكتب اسم المستلم') : null,
+      ),
+      FieldLabel(tr('الدولة')),
+      Padding(
+        padding: const EdgeInsets.only(bottom: 14),
+        child: DropdownButtonFormField<String>(
+          initialValue: _country,
+          isExpanded: true,
+          dropdownColor: Ac.card,
+          style: _dropText,
+          decoration: acDecoration(),
+          items: [for (final x in countries) DropdownMenuItem(value: x.code, child: Text(x.label))],
+          onChanged: (v) => setState(() {
+            _country = v ?? 'KW';
+            _city = null;
+          }),
+        ),
+      ),
+      PhoneInput(
+        controller: _phone,
+        country: _country,
+        allowed: [_country],
+        onCountry: (_) {},
+        label: tr('جوال المستلم'),
+        serverError: _fields['phone'],
+      ),
+      FieldLabel(tr('المحافظة')),
+      Padding(
+        padding: const EdgeInsets.only(bottom: 14),
+        child: DropdownButtonFormField<String>(
+          key: ValueKey('city-$_country'),
+          initialValue: _city,
+          isExpanded: true,
+          dropdownColor: Ac.card,
+          style: _dropText,
+          decoration: acDecoration(error: _fields['city']),
+          items: [for (final g in regions) DropdownMenuItem(value: g, child: Text(g))],
+          validator: (v) => v == null ? tr('اختر المحافظة') : null,
+          onChanged: (v) => setState(() => _city = v),
+        ),
+      ),
+      AppField(
+        controller: _area,
+        label: tr('المنطقة'),
+        hint: c.areaHint,
+        serverError: _fields['area'],
+        validator: (v) => (v ?? '').trim().isEmpty ? tr('اكتب المنطقة') : null,
+      ),
+      Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (kw) ...[
+            Expanded(
+              child: AppField(
+                controller: _block,
+                label: tr('القطعة'),
+                keyboard: TextInputType.number,
+                serverError: _fields['block'],
+                validator: (v) => (v ?? '').trim().isEmpty ? tr('اكتب القطعة') : null,
+              ),
+            ),
+            const SizedBox(width: 10),
+          ],
+          Expanded(
+            flex: 2,
+            child: AppField(
+              controller: _street,
+              label: tr('الشارع'),
+              serverError: _fields['street'],
+              validator: (v) => (v ?? '').trim().isEmpty ? tr('اكتب الشارع') : null,
+            ),
+          ),
+        ],
+      ),
+      Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            flex: 2,
+            child: AppField(
+              controller: _building,
+              label: tr('المنزل / المبنى'),
+              serverError: _fields['building'],
+              validator: (v) => (v ?? '').trim().isEmpty ? tr('اكتب رقم المنزل') : null,
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: AppField(controller: _floor, label: tr('الدور')),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: AppField(controller: _apartment, label: tr('الشقة')),
+          ),
+        ],
+      ),
+      AppField(controller: _notes, label: tr('إرشادات للمندوب (اختياري)'), maxLines: 2),
+
+      Semantics(
+        toggled: _default,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: widget.first ? null : () => setState(() => _default = !_default),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 10),
+            child: Row(
+              children: [
+                Expanded(child: tx(tr('العنوان الافتراضي'), w: w5)),
+                Opacity(opacity: widget.first ? .6 : 1, child: AcToggle(_default)),
+              ],
+            ),
+          ),
+        ),
+      ),
+      const SizedBox(height: 10),
+      FormMessage(_error),
+      BusyButton(label: tr('حفظ العنوان'), busy: _busy, onPressed: _save),
+    ],
+  );
 }

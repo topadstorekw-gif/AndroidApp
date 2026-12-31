@@ -5,6 +5,7 @@ import '../core/api.dart';
 import '../core/i18n.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
+import 'account_designs.dart';
 import 'common.dart';
 
 /// «كيف كانت تجربة التوصيل؟» في تفاصيل الطلب المكتمل: ثلاثة وجوه 😊 😐 😞 مرة واحدة.
@@ -78,8 +79,59 @@ class _DeliveryFeedbackCardState extends State<DeliveryFeedbackCard> {
     setState(() => _pick = r);
   }
 
+  Widget _designed() {
+    final rated = widget.data['rating'];
+    if (rated != null) {
+      return AcNote(text: tr('قيّمت تجربة التوصيل: {0}، شكراً لك!', [_labels[toI(rated)] ?? '']));
+    }
+    return AcNote(
+      title: tr('كيف كانت تجربة التوصيل؟'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SizedBox(height: 7),
+          Row(
+            children: [
+              for (final r in const [3, 2, 1]) ...[
+                if (r != 3) const SizedBox(width: 6),
+                Expanded(
+                  child: AcButton(
+                    _labels[r]!,
+                    kind: _pick == r ? AcKind.go : AcKind.alt,
+                    height: 40,
+                    busy: _sending && _pick == r,
+                    onTap: () => _choose(r),
+                  ),
+                ),
+              ],
+            ],
+          ),
+          if (_pick == 1 || _pick == 2) ...[
+            const SizedBox(height: 10),
+            TextField(
+              controller: _note,
+              maxLength: 300,
+              minLines: 2,
+              maxLines: 4,
+              style: TextStyle(color: Ac.text, fontSize: 16),
+              decoration: InputDecoration(hintText: tr('وش اللي ما عجبك؟ (اختياري)'), counterText: ''),
+            ),
+            const SizedBox(height: 9),
+            AcButton(tr('إرسال التقييم'), busy: _sending, onTap: () => _send(_pick!)),
+          ],
+          if (_error != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: tx(_error!, size: 14, c: Ac.bad),
+            ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (AcScope.on(context)) return _designed();
     final rated = widget.data['rating'];
     if (rated != null) {
       final r = toI(rated);

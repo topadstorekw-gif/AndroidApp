@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/countries.dart';
 import '../core/i18n.dart';
 import '../core/theme.dart';
+import 'account_designs.dart';
 
 /// تحويل الأرقام العربية إلى إنجليزية وحذف أي شيء غير الأرقام
 String digitsOnly(String s) {
@@ -128,10 +129,15 @@ class FieldLabel extends StatelessWidget {
   final String text;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 6),
-    child: Text(text, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, height: 1.3)),
-  );
+  Widget build(BuildContext context) => AcScope.on(context)
+      ? Padding(
+          padding: const EdgeInsets.fromLTRB(3, 0, 3, 5),
+          child: tx(text, size: 14, w: w6, h: 1.4),
+        )
+      : Padding(
+          padding: const EdgeInsets.only(bottom: 6),
+          child: Text(text, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, height: 1.3)),
+        );
 }
 
 TextStyle get _fieldText => TextStyle(fontSize: 16, color: AppColors.text);
@@ -185,8 +191,10 @@ class AppField extends StatelessWidget {
           textInputAction: action,
           autofillHints: autofill,
           style: _fieldText,
-          cursorColor: _fieldFocus,
-          decoration: siteDecoration(hint: hint, error: serverError, suffix: suffix),
+          cursorColor: AcScope.on(context) ? null : _fieldFocus,
+          decoration: AcScope.on(context)
+              ? acDecoration(hint: hint, error: serverError, suffix: suffix)
+              : siteDecoration(hint: hint, error: serverError, suffix: suffix),
         ),
       ],
     ),
@@ -231,7 +239,7 @@ class _PasswordFieldState extends State<PasswordField> {
       icon: Icon(
         _hidden ? Icons.visibility_outlined : Icons.visibility_off_outlined,
         size: 20,
-        color: _hidden ? AppColors.muted : _fieldFocus,
+        color: AcScope.on(context) ? Ac.muted : (_hidden ? AppColors.muted : _fieldFocus),
       ),
       onPressed: () => setState(() => _hidden = !_hidden),
     ),
@@ -269,6 +277,8 @@ class PhoneInput extends StatelessWidget {
     final c = countryOf(country);
     final list = countries.where((x) => allowed == null || allowed!.contains(x.code)).toList();
     final canPick = list.length > 1;
+    final ac = AcScope.on(context);
+    final decoration = ac ? acDecoration : siteDecoration;
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
       child: Column(
@@ -281,7 +291,7 @@ class PhoneInput extends StatelessWidget {
             textDirection: TextDirection.ltr,
             textAlign: TextAlign.left,
             style: _fieldText.copyWith(letterSpacing: 0.5),
-            cursorColor: _fieldFocus,
+            cursorColor: ac ? null : _fieldFocus,
             autofillHints: const [AutofillHints.telephoneNumberNational],
             validator: (v) {
               final d = localPhone(v ?? '');
@@ -289,15 +299,15 @@ class PhoneInput extends StatelessWidget {
               return c.validPhone(d) ? null : tr('الرقم {0} أرقام ويبدأ بـ {1}', [c.len, c.hint.substring(0, 1)]);
             },
             // زر الدولة داخل الحقل على اليسار: العلم والرمز، بخلفية رمادية فاتحة وفاصل (مثل الموقع)
-            decoration: siteDecoration(
+            decoration: decoration(
               hint: c.hint,
               error: serverError,
               suffixConstraints: const BoxConstraints(minHeight: 46),
               suffix: Padding(
                 padding: const EdgeInsets.all(1),
                 child: Material(
-                  color: AppColors.soft,
-                  borderRadius: const BorderRadiusDirectional.horizontal(end: Radius.circular(_fieldRadius - 1)),
+                  color: ac ? Ac.soft : AppColors.soft,
+                  borderRadius: BorderRadiusDirectional.horizontal(end: Radius.circular(ac ? 12.5 : _fieldRadius - 1)),
                   clipBehavior: Clip.antiAlias,
                   child: InkWell(
                     onTap: canPick ? () => _pick(context, list) : null,
@@ -305,7 +315,7 @@ class PhoneInput extends StatelessWidget {
                       height: 46,
                       padding: const EdgeInsets.symmetric(horizontal: 10),
                       decoration: BoxDecoration(
-                        border: BorderDirectional(start: BorderSide(color: AppColors.border)),
+                        border: BorderDirectional(start: BorderSide(color: ac ? Ac.line : AppColors.border)),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
@@ -404,13 +414,19 @@ class BusyButton extends StatelessWidget {
   final Color? color;
 
   @override
-  Widget build(BuildContext context) => FilledButton(
-    style: color == null ? null : FilledButton.styleFrom(backgroundColor: color),
-    onPressed: busy ? null : onPressed,
-    child: busy
-        ? SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: AppColors.text))
-        : Text(label),
-  );
+  Widget build(BuildContext context) => AcScope.on(context)
+      ? AcButton(label, onTap: onPressed, busy: busy)
+      : FilledButton(
+          style: color == null ? null : FilledButton.styleFrom(backgroundColor: color),
+          onPressed: busy ? null : onPressed,
+          child: busy
+              ? SizedBox(
+                  width: 22,
+                  height: 22,
+                  child: CircularProgressIndicator(strokeWidth: 2.5, color: AppColors.text),
+                )
+              : Text(label),
+        );
 }
 
 /// رسالة خطأ عامة فوق الزر
@@ -423,7 +439,8 @@ class FormMessage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (message == null || message!.isEmpty) return const SizedBox.shrink();
-    final color = success ? AppColors.green : AppColors.sale;
+    final ac = AcScope.on(context);
+    final color = success ? (ac ? Ac.ok : AppColors.green) : (ac ? Ac.bad : AppColors.sale);
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(12),

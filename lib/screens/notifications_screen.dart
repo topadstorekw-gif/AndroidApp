@@ -4,6 +4,7 @@ import '../core/i18n.dart';
 import '../core/inbox.dart';
 import '../core/links.dart';
 import '../core/theme.dart';
+import '../widgets/account_designs.dart';
 import '../widgets/common.dart';
 
 /// جرس الإشعارات في رأس الرئيسية، وعليه عدد غير المقروء
@@ -115,6 +116,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       for (final i in list) {
         (days[inboxDay(i.at, now)] ??= []).add(i);
       }
+      if (AccountDesigns.on) return _designed(all, list, days, now);
       final side = MediaQuery.paddingOf(context);
       final pad = EdgeInsets.only(left: 10 + side.left, right: 10 + side.right);
       return Scaffold(
@@ -188,6 +190,42 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       );
     },
   );
+
+  static const _names = [('', 'الكل'), ('orders', 'طلباتي'), ('offers', 'العروض'), ('products', 'منتجاتي')];
+
+  Widget _designed(List<InboxItem> all, List<InboxItem> list, Map<String, List<InboxItem>> days, DateTime now) {
+    final rows = <Widget>[
+      if (all.isNotEmpty)
+        acPad(
+          AcTabs(
+            labels: [for (final x in _names) tr(x.$2)],
+            index: _names.indexWhere((x) => x.$1 == _tab),
+            onTap: (i) => setState(() => _tab = _names[i].$1),
+          ),
+        ),
+      if (list.isEmpty)
+        if (!_box.loaded)
+          AcLoad(error: _box.failed ? tr('تعذّر تحميل الإشعارات') : null, onRetry: _box.load)
+        else
+          AcEmpty(icon: 'bell', title: tr('لا توجد إشعارات للحين'))
+      else
+        for (final MapEntry(key: day, value: items) in days.entries) ...[
+          acSec(tr(day)),
+          AcBox(
+            children: [
+              for (final i in items)
+                _AcInboxRow(key: ValueKey(i.id), item: i, now: now, open: _open.contains(i.id), onTap: () => _tap(i)),
+            ],
+          ),
+        ],
+    ];
+    return AcPage(
+      title: Text(tr('الإشعارات')),
+      onRefresh: _box.load,
+      actions: [if (_box.unread > 0) AcLink(tr('قراءة الكل'), onTap: _box.readAll)],
+      children: rows,
+    );
+  }
 
   Widget _tabs(List<InboxItem> all, EdgeInsets side) => SingleChildScrollView(
     scrollDirection: Axis.horizontal,
@@ -412,6 +450,63 @@ class _InboxRow extends StatelessWidget {
 
 /// نص الإشعار بلغته: العربي يبقى من اليمين حتى لو التطبيق بالإنجليزي (وإلا تنقلب الأرقام والعلامات)
 TextDirection _dir(String s) => RegExp(r'[\u0600-\u06FF]').hasMatch(s) ? TextDirection.rtl : TextDirection.ltr;
+
+/// إشعار بشكل «حسابي» المختار: غير المقروء عريض وبجانبه نقطة
+class _AcInboxRow extends StatelessWidget {
+  const _AcInboxRow({super.key, required this.item, required this.now, required this.open, required this.onTap});
+  final InboxItem item;
+  final DateTime now;
+  final bool open;
+  final VoidCallback onTap;
+
+  TextAlign get side => L.en ? TextAlign.left : TextAlign.right;
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+    onTap: onTap,
+    child: Padding(
+      padding: EdgeInsets.symmetric(horizontal: Ac.side, vertical: 13),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          AcIcon(switch (item.kind) {
+            'order' || 'return' => 'box',
+            'review' => 'star',
+            'question' => 'ask',
+            _ => 'tag',
+          }),
+          const SizedBox(width: 13),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                tx(item.title, w: item.read ? w5 : w7, lines: open ? null : 2, a: side, dir: _dir(item.title)),
+                if (item.body.isNotEmpty) txm(item.body, lines: open ? null : 2, a: side, dir: _dir(item.body)),
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              txm(inboxTime(item.at, now), size: 13),
+              if (!item.read)
+                Semantics(
+                  label: tr('غير مقروء'),
+                  child: Container(
+                    width: 8,
+                    height: 8,
+                    margin: const EdgeInsets.only(top: 5),
+                    decoration: const BoxDecoration(shape: BoxShape.circle, color: Ac.wait),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    ),
+  );
+}
 
 /// اليوم، أمس، أقدم (حسب يوم الجهاز)
 String inboxDay(DateTime at, DateTime now) {

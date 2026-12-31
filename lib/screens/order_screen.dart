@@ -1,11 +1,15 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/account_data.dart';
+import '../core/config.dart';
 import '../core/i18n.dart';
 import '../core/links.dart';
 import '../core/local_store.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
+import '../widgets/account_designs.dart';
+import '../widgets/account_orders.dart';
 import '../widgets/common.dart';
 import '../widgets/confetti.dart';
 import '../widgets/delivery_feedback.dart';
@@ -13,6 +17,8 @@ import '../widgets/order_extras.dart';
 import '../widgets/warranty.dart';
 import '../widgets/order_requests.dart';
 import 'product_screen.dart';
+
+part 'order_designs.dart';
 
 String orderDate(String iso) {
   final d = DateTime.tryParse(iso.contains('T') || iso.isEmpty ? iso : '${iso.replaceFirst(' ', 'T')}Z')?.toLocal();
@@ -187,8 +193,15 @@ class _OrderScreenState extends State<OrderScreen> {
     return k == null ? null : (n: k.n, k: k.k);
   }
 
+  /// رد الخادم بعد إلغاء أو إرجاع أو تقييم التوصيل
+  void _update(Map<String, dynamic> x) {
+    setState(() => _order = x);
+    AccountData.instance.refreshOrders();
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (AccountDesigns.on && !justPlaced) return _designed(context);
     final o = _order;
     final items = toList(o['items']);
     final addr = o['address'] is Map ? Map<String, dynamic>.from(o['address'] as Map) : <String, dynamic>{};
@@ -523,6 +536,34 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
   @override
   Widget build(BuildContext context) {
     final orders = _orders;
+    if (AccountDesigns.on) {
+      final list = orders == null || orders.isEmpty;
+      return AcPage(
+        width: 760,
+        title: Text(tr('طلباتي على هذا الجهاز')),
+        count: list ? 1 : orders.length,
+        item: (_, i) {
+          if (orders == null) return AcLoad(onRetry: () async {});
+          if (orders.isEmpty) {
+            return AcEmpty(
+              icon: 'box',
+              title: tr('لا توجد طلبات من هذا الجهاز بعد.'),
+              action: tr('تسوق الآن'),
+              onAction: () {
+                Navigator.of(context).popUntil((r) => r.isFirst);
+                openHomeTab(context);
+              },
+            );
+          }
+          return AcOrderCard(
+            key: ValueKey(toS(orders[i]['n'])),
+            order: AcOrder(orders[i]),
+            open: () => _open(orders[i]),
+            last: i == orders.length - 1,
+          );
+        },
+      );
+    }
     return Scaffold(
       appBar: AppBar(title: Text(tr('طلباتي'))),
       body: orders == null

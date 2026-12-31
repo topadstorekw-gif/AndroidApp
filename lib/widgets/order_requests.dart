@@ -6,6 +6,7 @@ import '../core/api.dart';
 import '../core/i18n.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
+import 'account_designs.dart';
 import 'common.dart';
 import 'order_extras.dart';
 
@@ -125,6 +126,18 @@ class _OrderRequestsBoxState extends State<OrderRequestsBox> {
   );
 }
 
+/// نافذة الإلغاء بشكل «حسابي» المختار. ترجع الطلب بعد الإلغاء، أو null
+Future<Map<String, dynamic>?> openCancelOrder(BuildContext context, {required String n, required String k}) =>
+    acSheet<Map<String, dynamic>>(context, (_) => _CancelSheet(n: n, k: k));
+
+/// نافذة الإرجاع أو الاستبدال بشكل «حسابي» المختار
+Future<Map<String, dynamic>?> openReturnOrder(
+  BuildContext context, {
+  required String n,
+  required String k,
+  required List<Map<String, dynamic>> items,
+}) => acSheet<Map<String, dynamic>>(context, (_) => _ReturnSheet(n: n, k: k, items: items));
+
 class _Note extends StatelessWidget {
   const _Note({required this.color, required this.text});
   final Color color;
@@ -192,23 +205,39 @@ Future<Map<String, dynamic>> _loadReasons() => _reasons ??= Api.instance.get('or
   return <String, dynamic>{'cancel': [], 'return': []};
 });
 
-Widget _reasonList(List<Map<String, dynamic>> list, String? value, ValueChanged<String?> onChanged) =>
-    RadioGroup<String>(
-      groupValue: value,
-      onChanged: onChanged,
-      child: Column(
+Widget _reasonList(
+  List<Map<String, dynamic>> list,
+  String? value,
+  ValueChanged<String?> onChanged, {
+  bool ac = false,
+}) => ac
+    ? Column(
         children: [
           for (final r in list)
-            RadioListTile<String>(
-              dense: true,
-              contentPadding: EdgeInsets.zero,
-              activeColor: AppColors.orange,
-              value: toS(r['code']),
-              title: Text(tr(toS(r['label']))),
-            ),
+            AcRadio(label: tr(toS(r['label'])), on: toS(r['code']) == value, onTap: () => onChanged(toS(r['code']))),
         ],
-      ),
-    );
+      )
+    : RadioGroup<String>(
+        groupValue: value,
+        onChanged: onChanged,
+        child: Column(
+          children: [
+            for (final r in list)
+              RadioListTile<String>(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                activeColor: AppColors.orange,
+                value: toS(r['code']),
+                title: Text(tr(toS(r['label']))),
+              ),
+          ],
+        ),
+      );
+
+const _sheetWait = Padding(
+  padding: EdgeInsets.all(20),
+  child: Center(child: CircularProgressIndicator(strokeWidth: 2.6)),
+);
 
 class _CancelSheet extends StatefulWidget {
   const _CancelSheet({required this.n, required this.k});
@@ -260,7 +289,43 @@ class _CancelSheetState extends State<_CancelSheet> {
   }
 
   @override
-  Widget build(BuildContext context) => Padding(
+  Widget build(BuildContext context) => AcScope.on(context) ? _designed(context) : _classic(context);
+
+  Widget _designed(BuildContext context) => FutureBuilder<Map<String, dynamic>>(
+    future: _loadReasons(),
+    builder: (_, snap) => AcSheetBody(
+      children: [
+        tx(tr('إلغاء الطلب'), size: 18, w: w7),
+        txm(tr('يمكنك إلغاء الطلب قبل تجهيزه. اختر السبب:')),
+        const SizedBox(height: 4),
+        if (!snap.hasData)
+          _sheetWait
+        else
+          _reasonList(toList(snap.data!['cancel']), _reason, (v) => setState(() => _reason = v), ac: true),
+        const SizedBox(height: 6),
+        TextField(
+          controller: _note,
+          maxLength: 300,
+          minLines: 2,
+          maxLines: 4,
+          style: TextStyle(fontSize: 16, color: Ac.text),
+          decoration: InputDecoration(hintText: tr('ملاحظة (اختياري)'), counterText: ''),
+        ),
+        if (_error != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: tx(_error!, c: Ac.bad),
+          ),
+        const SizedBox(height: 12),
+        AcTwo(
+          AcButton(tr('رجوع'), kind: AcKind.alt, onTap: () => Navigator.pop(context)),
+          AcButton(tr('تأكيد الإلغاء'), kind: AcKind.alt, danger: true, busy: _busy, onTap: _send),
+        ),
+      ],
+    ),
+  );
+
+  Widget _classic(BuildContext context) => Padding(
     padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + MediaQuery.viewInsetsOf(context).bottom),
     child: FutureBuilder<Map<String, dynamic>>(
       future: _loadReasons(),
@@ -381,8 +446,126 @@ class _ReturnSheetState extends State<_ReturnSheet> {
     }
   }
 
+  Widget _photos({bool ac = false}) => Wrap(
+    spacing: 8,
+    runSpacing: 8,
+    children: [
+      for (var i = 0; i < _images.length; i++)
+        Stack(
+          clipBehavior: Clip.none,
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: FutureBuilder(
+                future: _images[i].readAsBytes(),
+                builder: (_, b) => b.hasData
+                    ? Image.memory(b.data!, width: 72, height: 72, fit: BoxFit.cover)
+                    : const SizedBox(width: 72, height: 72),
+              ),
+            ),
+            PositionedDirectional(
+              top: -8,
+              end: -8,
+              child: IconButton.filled(
+                iconSize: 14,
+                constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
+                style: IconButton.styleFrom(backgroundColor: Colors.black87, padding: EdgeInsets.zero),
+                onPressed: () => setState(() => _images.removeAt(i)),
+                icon: const Icon(Icons.close, color: Colors.white),
+              ),
+            ),
+          ],
+        ),
+      if (_images.length < 3)
+        OutlinedButton.icon(
+          style: ac
+              ? OutlinedButton.styleFrom(
+                  foregroundColor: Ac.text,
+                  side: BorderSide(color: Ac.line),
+                  minimumSize: const Size(0, 44),
+                )
+              : null,
+          onPressed: _addImage,
+          icon: ac ? const AcIcon('cam', size: 20) : const Icon(Icons.add_a_photo_outlined),
+          label: Text(tr('أضف صوراً (حتى 3)')),
+        ),
+    ],
+  );
+
+  Widget _designed(BuildContext context) => FutureBuilder<Map<String, dynamic>>(
+    future: _loadReasons(),
+    builder: (_, snap) => AcSheetBody(
+      children: [
+        tx(tr('طلب إرجاع أو استبدال'), size: 18, w: w7),
+        const SizedBox(height: 10),
+        AcTabs(
+          labels: [tr('إرجاع واسترداد'), tr('استبدال')],
+          index: _type == 'return' ? 0 : 1,
+          onTap: (i) => setState(() => _type = i == 0 ? 'return' : 'exchange'),
+        ),
+        const SizedBox(height: 14),
+        tx(tr('اختر المنتجات:'), w: w6),
+        for (final it in widget.items) _pick(it),
+        const SizedBox(height: 8),
+        tx(tr('السبب:'), w: w6),
+        if (!snap.hasData)
+          _sheetWait
+        else
+          _reasonList(toList(snap.data!['return']), _reason, (v) => setState(() => _reason = v), ac: true),
+        const SizedBox(height: 6),
+        TextField(
+          controller: _note,
+          maxLength: 1000,
+          minLines: 2,
+          maxLines: 5,
+          style: TextStyle(fontSize: 16, color: Ac.text),
+          decoration: InputDecoration(hintText: tr('اشرح المشكلة (يساعدنا على خدمتك أسرع)'), counterText: ''),
+        ),
+        const SizedBox(height: 10),
+        _photos(ac: true),
+        if (_error != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: tx(_error!, c: Ac.bad),
+          ),
+        const SizedBox(height: 14),
+        AcTwo(
+          AcButton(tr('رجوع'), kind: AcKind.alt, onTap: () => Navigator.pop(context)),
+          AcButton(tr('إرسال الطلب'), busy: _busy, onTap: _send),
+        ),
+      ],
+    ),
+  );
+
+  /// منتج في الإرجاع: مربع اختيار، والكمية إذا أكثر من وحدة
+  Widget _pick(Map<String, dynamic> it) {
+    final id = toI(it['id']);
+    final on = _picked.contains(id);
+    void flip() => setState(() => on ? _picked.remove(id) : _picked.add(id));
+    return InkWell(
+      onTap: flip,
+      borderRadius: BorderRadius.circular(12),
+      child: Row(
+        children: [
+          Checkbox(value: on, onChanged: (_) => flip()),
+          const SizedBox(width: 4),
+          Expanded(child: tx(orderItemName(it), lines: 3)),
+          if (toI(it['qty']) > 1)
+            DropdownButton<int>(
+              value: _qty[id],
+              underline: const SizedBox(),
+              dropdownColor: Ac.card,
+              items: [for (var q = 1; q <= toI(it['qty']); q++) DropdownMenuItem(value: q, child: tx('$q'))],
+              onChanged: (v) => setState(() => _qty[id] = v ?? 1),
+            ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (AcScope.on(context)) return _designed(context);
     final title = const TextStyle(fontWeight: FontWeight.w800, fontSize: 15);
     return Padding(
       padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + MediaQuery.viewInsetsOf(context).bottom),
@@ -439,44 +622,7 @@ class _ReturnSheetState extends State<_ReturnSheet> {
                 maxLines: 3,
                 decoration: InputDecoration(hintText: tr('اشرح المشكلة (يساعدنا على خدمتك أسرع)')),
               ),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (var i = 0; i < _images.length; i++)
-                    Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(8),
-                          child: FutureBuilder(
-                            future: _images[i].readAsBytes(),
-                            builder: (_, b) => b.hasData
-                                ? Image.memory(b.data!, width: 72, height: 72, fit: BoxFit.cover)
-                                : const SizedBox(width: 72, height: 72),
-                          ),
-                        ),
-                        PositionedDirectional(
-                          top: -8,
-                          end: -8,
-                          child: IconButton.filled(
-                            iconSize: 14,
-                            constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
-                            style: IconButton.styleFrom(backgroundColor: Colors.black87, padding: EdgeInsets.zero),
-                            onPressed: () => setState(() => _images.removeAt(i)),
-                            icon: const Icon(Icons.close, color: Colors.white),
-                          ),
-                        ),
-                      ],
-                    ),
-                  if (_images.length < 3)
-                    OutlinedButton.icon(
-                      onPressed: _addImage,
-                      icon: const Icon(Icons.add_a_photo_outlined),
-                      label: Text(tr('أضف صوراً (حتى 3)')),
-                    ),
-                ],
-              ),
+              _photos(),
               if (_error != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 8),

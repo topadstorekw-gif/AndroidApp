@@ -4,6 +4,7 @@ import '../core/api.dart';
 import '../core/i18n.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
+import '../widgets/account_designs.dart';
 import '../widgets/common.dart';
 import 'order_screen.dart';
 import 'product_screen.dart';
@@ -14,6 +15,18 @@ class MyReviewsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (AccountDesigns.on) {
+      return AcListPage(
+        title: tr('تقييماتي'),
+        load: () async => toList((await Api.instance.get('account/reviews'))['reviews']),
+        empty: AcEmpty(
+          icon: 'star',
+          title: tr('لا توجد تقييمات بعد'),
+          text: tr('بعد استلام طلبك تقدر تقيّم المنتجات من تفاصيل الطلب أو صفحة المنتج.'),
+        ),
+        item: (context, r, reload) => _AcReview(r, reload),
+      );
+    }
     return Scaffold(
       appBar: AppBar(title: Text(tr('تقييماتي'))),
       body: AsyncLoader<List<Map<String, dynamic>>>(
@@ -46,6 +59,18 @@ class MyQuestionsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (AccountDesigns.on) {
+      return AcListPage(
+        title: tr('أسئلتي'),
+        load: () async => toList((await Api.instance.get('account/questions'))['questions']),
+        empty: AcEmpty(
+          icon: 'ask',
+          title: tr('لا توجد أسئلة بعد'),
+          text: tr('اسأل عن أي منتج من صفحته، وجواب المتجر يظهر هنا.'),
+        ),
+        item: (context, q, reload) => _AcQuestion(q),
+      );
+    }
     return Scaffold(
       appBar: AppBar(title: Text(tr('أسئلتي'))),
       body: AsyncLoader<List<Map<String, dynamic>>>(
@@ -71,6 +96,13 @@ class MyQuestionsScreen extends StatelessWidget {
     );
   }
 }
+
+/// حالة التقييم بلغة التطبيق
+String reviewStatus(String s) => switch (s) {
+  'approved' => tr('منشور'),
+  'rejected' => tr('مرفوض'),
+  _ => tr('بانتظار المراجعة'),
+};
 
 EdgeInsets _pad(BuildContext context) => EdgeInsets.fromLTRB(
   wideSide(context, 720, 14),
@@ -324,6 +356,137 @@ class _QuestionCard extends StatelessWidget {
           ],
         ],
       ),
+    );
+  }
+}
+
+/// تقييم بشكل «حسابي» المختار
+class _AcReview extends StatelessWidget {
+  const _AcReview(this.r, this.reload);
+  final Map<String, dynamic> r;
+  final Future<void> Function() reload;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = toMap(r['product']);
+    final status = toS(r['status']);
+    final rating = toI(r['rating']).clamp(0, 5);
+    final slug = toS(p['slug']);
+    return AcBox(
+      padding: EdgeInsets.symmetric(horizontal: Ac.side, vertical: 14),
+      children: [
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _AcProduct(
+              p,
+              below: Semantics(
+                label: tr('{0} من 5', [rating]),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (var i = 1; i <= 5; i++)
+                      Icon(
+                        i <= rating ? Icons.star_rounded : Icons.star_border_rounded,
+                        size: 18,
+                        color: i <= rating ? Ac.wait : Ac.muted,
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            AcDot(reviewStatus(status), ok: status == 'approved', no: status == 'rejected'),
+            if (toS(r['title']).isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: tx(toS(r['title']), w: w6),
+              ),
+            if (toS(r['body']).isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: tx(toS(r['body']))),
+            txm(acFull(toS(r['created_at']))),
+            if (status == 'pending') txm(tr('يظهر تقييمك في صفحة المنتج بعد مراجعة المتجر.')),
+            if (status == 'rejected' && toS(r['reject_reason']).isNotEmpty)
+              txm(tr('سبب الرفض: {0}', [toS(r['reject_reason'])]), c: Ac.bad),
+            if (toS(r['reply']).isNotEmpty) AcReply(title: tr('رد المتجر'), text: toS(r['reply'])),
+            if (slug.isNotEmpty)
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: AcLink(
+                  tr('تعديل التقييم'),
+                  under: true,
+                  onTap: () => openProduct(context, slug, writeReview: true),
+                ),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// صورة المنتج واسمه (يفتح المنتج)
+class _AcProduct extends StatelessWidget {
+  const _AcProduct(this.p, {this.title, required this.below});
+  final Map<String, dynamic> p;
+  final String? title;
+  final Widget below;
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+    borderRadius: BorderRadius.circular(12),
+    onTap: toS(p['slug']).isEmpty ? null : () => openProduct(context, toS(p['slug'])),
+    child: Row(
+      children: [
+        AcPic(toS(p['image'])),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              tx(title ?? acName(p), w: w6, lines: title == null ? 2 : null),
+              below,
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+/// سؤال وجواب المتجر بشكل «حسابي» المختار
+class _AcQuestion extends StatelessWidget {
+  const _AcQuestion(this.q);
+  final Map<String, dynamic> q;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = toMap(q['product']);
+    final answer = toS(q['answer']);
+    final hidden = toS(q['status']) == 'hidden' && answer.isEmpty;
+    return AcBox(
+      padding: EdgeInsets.symmetric(horizontal: Ac.side, vertical: 14),
+      children: [
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _AcProduct(
+              p,
+              title: toS(q['question']),
+              below: txm([acName(p), acFull(toS(q['created_at']))].where((s) => s.isNotEmpty).join(' · ')),
+            ),
+            const SizedBox(height: 9),
+            AcDot(
+              answer.isNotEmpty ? tr('تمت الإجابة') : (hidden ? tr('لن يُنشر') : tr('بانتظار الإجابة')),
+              ok: answer.isNotEmpty,
+              no: hidden,
+            ),
+            if (answer.isNotEmpty)
+              AcReply(title: tr('جواب المتجر'), text: answer)
+            else if (!hidden)
+              Padding(padding: const EdgeInsets.only(top: 3), child: txm(tr('بنرد عليك بأسرع وقت، ويوصلك إشعار.'))),
+          ],
+        ),
+      ],
     );
   }
 }

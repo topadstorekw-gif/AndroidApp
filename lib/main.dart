@@ -16,6 +16,7 @@ import 'core/prefs.dart';
 import 'core/push.dart';
 import 'core/theme.dart';
 import 'core/touch_feel.dart';
+import 'widgets/account_designs.dart';
 import 'widgets/common.dart';
 import 'screens/account_screen.dart';
 import 'screens/cart_screen.dart';
@@ -49,6 +50,7 @@ Future<void> main() async {
   await ProductDesigns.load(); // شكل صفحة المنتج
   await BrandDesigns.load(); // شكل بطاقة العلامة في صفحة المنتج
   await AuthDesigns.load(); // شكل صفحة تسجيل الدخول
+  await AccountDesigns.load(); // شكل صفحة حسابي وصفحاتها
   await CategoryDesigns.load(); // شكل صفحة الأقسام
   await ToolbarDesigns.load(); // شكل شريط البحث والتصفية في صفحات الأقسام
   await SuggestDesigns.load(); // شكل اقتراحات البحث أثناء الكتابة
@@ -93,12 +95,14 @@ class _TopadAppState extends State<TopadApp> {
     super.initState();
     AppPrefs.instance.addListener(_changed);
     AppFont.style.addListener(_changed);
+    AccountDesigns.style.addListener(_changed);
   }
 
   @override
   void dispose() {
     AppPrefs.instance.removeListener(_changed);
     AppFont.style.removeListener(_changed);
+    AccountDesigns.style.removeListener(_changed);
     super.dispose();
   }
 

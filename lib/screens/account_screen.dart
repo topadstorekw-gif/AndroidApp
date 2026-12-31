@@ -1,24 +1,39 @@
+import 'dart:async';
+
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../core/account_data.dart';
 import '../core/api.dart';
 import '../core/auth.dart';
+import '../core/biometric.dart';
 import '../core/config.dart';
 import '../core/i18n.dart';
+import '../core/inbox.dart';
+import '../core/library.dart';
 import '../core/links.dart';
 import '../core/models.dart';
 import '../core/prefs.dart';
 import '../core/push.dart';
 import '../core/theme.dart';
+import '../widgets/account_designs.dart';
+import '../widgets/account_orders.dart';
+import '../widgets/bottom_bar.dart';
 import '../widgets/common.dart';
 import '../widgets/order_extras.dart';
+import '../widgets/product_card.dart';
 import 'addresses_screen.dart';
 import 'auth_screen.dart';
 import 'favorites_screen.dart';
 import 'my_activity_screen.dart';
+import 'notifications_screen.dart';
 import 'order_screen.dart';
 import 'profile_screen.dart';
 import 'track_screen.dart';
+
+part 'account_home.dart';
 
 /// تبويب «حسابي»: الدخول أو معلومات الحساب، ثم التواصل والصفحات
 class AccountScreen extends StatelessWidget {
@@ -28,6 +43,7 @@ class AccountScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final auth = context.watch<Auth>();
     final c = auth.customer;
+    if (AccountDesigns.on) return _AcHome(customer: c, ready: auth.ready);
     return Scaffold(
       appBar: AppBar(automaticallyImplyLeading: false, title: Text(tr('حسابي'))),
       body: RefreshIndicator(
@@ -534,7 +550,7 @@ class _Support extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => FutureBuilder<Map<String, dynamic>>(
-    future: _site ??= Api.instance.get('site'),
+    future: site(),
     builder: (context, snap) {
       final site = snap.data;
       if (site == null) return const SizedBox.shrink();
@@ -598,6 +614,39 @@ class _Support extends StatelessWidget {
   );
 
   static Future<Map<String, dynamic>>? _site;
+  static Future<Map<String, dynamic>> site() => _site ??= Api.instance.get('site');
+}
+
+/// فتح طلب من طلبات الحساب برقمه. ينتهي بعد فتح الصفحة (أو رسالة الخطأ)
+Future<void> openAccountOrder(BuildContext context, String number) async {
+  try {
+    // تفاصيل الطلب الكاملة بنفس شكل صفحة «تم الطلب» (عبر رابط الفاتورة الخاص بالطلب)
+    final r = await Api.instance.get('account/orders/${Uri.encodeComponent(number)}');
+    final o = Map<String, dynamic>.from(r['order'] as Map);
+    final keys = orderKeys(toS(o['invoice_url']));
+    final view = await Api.instance.get('orders/view', query: {'n': keys?.n ?? number, 'k': keys?.k ?? ''});
+    // حالة تقييم كل منتج في الطلب المكتمل (قيّم المنتج / قيد المراجعة …)
+    final reviews = <String, String>{
+      for (final i in toList(o['items']))
+        if (toS(i['product_slug']).isNotEmpty && toS(i['review']).isNotEmpty) toS(i['product_slug']): toS(i['review']),
+    };
+    if (!context.mounted) return;
+    unawaited(
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => OrderScreen(
+            order: Map<String, dynamic>.from(view['order'] as Map),
+            reviews: reviews,
+            viewN: keys?.n,
+            viewK: keys?.k,
+            invoicePath: toS(o['invoice_pdf_url']),
+          ),
+        ),
+      ),
+    );
+  } catch (e) {
+    if (context.mounted) toast(context, e.toString());
+  }
 }
 
 /// طلبات الحساب (من الخادم)
@@ -623,39 +672,15 @@ class _AccountOrdersScreenState extends State<AccountOrdersScreen> {
 
   Future<void> _open(String number) async {
     setState(() => _opening = number);
-    try {
-      // تفاصيل الطلب الكاملة بنفس شكل صفحة «تم الطلب» (عبر رابط الفاتورة الخاص بالطلب)
-      final r = await Api.instance.get('account/orders/${Uri.encodeComponent(number)}');
-      final o = Map<String, dynamic>.from(r['order'] as Map);
-      final keys = orderKeys(toS(o['invoice_url']));
-      final view = await Api.instance.get('orders/view', query: {'n': keys?.n ?? number, 'k': keys?.k ?? ''});
-      // حالة تقييم كل منتج في الطلب المكتمل (قيّم المنتج / قيد المراجعة …)
-      final reviews = <String, String>{
-        for (final i in toList(o['items']))
-          if (toS(i['product_slug']).isNotEmpty && toS(i['review']).isNotEmpty)
-            toS(i['product_slug']): toS(i['review']),
-      };
-      if (!mounted) return;
-      Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (_) => OrderScreen(
-            order: Map<String, dynamic>.from(view['order'] as Map),
-            reviews: reviews,
-            viewN: keys?.n,
-            viewK: keys?.k,
-            invoicePath: toS(o['invoice_pdf_url']),
-          ),
-        ),
-      );
-    } catch (e) {
-      if (mounted) toast(context, e.toString());
-    } finally {
-      if (mounted) setState(() => _opening = null);
-    }
+    await openAccountOrder(context, number);
+    if (AccountDesigns.on) unawaited(AccountData.instance.refreshOrders());
+    if (mounted) setState(() => _opening = null);
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) => AccountDesigns.on ? _AcOrders(opening: _opening, open: _open) : _classic();
+
+  Widget _classic() => Scaffold(
     appBar: AppBar(title: Text(tr('طلباتي'))),
     body: AsyncLoader<List<Map<String, dynamic>>>(
       load: () async => toList((await Api.instance.get('account/orders'))['orders']),
@@ -822,4 +847,20 @@ class _WelcomeButtonState extends State<_WelcomeButton> {
       ),
     );
   }
+}
+
+/// روابط المتجر من رد site
+class _SiteLinks {
+  _SiteLinks(this.site);
+  final Map<String, dynamic> site;
+
+  Map<String, dynamic> get _footer => toMap(site['footer']);
+  String get phone => toS(toMap(site['store'])['phone']);
+  String get email => toS(toMap(site['store'])['email']);
+  List<Map<String, dynamic>> get social => toList(_footer['social']);
+  List<Map<String, dynamic>> get pages => [
+    for (final col in toList(_footer['columns']))
+      ...toList(col['links']).where((l) => toS(l['url']).startsWith('/page/')),
+    ...toList(_footer['legal']),
+  ];
 }
