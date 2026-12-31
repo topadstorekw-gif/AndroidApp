@@ -462,7 +462,11 @@ void main() {
 
   // ملاحظات مراجعة 31 ديسمبر
   bool covered(WidgetTester t) =>
-      t.widgetList<Positioned>(find.byType(Positioned)).any((w) => w.child is AnnotatedRegion<SystemUiOverlayStyle>);
+      find
+          .descendant(of: find.byType(AuthShell), matching: find.byType(AnnotatedRegion<SystemUiOverlayStyle>))
+          .evaluate()
+          .length >
+      1;
 
   for (final d in [1, 7]) {
     testWidgets('الشكل $d: غطاء الساعة يظهر مع النزول، ويثبت وقت الكتابة، ويروح مع تبديل النموذج', (t) async {
@@ -480,6 +484,85 @@ void main() {
       expect(covered(t), true);
       await _tap(t, _button('عندي حساب، سجّل دخولي'));
       expect(covered(t), false);
+      await close(t);
+    });
+  }
+
+  // بلاغ المالك 31 ديسمبر: السحب كان يسكّر لوحة المفاتيح ويهز الصفحة، فما يوصل للخانة اللي بعدها
+  for (final d in _designs.where((d) => d != 4)) {
+    testWidgets('الشكل $d: النزول ولوحة المفاتيح مفتوحة يوصل لكل الخانات والزر بدون ما تتسكر أو تهتز', (t) async {
+      await ready(t);
+      for (final size in const [Size(320, 568), Size(393, 852), Size(844, 390), Size(834, 1194)]) {
+        await _open(t, d, size: size, register: true, still: true);
+        final list = find.byWidgetPredicate((w) => w is SingleChildScrollView || w is CustomScrollView).last;
+        final field = find.byType(TextFormField);
+        await t.showKeyboard(field.first);
+        final up = size.height * (size.height < 500 ? 0.5 : 0.42);
+        t.view
+          ..viewInsets = FakeViewPadding(bottom: up)
+          ..padding = FakeViewPadding(top: t.view.padding.top);
+        await _wait(t);
+        final pos = t
+            .state<ScrollableState>(find.descendant(of: list, matching: find.byType(Scrollable)).first)
+            .position;
+        // السحب خطوة خطوة: الصفحة تمشي مع الإصبع لتحت بس، والكتابة باقية في نفس الخانة
+        final g = await t.startGesture(Offset(size.width / 2, size.height - up - 30));
+        var last = pos.pixels;
+        for (var i = 0; i < 12; i++) {
+          await g.moveBy(const Offset(0, -12));
+          await t.pump(const Duration(milliseconds: 16));
+          expect(pos.pixels, greaterThanOrEqualTo(last), reason: '$size');
+          last = pos.pixels;
+          expect(t.state<EditableTextState>(find.byType(EditableText).first).widget.focusNode.hasFocus, true);
+        }
+        await g.up();
+        await _wait(t);
+        pos.jumpTo(pos.maxScrollExtent);
+        await t.pump();
+        // آخر خانة وزر الإنشاء فوق لوحة المفاتيح، والخانة تنضغط
+        expect(t.getRect(_button('إنشاء الحساب')).bottom, lessThan(size.height - up), reason: '$size');
+        await Scrollable.ensureVisible(t.element(field.last), alignment: 0.8);
+        await t.pump();
+        await t.tap(field.last);
+        await _wait(t);
+        expect(t.state<EditableTextState>(find.byType(EditableText).last).widget.focusNode.hasFocus, true);
+        expect(t.takeException(), isNull);
+        // الضغط على مكان فاضي يسكّرها
+        FocusManager.instance.primaryFocus?.unfocus();
+        await t.pump();
+        await t.showKeyboard(field.first);
+        await _wait(t);
+        await Scrollable.ensureVisible(t.element(find.text('الاسم الكامل').first), alignment: 0.5);
+        await t.pump();
+        await t.tap(find.text('الاسم الكامل').first);
+        await _wait(t);
+        expect(t.state<EditableTextState>(find.byType(EditableText).first).widget.focusNode.hasFocus, false);
+      }
+      await close(t);
+    });
+  }
+
+  for (final en in [false, true]) {
+    testWidgets('العلم والرمز على يسار الرقم في كل الأشكال (${en ? 'إنجليزي' : 'عربي'})', (t) async {
+      await ready(t);
+      L.en = en;
+      for (final d in _designs.where((d) => d != 4)) {
+        for (final size in const [Size(320, 568), Size(393, 852)]) {
+          await _open(t, d, size: size, register: true, still: true);
+          final tel = find.byType(TextFormField).at(2);
+          await t.enterText(tel, '50000000');
+          await _wait(t, 1);
+          final box = t.getRect(tel);
+          final code = t.getRect(find.descendant(of: tel, matching: find.text('+965')));
+          final e = t.renderObject<RenderBox>(find.descendant(of: tel, matching: find.byType(EditableText)));
+          final x = e.localToGlobal(Offset.zero).dx;
+          expect(code.left, lessThan(box.center.dx), reason: '$d $size');
+          expect(code.right, lessThanOrEqualTo(x), reason: '$d $size');
+          final edit = t.widget<EditableText>(find.descendant(of: tel, matching: find.byType(EditableText)));
+          expect((edit.textAlign, edit.textDirection), (TextAlign.left, TextDirection.ltr));
+          expect(t.takeException(), isNull);
+        }
+      }
       await close(t);
     });
   }
@@ -647,6 +730,16 @@ void main() {
             if (!small && register != dark) continue;
             await _open(t, d, size: size, dark: dark, register: register, bio: true, dpr: small ? 1.5 : 0.6);
             await shot('$d-$n-${dark ? 'd' : 'l'}-${register ? 'reg' : 'in'}', small ? 1.5 : 0.6);
+            if (register && small && d != 0) {
+              final f = find.byType(TextFormField);
+              await _open(t, d, size: size, dark: dark, register: true, keyboard: size.height * 0.42, dpr: 1.5);
+              await t.showKeyboard(f.at(d == 4 ? 0 : 1));
+              await shot('$d-$n-${dark ? 'd' : 'l'}-kb', 1.5);
+              if (d != 4) {
+                await t.showKeyboard(f.at(3));
+                await shot('$d-$n-${dark ? 'd' : 'l'}-kb4', 1.5);
+              }
+            }
             if (register && n == 's' && d != 0) {
               await t.drag(find.byType(TextFormField).first, const Offset(0, -330));
               await shot('$d-s-${dark ? 'd' : 'l'}-down', 1.5);

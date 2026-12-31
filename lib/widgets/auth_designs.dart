@@ -292,6 +292,37 @@ class _AuthFieldState extends State<AuthField> {
     super.dispose();
   }
 
+  /// العلم والرمز: على يسار الرقم دائماً، بالعربي وبالإنجليزي (طلب المالك)
+  Widget _dial(Country c) => Semantics(
+    button: true,
+    label: tr('اختر الدولة'),
+    child: InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: () async {
+        final v = await pickCountry(context, widget.country!);
+        if (v != null) widget.onCountry?.call(v);
+      },
+      child: SizedBox(
+        height: 44,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          textDirection: TextDirection.ltr,
+          children: [
+            const SizedBox(width: 4),
+            Text(flagOf(c.code), style: const TextStyle(fontSize: 18, height: 1.1)),
+            const SizedBox(width: 5),
+            Text(
+              '+${c.dial}',
+              textDirection: TextDirection.ltr,
+              style: TextStyle(color: widget.pal.fieldText, fontSize: 15, fontWeight: FontWeight.w700),
+            ),
+            Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: widget.pal.hint),
+          ],
+        ),
+      ),
+    ),
+  );
+
   Widget _lead() {
     final p = widget.pal;
     if (widget.number == null) return Icon(widget.icon, size: 21, color: p.icon);
@@ -332,11 +363,13 @@ class _AuthFieldState extends State<AuthField> {
             child: TextFormField(
               controller: widget.controller,
               focusNode: _node,
+              // يبان طرف الخانة اللي بعدها فوق لوحة المفاتيح
+              scrollPadding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.sizeOf(context).height > 600 ? 84 : 20),
               validator: widget.validator,
               keyboardType: widget.keyboard,
               keyboardAppearance: p.dark ? Brightness.dark : Brightness.light,
               textDirection: widget.ltr ? TextDirection.ltr : null,
-              textAlign: L.en ? TextAlign.left : TextAlign.right,
+              textAlign: L.en || c != null ? TextAlign.left : TextAlign.right,
               obscureText: widget.secret && _hidden,
               autocorrect: !widget.ltr,
               enableSuggestions: !widget.ltr,
@@ -368,44 +401,19 @@ class _AuthFieldState extends State<AuthField> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         _lead(),
-                        if (c != null) ...[
-                          const SizedBox(width: 6),
-                          Semantics(
-                            button: true,
-                            label: tr('اختر الدولة'),
-                            child: InkWell(
-                              borderRadius: BorderRadius.circular(12),
-                              onTap: () async {
-                                final v = await pickCountry(context, widget.country!);
-                                if (v != null) widget.onCountry?.call(v);
-                              },
-                              child: SizedBox(
-                                height: 44,
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  textDirection: TextDirection.ltr,
-                                  children: [
-                                    const SizedBox(width: 4),
-                                    Text(flagOf(c.code), style: const TextStyle(fontSize: 18, height: 1.1)),
-                                    const SizedBox(width: 5),
-                                    Text(
-                                      '+${c.dial}',
-                                      textDirection: TextDirection.ltr,
-                                      style: TextStyle(color: p.fieldText, fontSize: 15, fontWeight: FontWeight.w700),
-                                    ),
-                                    Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: p.hint),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
+                        if (c != null && L.en) ...[const SizedBox(width: 6), _dial(c)],
                       ],
                     ),
                   ),
                 ),
+                suffixIconConstraints: c == null ? null : BoxConstraints(minHeight: big ? 58 : 50),
                 suffixIcon: !widget.secret
-                    ? null
+                    ? (c == null || L.en
+                          ? null
+                          : Padding(
+                              padding: const EdgeInsets.only(left: 10, right: 8),
+                              child: ExcludeFocus(child: _dial(c)),
+                            ))
                     : ExcludeFocus(
                         child: IconButton(
                           tooltip: _hidden ? tr('إظهار') : tr('إخفاء'),
@@ -570,15 +578,22 @@ class AuthShell extends StatelessWidget {
             // الخانات ما تمر تحت الساعة وزر الإغلاق وقت النزول
             Positioned.fill(
               top: _plainTop ? top + 58 : 0,
-              child: design == 1 || design == 7
-                  ? _UnderClock(
-                      key: ValueKey(register),
-                      color: p.bg,
-                      dark: p.dark,
-                      height: top + 58,
-                      child: _body(context, p, top),
-                    )
-                  : _body(context, p, top),
+              // السحب ما يسكّر لوحة المفاتيح (كان يمنع النزول للخانة اللي بعدها ويهز الصفحة، بلاغ المالك).
+              // تتسكر بالضغط على مكان فاضي: لوحة أرقام الآيفون ما فيها زر «تم»
+              child: GestureDetector(
+                behavior: HitTestBehavior.translucent,
+                excludeFromSemantics: true,
+                onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
+                child: design == 1 || design == 7
+                    ? _UnderClock(
+                        key: ValueKey(register),
+                        color: p.bg,
+                        dark: p.dark,
+                        height: top + 58,
+                        child: _body(context, p, top),
+                      )
+                    : _body(context, p, top),
+              ),
             ),
             if (design == 4)
               Positioned.fill(
@@ -730,7 +745,6 @@ class AuthShell extends StatelessWidget {
       case 15:
         return CustomScrollView(
           key: ValueKey(register),
-          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           slivers: [
             SliverFillRemaining(
               hasScrollBody: false,
@@ -752,7 +766,6 @@ class AuthShell extends StatelessWidget {
       default: // 12 و 16
         return CustomScrollView(
           key: ValueKey(register),
-          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           slivers: [
             SliverFillRemaining(
               hasScrollBody: false,
@@ -766,11 +779,7 @@ class AuthShell extends StatelessWidget {
     }
   }
 
-  Widget _scroll(Widget w) => SingleChildScrollView(
-    key: ValueKey(register),
-    keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-    child: w,
-  );
+  Widget _scroll(Widget w) => SingleChildScrollView(key: ValueKey(register), child: w);
 
   /// الآيباد والجوال بالعرض: النموذج بعرض مريح في الوسط
   Widget _narrow(Widget w) => Center(
@@ -986,7 +995,14 @@ class _UnderClock extends StatefulWidget {
 }
 
 class _UnderClockState extends State<_UnderClock> {
-  bool _past = false;
+  /// 0 مخفي و1 كامل: يظهر بالتدريج مع النزول، فما يومض
+  final _cover = ValueNotifier<double>(0);
+
+  @override
+  void dispose() {
+    _cover.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) => NotificationListener<Notification>(
@@ -998,24 +1014,32 @@ class _UnderClockState extends State<_UnderClock> {
       };
       // تحرك النص داخل الخانة وقت الكتابة ليس نزولاً في الصفحة
       if (m == null || depth != 0 || m.axis != Axis.vertical) return false;
-      final past = m.pixels > 60;
-      if (past != _past) setState(() => _past = past);
+      // ارتداد الآيفون بعد آخر الصفحة لا يُحسب نزولاً
+      final at = math.min(m.pixels, m.maxScrollExtent);
+      _cover.value = ((at - 30) / 40).clamp(0.0, 1.0);
       return false;
     },
     child: Stack(
       children: [
         Positioned.fill(child: widget.child),
-        if (_past)
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            height: widget.height,
-            child: AnnotatedRegion<SystemUiOverlayStyle>(
-              value: widget.dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
-              child: ColoredBox(color: widget.color),
-            ),
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          height: widget.height,
+          child: ValueListenableBuilder<double>(
+            valueListenable: _cover,
+            builder: (_, v, _) {
+              if (v == 0) return const SizedBox.shrink();
+              final box = ColoredBox(color: widget.color.withValues(alpha: v));
+              if (v < 0.5) return IgnorePointer(child: box);
+              return AnnotatedRegion<SystemUiOverlayStyle>(
+                value: widget.dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+                child: box,
+              );
+            },
           ),
+        ),
       ],
     ),
   );
