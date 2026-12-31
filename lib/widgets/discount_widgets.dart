@@ -10,6 +10,14 @@ import '../core/models.dart';
 import '../core/store_settings.dart';
 import '../core/theme.dart';
 import 'forms.dart';
+import 'keyboard.dart';
+
+/// الآيباد بالعرض: السلة والدفع بعمودين (المنتجات أو الخانات، وبجانبها الملخص والزر).
+/// الآيباد بالطول والجوال (ولو بالعرض) كما هما
+bool twoColumns(BuildContext context) {
+  final s = MediaQuery.sizeOf(context);
+  return s.width >= 1000 && s.width > s.height;
+}
 
 /// تنبيه «خارج أوقات عمل التوصيل» أعلى السلة وصفحة الدفع (نفس شكل الموقع)
 /// يختفي أو يظهر تلقائياً عند بداية/نهاية الفترة إذا بقيت الشاشة مفتوحة
@@ -118,7 +126,7 @@ class _CouponBoxState extends State<CouponBox> {
   }
 
   Future<void> _apply() async {
-    FocusScope.of(context).unfocus();
+    hideKeyboard();
     setState(() {
       _busy = true;
       _err = null;
@@ -200,6 +208,7 @@ class _CouponBoxState extends State<CouponBox> {
               Expanded(
                 child: TextField(
                   controller: _ctrl,
+                  selectionControls: pageDragControls(_ctrl),
                   textDirection: TextDirection.ltr,
                   textAlign: TextAlign.left,
                   textCapitalization: TextCapitalization.characters,
@@ -249,6 +258,55 @@ class _CouponBoxState extends State<CouponBox> {
                       onPressed: () => d.removeCode(cart, country: widget.country),
                       child: Text(tr('إزالة')),
                     ),
+                ],
+              ),
+            ),
+          if (d.failed && cart.coupon.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    tr('تعذّر التحقق من كود الخصم {0}. أعد المحاولة أو أزل الكود.', [cart.coupon]),
+                    style: const TextStyle(color: Color(0xFFB12704), fontSize: 12.5),
+                  ),
+                  Wrap(
+                    children: [
+                      for (final (label, onTap) in [
+                        (
+                          tr('إعادة المحاولة'),
+                          () => d.refresh(
+                            cart,
+                            country: widget.country,
+                            phone: widget.phone?.call(),
+                            email: widget.email?.call(),
+                            now: true,
+                            force: true,
+                          ),
+                        ),
+                        (
+                          tr('إزالة'),
+                          () => unawaited(
+                            d.removeCode(
+                              cart,
+                              country: widget.country,
+                              phone: widget.phone?.call(),
+                              email: widget.email?.call(),
+                            ),
+                          ),
+                        ),
+                      ])
+                        TextButton(
+                          style: TextButton.styleFrom(
+                            foregroundColor: AppColors.link,
+                            visualDensity: VisualDensity.compact,
+                          ),
+                          onPressed: d.loading ? null : onTap,
+                          child: Text(label),
+                        ),
+                    ],
+                  ),
                 ],
               ),
             ),

@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
+import 'package:speech_to_text/speech_recognition_error.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 
 import '../core/i18n.dart';
@@ -46,44 +49,99 @@ class _VoiceSheetState extends State<_VoiceSheet> with SingleTickerProviderState
   bool _listening = false;
   double _level = 0;
 
+  /// النتيجة النهائية توصل بعد توقف الاستماع بلحظة: ننتظرها، وإذا تأخرت نبحث بالكلام الذي وصل
+  Timer? _late;
+  bool _closed = false;
+  ModalRoute<Object?>? _route;
+
   @override
   void initState() {
     super.initState();
     _start();
   }
 
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _route = ModalRoute.of(context);
+  }
+
+  /// يسكّر النافذة مرة واحدة فقط (وليس الصفحة التي تحتها إذا كانت النافذة تتسكر الآن)
+  void _finish(String text) {
+    if (_closed || !mounted || !(_route?.isCurrent ?? true)) return;
+    _closed = true;
+    _late?.cancel();
+    Navigator.pop(context, text);
+  }
+
+  /// انتهى الاستماع ولا توجد نتيجة نهائية: الكلام الذي وصل، أو «لم أسمع شيئاً»
+  void _giveUp() {
+    if (!mounted || _closed) return;
+    if (_text.isNotEmpty) return _finish(_text);
+    _late?.cancel();
+    setState(() {
+      _listening = false;
+      _error ??= tr('لم أسمع شيئاً. اضغط على الميكروفون وجرّب مرة ثانية.');
+    });
+  }
+
+  /// المكتبة نفسها ترسل آخر كلام كنتيجة نهائية بعد ثانيتين من stop، فننتظر أكثر منها بقليل
+  void _waitFinal() {
+    if (!mounted || _closed) return;
+    setState(() => _listening = false);
+    if (!(_late?.isActive ?? false)) _late = Timer(const Duration(milliseconds: 2300), _giveUp);
+  }
+
+  void _stop() {
+    _stt.stop();
+    _waitFinal();
+  }
+
+  void _onError(SpeechRecognitionError e) {
+    if (!mounted || _closed) return;
+    if (_text.isNotEmpty) return _finish(_text);
+    _late?.cancel();
+    setState(() {
+      _listening = false;
+      _error = e.errorMsg.contains('no_match') || e.errorMsg.contains('speech_timeout')
+          ? tr('لم أسمع شيئاً. اضغط على الميكروفون وجرّب مرة ثانية.')
+          : tr('تعذّر التعرف على الصوت. حاول مرة أخرى.');
+    });
+  }
+
+  void _onStatus(String s) {
+    if (!mounted || _closed) return;
+    if (!_listening && _late == null) return; // من نافذة سابقة قبل ما يبدأ الاستماع هنا
+    if (_error != null) return;
+    if (s == SpeechToText.listeningStatus) {
+      _late?.cancel();
+      if (!_listening) setState(() => _listening = true);
+    }
+    if (s == SpeechToText.notListeningStatus) _waitFinal();
+    if (s == SpeechToText.doneStatus) _giveUp();
+  }
+
   Future<void> _start() async {
+    _late?.cancel();
+    _late = null;
     setState(() {
       _error = null;
       _text = '';
     });
     try {
-      final ok = await _stt.initialize(
-        onError: (e) {
-          if (!mounted) return;
-          setState(() {
-            _listening = false;
-            _error = e.errorMsg.contains('no_match') || e.errorMsg.contains('speech_timeout')
-                ? tr('لم أسمع شيئاً. اضغط على الميكروفون وجرّب مرة ثانية.')
-                : tr('تعذّر التعرف على الصوت. حاول مرة أخرى.');
-          });
-        },
-        onStatus: (s) {
-          if (!mounted) return;
-          if (s == 'done' || s == 'notListening') {
-            setState(() => _listening = false);
-            if (_text.isNotEmpty && _error == null) Navigator.pop(context, _text);
-          }
-        },
-      );
+      final ok = await _stt.initialize(onError: _onError, onStatus: _onStatus);
+      if (!mounted) return;
+      // المكتبة تتجاهل المستمعين الجدد بعد أول تشغيل، فنربطها بهذه النافذة كل مرة
+      _stt
+        ..errorListener = _onError
+        ..statusListener = _onStatus;
       if (!ok) {
-        if (mounted) {
-          setState(() => _error = tr('البحث الصوتي غير متاح. اسمح للتطبيق باستخدام الميكروفون من إعدادات الجوال.'));
-        }
+        setState(() => _error = tr('البحث الصوتي غير متاح. اسمح للتطبيق باستخدام الميكروفون من إعدادات الجوال.'));
         return;
       }
       // العربية: لهجة الجهاز العربية إن وُجدت، وإلا العربية السعودية
       final locales = await _stt.locales();
+      if (!mounted) return;
       final ar = locales.where((l) => l.localeId.toLowerCase().startsWith('ar')).toList();
       final locale = ar.isEmpty
           ? 'ar-SA'
@@ -91,9 +149,11 @@ class _VoiceSheetState extends State<_VoiceSheet> with SingleTickerProviderState
       setState(() => _listening = true);
       await _stt.listen(
         onResult: (r) {
-          if (!mounted) return;
-          setState(() => _text = r.recognizedWords);
-          if (r.finalResult && _text.isNotEmpty) Navigator.pop(context, _text);
+          if (!mounted || _closed) return;
+          setState(() {
+            if (r.recognizedWords.isNotEmpty) _text = r.recognizedWords;
+          });
+          if (r.finalResult) _giveUp();
         },
         onSoundLevelChange: (l) {
           if (mounted) setState(() => _level = l.clamp(0, 10) / 10);
@@ -113,8 +173,15 @@ class _VoiceSheetState extends State<_VoiceSheet> with SingleTickerProviderState
 
   @override
   void dispose() {
+    _late?.cancel();
     _pulse.dispose();
-    _stt.cancel();
+    // نافذة جديدة انفتحت قبل ما تختفي هذه: الاستماع صار لها
+    if (_stt.statusListener == _onStatus) {
+      _stt
+        ..errorListener = null
+        ..statusListener = null
+        ..cancel();
+    }
     super.dispose();
   }
 
@@ -141,7 +208,7 @@ class _VoiceSheetState extends State<_VoiceSheet> with SingleTickerProviderState
           const SizedBox(height: 22),
           Center(
             child: GestureDetector(
-              onTap: _listening ? () => _stt.stop() : _start,
+              onTap: _listening ? _stop : _start,
               child: AnimatedBuilder(
                 animation: _pulse,
                 builder: (_, _) {

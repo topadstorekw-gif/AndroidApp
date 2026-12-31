@@ -120,21 +120,25 @@ class _AppGateState extends State<AppGate> with WidgetsBindingObserver {
       final block = _app['maintenance'] == true
           ? _Block.maintenance
           : (isOlder(v, toS(_app['min_version'])) ? _Block.update : _Block.none);
+      final back = _block != _Block.none && block == _Block.none;
       setState(() {
         _block = block;
         _checking = false;
       });
+      if (back) connectionBack.value++; // الصفحة تحت الشاشة تعيد طلبها إذا كانت على خطأ
       if (block == _Block.none) {
         WidgetsBinding.instance.addPostFrameCallback((_) => _afterOpen(s));
       }
     } catch (e) {
       FirstLook.done();
       if (!mounted) return;
+      final was = _block;
       setState(() {
         // بدون رد من الخادم = لا يوجد إنترنت (أو الخادم لا يصل). خطأ آخر من الخادم لا يحجب التطبيق
         _block = e is ApiException && e.status == null ? _Block.offline : _Block.none;
         _checking = false;
       });
+      if (was != _Block.none && _block == _Block.none) connectionBack.value++;
       // الشبكة تتأخر أحياناً أول ما ينفتح التطبيق: نجرب مرة ثانية وحدة بدون ما يضغط العميل
       if (_block == _Block.offline && !_retried) {
         _retried = true;

@@ -123,17 +123,20 @@ class _TapState extends State<_Tap> {
 
 /// صورة واحدة على أبيض (بدون تقليب الصور، مثل الموقع) وتنتقل لصفحة المنتج
 class _Photo extends StatelessWidget {
-  const _Photo(this.p, {required this.radius, required this.pad, this.border});
+  const _Photo(this.p, {required this.radius, required this.pad, this.border, this.decode = NetImage.card});
 
   final Product p;
   final double radius;
   final double pad;
   final Border? border;
 
+  /// حجم الصورة في الذاكرة: المربع الصغير لا يحتاج الملف كامل، والصورة الكبيرة [NetImage.full]
+  final int decode;
+
   @override
   Widget build(BuildContext context) {
     final tag = CardScope.tagOf(context);
-    final img = NetImage(p.image, width: double.infinity, height: double.infinity);
+    final img = NetImage(p.image, width: double.infinity, height: double.infinity, decode: decode);
     return Container(
       decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(radius), border: border),
       clipBehavior: Clip.antiAlias,
@@ -153,7 +156,11 @@ class _BigPhoto extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Stack(
     children: [
-      Positioned.fill(child: gallery ? CardImage(p, pad: 12, decode: NetImage.full) : _Photo(p, radius: 14, pad: 14)),
+      Positioned.fill(
+        child: gallery
+            ? CardImage(p, pad: 12, decode: NetImage.full)
+            : _Photo(p, radius: 14, pad: 14, decode: NetImage.full),
+      ),
       if (p.onSale)
         PositionedDirectional(
           top: 8,

@@ -11,9 +11,54 @@ import 'keyboard.dart';
 /// نتيجة «نسيت كلمة المرور»: رسالة للعرض في نموذج الدخول، والبريد لتعبئته
 typedef ForgotResult = ({String message, String? email, bool changed});
 
+/// نافذة من تحت لا تنسحب ولا تتسكر باللمس خارجها أو بالرجوع طول ما [locked] (طلب شغال، أو العميل يكتب الرمز):
+/// كانت تتسكر بالغلط وتضيع النتيجة أو خطوة الرمز
+class SheetLock extends StatelessWidget {
+  const SheetLock({super.key, required this.locked, required this.child});
+  final bool locked;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => PopScope(
+    canPop: !locked,
+    // سحب النافذة لا يمر على PopScope، فنأخذه بدلها. النزول داخل المحتوى يبقى
+    child: GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      excludeFromSemantics: true,
+      onVerticalDragUpdate: locked ? (_) {} : null,
+      child: child,
+    ),
+  );
+}
+
+/// زر إغلاق واضح للنافذة المقفلة
+class SheetClose extends StatelessWidget {
+  const SheetClose({super.key, required this.busy});
+  final bool busy;
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+    tooltip: tr('إغلاق'),
+    style: IconButton.styleFrom(
+      backgroundColor: AppColors.soft,
+      disabledBackgroundColor: AppColors.soft,
+      foregroundColor: AppColors.text,
+      fixedSize: const Size(40, 40),
+    ),
+    onPressed: busy ? null : () => Navigator.pop(context),
+    icon: const Icon(Icons.close, size: 22),
+  );
+}
+
 /// «نسيت كلمة المرور» مثل الموقع: رابط على البريد، أو رمز على واتساب
 /// (يظهر تبويب واتساب فقط إذا فعّله المدير: settings/public.reset_whatsapp)
-Future<ForgotResult?> showForgotSheet(BuildContext context, {String email = '', bool byPhone = false}) async {
+Future<ForgotResult?> showForgotSheet(
+  BuildContext context, {
+  String email = '',
+  String phone = '',
+  String country = 'KW',
+  bool byPhone = false,
+}) async {
   Map<String, dynamic>? s;
   try {
     s = await StoreSettings.get();
@@ -25,14 +70,28 @@ Future<ForgotResult?> showForgotSheet(BuildContext context, {String email = '', 
     useSafeArea: true,
     backgroundColor: AppColors.card,
     shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
-    builder: (_) => _ForgotSheet(email: email, whatsapp: s?['reset_whatsapp'] == true, startPhone: byPhone),
+    builder: (_) => _ForgotSheet(
+      email: email,
+      phone: phone,
+      country: country,
+      whatsapp: s?['reset_whatsapp'] == true,
+      startPhone: byPhone,
+    ),
   );
 }
 
 class _ForgotSheet extends StatefulWidget {
-  const _ForgotSheet({required this.email, required this.whatsapp, required this.startPhone});
+  const _ForgotSheet({
+    required this.email,
+    required this.phone,
+    required this.country,
+    required this.whatsapp,
+    required this.startPhone,
+  });
 
   final String email;
+  final String phone;
+  final String country;
   final bool whatsapp;
   final bool startPhone;
 
@@ -44,13 +103,13 @@ enum _Step { start, code, password }
 
 class _ForgotSheetState extends State<_ForgotSheet> {
   late final _email = TextEditingController(text: widget.email);
-  final _phone = TextEditingController();
+  late final _phone = TextEditingController(text: widget.phone);
   final _code = TextEditingController();
   final _pass = TextEditingController();
   final _pass2 = TextEditingController();
   final _form = GlobalKey<FormState>();
   late bool _byPhone = widget.whatsapp && widget.startPhone;
-  String _country = 'KW';
+  late String _country = widget.country;
   _Step _step = _Step.start;
   bool _busy = false;
   String? _error;
@@ -103,6 +162,7 @@ class _ForgotSheetState extends State<_ForgotSheet> {
 
   Future<void> _sendCode() => _run(() async {
     final r = await Api.instance.post('account/forgot-phone', _phoneBody);
+    if (!mounted) return;
     setState(() {
       _step = _Step.code;
       _info = toS(r['message']);
@@ -110,7 +170,8 @@ class _ForgotSheetState extends State<_ForgotSheet> {
   });
 
   Future<void> _verify() => _run(() async {
-    await Api.instance.post('account/forgot-phone/verify', {..._phoneBody, 'code': _code.text.trim()});
+    await Api.instance.post('account/forgot-phone/verify', {..._phoneBody, 'code': digitsOnly(_code.text)});
+    if (!mounted) return;
     setState(() {
       _step = _Step.password;
       _info = null;
@@ -129,7 +190,11 @@ class _ForgotSheetState extends State<_ForgotSheet> {
 
   @override
   Widget build(BuildContext context) {
-    return TapToHideKeyboard(
+    final title = Text(
+      _step == _Step.password ? tr('كلمة مرور جديدة') : tr('نسيت كلمة المرور؟'),
+      style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
+    );
+    final page = TapToHideKeyboard(
       child: Padding(
         padding: EdgeInsets.fromLTRB(20, 18, 20, 18 + MediaQuery.viewInsetsOf(context).bottom),
         child: SafeArea(
@@ -141,10 +206,15 @@ class _ForgotSheetState extends State<_ForgotSheet> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(
-                    _step == _Step.password ? tr('كلمة مرور جديدة') : tr('نسيت كلمة المرور؟'),
-                    style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
-                  ),
+                  if (_step == _Step.start)
+                    title
+                  else
+                    Row(
+                      children: [
+                        Expanded(child: title),
+                        SheetClose(busy: _busy),
+                      ],
+                    ),
                   const SizedBox(height: 12),
                   if (widget.whatsapp && _step == _Step.start) ...[
                     SegmentedButton<bool>(
@@ -172,6 +242,7 @@ class _ForgotSheetState extends State<_ForgotSheet> {
         ),
       ),
     );
+    return SheetLock(locked: _busy || _step != _Step.start, child: page);
   }
 
   List<Widget> _body() {
@@ -222,7 +293,7 @@ class _ForgotSheetState extends State<_ForgotSheet> {
             autofill: const [AutofillHints.oneTimeCode],
             serverError: _fields['code'],
             validator: (v) =>
-                RegExp(r'^\d{6}$').hasMatch(localPhone(v ?? '')) ? null : tr('اكتب الرمز المكوّن من 6 أرقام'),
+                RegExp(r'^\d{6}$').hasMatch(digitsOnly(v ?? '')) ? null : tr('اكتب الرمز المكوّن من 6 أرقام'),
           ),
           BusyButton(label: tr('تأكيد الرمز'), busy: _busy, onPressed: _verify),
           TextButton(

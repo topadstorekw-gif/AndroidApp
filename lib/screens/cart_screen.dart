@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:math';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -8,10 +11,12 @@ import '../core/local_store.dart';
 import '../core/models.dart';
 import '../core/store_settings.dart';
 import '../core/theme.dart';
+import '../widgets/bottom_bar.dart';
 import '../widgets/share_list.dart';
 import '../widgets/common.dart';
 import '../widgets/discount_widgets.dart';
 import '../widgets/empty_picks.dart';
+import '../widgets/keyboard.dart';
 import 'checkout_screen.dart';
 import 'product_screen.dart';
 
@@ -52,20 +57,33 @@ class _CartScreenState extends State<CartScreen> {
   String _country = 'KW';
   late final Cart _cart;
 
+  /// ترتيب تبويب السلة في الشريط السفلي (`shellItems`)
+  static const _tab = 3;
+
+  /// لف الآيباد يغيّر مكان الخانة: الكود المكتوب يبقى
+  final _couponKey = GlobalKey();
+
   @override
   void initState() {
     super.initState();
     _cart = context.read<Cart>();
     _cart.addListener(_cartChanged);
     _discount.addListener(_changed);
+    if (widget.inTab) shellTab.addListener(_shown);
     _load();
   }
 
   @override
   void dispose() {
+    shellTab.removeListener(_shown);
     _cart.removeListener(_cartChanged);
     _discount.dispose();
     super.dispose();
+  }
+
+  /// التبويب يبقى مفتوحاً طول ما التطبيق شغّال: نعيد قراءة الدولة والحد الأدنى والخصم كل ما رجع له العميل
+  void _shown() {
+    if (shellTab.value == _tab) _load();
   }
 
   void _changed() {
@@ -79,8 +97,9 @@ class _CartScreenState extends State<CartScreen> {
 
   Future<void> _load({bool fresh = false}) async {
     final saved = toS((await LocalStore.address())['country']);
-    if (saved.isNotEmpty) _country = saved;
-    _discount.refresh(_cart, country: _country, now: true);
+    if (!mounted) return;
+    if (saved.isNotEmpty && saved != _country) setState(() => _country = saved);
+    _discount.refresh(_cart, country: _country, now: true, force: true);
     try {
       final s = await StoreSettings.get(fresh: fresh);
       if (!mounted) return;
@@ -96,7 +115,9 @@ class _CartScreenState extends State<CartScreen> {
   Widget build(BuildContext context) {
     final cart = context.watch<Cart>();
     final inTab = widget.inTab;
-    final discount = _discount.amount(cart.subtotal);
+    final size = MediaQuery.sizeOf(context);
+    final two = twoColumns(context);
+    final slim = !two && size.height < 500 && size.width > size.height;
     final notice = DeliveryNotice(data: _notice, country: _country, cart: true, onExpired: () => _load(fresh: true));
     return Scaffold(
       appBar: AppBar(
@@ -117,35 +138,8 @@ class _CartScreenState extends State<CartScreen> {
                 onAction: () => inTab ? openHomeTab(context) : Navigator.of(context).popUntil((r) => r.isFirst),
               ),
             )
-          : ListView(
-              padding: EdgeInsets.fromLTRB(
-                wideSide(context, 760, 10),
-                10,
-                wideSide(context, 760, 10),
-                10 + MediaQuery.paddingOf(context).bottom,
-              ),
-              children: [
-                notice,
-                for (final item in cart.items)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: _CartRow(item: item),
-                  ),
-                if (_minOrder > 0 && cart.subtotal + 0.0005 < _minOrder)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: MinOrderNote(min: _minOrder, subtotal: cart.subtotal),
-                  ),
-                if (_discount.codesEnabled)
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: CouponBox(discount: _discount, country: _country),
-                    ),
-                  ),
-              ],
-            ),
-      bottomNavigationBar: cart.isEmpty
+          : TapToHideKeyboard(child: two ? _twoColumns(cart, notice) : _list(cart, notice, slim: slim)),
+      bottomNavigationBar: cart.isEmpty || two
           ? null
           // ملخص السلة (0.11.32): لوحة بزوايا علوية وظل خفيف، وداخلها صندوق فاتح يربط «المجموع الفرعي» بقيمته
           // وملاحظة التوصيل بأيقونة، ثم زر «إتمام الطلب» بعرض كامل
@@ -155,104 +149,232 @@ class _CartScreenState extends State<CartScreen> {
                 borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
                 boxShadow: const [BoxShadow(color: Color(0x14000000), blurRadius: 16, offset: Offset(0, -4))],
               ),
-              child: SafeArea(
-                child: Padding(
-                  padding: EdgeInsets.fromLTRB(wideSide(context, 760, 14), 12, wideSide(context, 760, 14), 10),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      OfferLine(discount: _discount),
-                      Container(
-                        padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
-                        decoration: BoxDecoration(
-                          color: AppColors.soft,
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: AppColors.border.withValues(alpha: 0.6)),
-                        ),
+              child: slim
+                  ? _slimBar(cart)
+                  : SafeArea(
+                      child: Padding(
+                        padding: EdgeInsets.fromLTRB(wideSide(context, 760, 14), 12, wideSide(context, 760, 14), 10),
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (discount > 0)
-                              Padding(
-                                padding: const EdgeInsets.only(bottom: 6),
-                                child: Row(
-                                  children: [
-                                    Text(tr('الخصم'), style: TextStyle(color: AppColors.success, fontSize: 13.5)),
-                                    const Spacer(),
-                                    Text(
-                                      '− ${kwd(discount)}',
-                                      style: TextStyle(color: AppColors.success, fontWeight: FontWeight.w700),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            Row(
-                              children: [
-                                Text(
-                                  discount > 0 ? tr('المجموع بعد الخصم') : tr('المجموع الفرعي'),
-                                  style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: AppColors.text),
-                                ),
-                                const Spacer(),
-                                if (discount > 0) ...[
-                                  Text(
-                                    kwd(cart.subtotal),
-                                    style: TextStyle(
-                                      color: AppColors.muted,
-                                      decoration: TextDecoration.lineThrough,
-                                      fontSize: 12.5,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 6),
-                                ],
-                                Text(
-                                  kwd(cart.subtotal - discount),
-                                  style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
-                                ),
-                              ],
-                            ),
-                            Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 8),
-                              child: Divider(height: 1, thickness: 1, color: AppColors.border.withValues(alpha: 0.7)),
-                            ),
-                            Row(
-                              children: [
-                                Icon(
-                                  _discount.freeShipping ? Icons.celebration_outlined : Icons.local_shipping_outlined,
-                                  size: 17,
-                                  color: _discount.freeShipping ? AppColors.success : AppColors.muted,
-                                ),
-                                const SizedBox(width: 6),
-                                Expanded(
-                                  child: Text(
-                                    _discount.freeShipping
-                                        ? tr('التوصيل مجاني لهذا الطلب 🎉')
-                                        : tr('التوصيل يُحسب في الخطوة التالية'),
-                                    style: TextStyle(
-                                      color: _discount.freeShipping ? AppColors.success : AppColors.muted,
-                                      fontSize: 12.5,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [..._summary(cart), const SizedBox(height: 10), _checkoutButton()],
                         ),
                       ),
-                      const SizedBox(height: 10),
-                      // زر أمازون الأصفر (0.11.47) — نفس «تأكيد الطلب» و«تسجيل الدخول»
-                      AmazonButton(
-                        label: tr('إتمام الطلب'),
-                        trailingIcon: Icons.arrow_forward_rounded,
-                        onTap: () =>
-                            Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CheckoutScreen())),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
+                    ),
             ),
     );
+  }
+
+  /// زر أمازون الأصفر (0.11.47) — نفس «تأكيد الطلب» و«تسجيل الدخول»
+  Widget _checkoutButton({double height = 50}) => AmazonButton(
+    height: height,
+    label: tr('إتمام الطلب'),
+    trailingIcon: Icons.arrow_forward_rounded,
+    onTap: _checkout,
+  );
+
+  Future<void> _checkout() async {
+    hideKeyboard();
+    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const CheckoutScreen()));
+    // قد تتغير الدولة أو الكود أو الأسعار من صفحة الدفع
+    if (mounted) _load();
+  }
+
+  /// [slim]: الملخص الكامل آخر المنتجات، لأن الشريط السفلي سطر واحد
+  Widget _list(Cart cart, Widget notice, {bool slim = false}) => ListView(
+    padding: EdgeInsets.fromLTRB(
+      wideSide(context, 760, 10),
+      10,
+      wideSide(context, 760, 10),
+      10 + MediaQuery.paddingOf(context).bottom,
+    ),
+    children: [
+      notice,
+      ..._rows(cart),
+      if (_belowMin(cart)) Padding(padding: const EdgeInsets.only(bottom: 8), child: _minNote(cart)),
+      if (_discount.codesEnabled) _couponCard(),
+      if (slim) ...[const SizedBox(height: 8), ..._summary(cart)],
+    ],
+  );
+
+  List<Widget> _rows(Cart cart) => [
+    for (final item in cart.items)
+      Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: _CartRow(item: item),
+      ),
+  ];
+
+  bool _belowMin(Cart cart) => _minOrder > 0 && cart.subtotal + 0.0005 < _minOrder;
+
+  Widget _minNote(Cart cart) => MinOrderNote(min: _minOrder, subtotal: cart.subtotal);
+
+  Widget _couponCard() => Card(
+    key: _couponKey,
+    child: Padding(
+      padding: const EdgeInsets.all(12),
+      child: CouponBox(discount: _discount, country: _country),
+    ),
+  );
+
+  /// الآيباد بالعرض: المنتجات جهة البداية، والكود والملخص والزر بجانبها
+  Widget _twoColumns(Cart cart, Widget notice) {
+    final side = wideSide(context, 1120, 20);
+    final bottom = 14 + MediaQuery.paddingOf(context).bottom;
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: side),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: ListView(
+              padding: EdgeInsets.only(top: 14, bottom: bottom),
+              children: [notice, ..._rows(cart)],
+            ),
+          ),
+          const SizedBox(width: 20),
+          SizedBox(
+            width: 380,
+            child: Padding(
+              padding: EdgeInsets.only(top: 14, bottom: bottom),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Flexible(
+                    child: SingleChildScrollView(
+                      primary: false,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (_discount.codesEnabled) _couponCard(),
+                          if (_belowMin(cart)) _minNote(cart),
+                          const SizedBox(height: 10),
+                          Container(
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(color: AppColors.card, borderRadius: BorderRadius.circular(16)),
+                            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: _summary(cart)),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  _checkoutButton(),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// الجوال بالعرض: سطر واحد (المجموع والزر) حتى تبان المنتجات
+  Widget _slimBar(Cart cart) {
+    final discount = _discount.amount(cart.subtotal);
+    final safe = MediaQuery.paddingOf(context);
+    final side = wideSide(context, 760, 14);
+    return Padding(
+      padding: EdgeInsets.fromLTRB(max(side, safe.left + 8), 8, max(side, safe.right + 8), safe.bottom + 6),
+      child: Row(
+        children: [
+          Expanded(
+            child: Row(
+              children: [
+                Flexible(
+                  child: Text(
+                    discount > 0 ? tr('المجموع بعد الخصم') : tr('المجموع الفرعي'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 13.5, color: AppColors.muted, fontWeight: FontWeight.w600),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Text(kwd(cart.subtotal - discount), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+              ],
+            ),
+          ),
+          const SizedBox(width: 14),
+          SizedBox(width: 230, child: _checkoutButton(height: 42)),
+        ],
+      ),
+    );
+  }
+
+  /// العرض التلقائي، وصندوق المجموع وملاحظة التوصيل
+  List<Widget> _summary(Cart cart) {
+    final discount = _discount.amount(cart.subtotal);
+    return [
+      OfferLine(discount: _discount),
+      Container(
+        padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+        decoration: BoxDecoration(
+          color: AppColors.soft,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: AppColors.border.withValues(alpha: 0.6)),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (discount > 0)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Row(
+                  children: [
+                    Text(tr('الخصم'), style: TextStyle(color: AppColors.success, fontSize: 13.5)),
+                    const Spacer(),
+                    Text(
+                      '− ${kwd(discount)}',
+                      style: TextStyle(color: AppColors.success, fontWeight: FontWeight.w700),
+                    ),
+                  ],
+                ),
+              ),
+            Row(
+              children: [
+                Text(
+                  discount > 0 ? tr('المجموع بعد الخصم') : tr('المجموع الفرعي'),
+                  style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: AppColors.text),
+                ),
+                const Spacer(),
+                if (discount > 0) ...[
+                  Text(
+                    kwd(cart.subtotal),
+                    style: TextStyle(color: AppColors.muted, decoration: TextDecoration.lineThrough, fontSize: 12.5),
+                  ),
+                  const SizedBox(width: 6),
+                ],
+                Text(kwd(cart.subtotal - discount), style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+              ],
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Divider(height: 1, thickness: 1, color: AppColors.border.withValues(alpha: 0.7)),
+            ),
+            Row(
+              children: [
+                Icon(
+                  _discount.freeShipping ? Icons.celebration_outlined : Icons.local_shipping_outlined,
+                  size: 17,
+                  color: _discount.freeShipping ? AppColors.success : AppColors.muted,
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    _discount.freeShipping ? tr('التوصيل مجاني لهذا الطلب 🎉') : tr('التوصيل يُحسب في الخطوة التالية'),
+                    style: TextStyle(
+                      color: _discount.freeShipping ? AppColors.success : AppColors.muted,
+                      fontSize: 12.5,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    ];
   }
 }
 

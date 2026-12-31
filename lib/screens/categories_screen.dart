@@ -39,7 +39,7 @@ class CategoriesScreen extends StatelessWidget {
       builder: (context, data, reload) {
         final (cats, brands) = data;
         // شكل الصفحة من لوحة التحكم ← التطبيق (1–6)
-        if (v != 0) return CategoryDesigns.build(context, v, cats, brands);
+        if (v != 0) return CategoryDesigns.build(context, v, cats, brands, onRefresh: reload);
         return RefreshIndicator(
           color: AppColors.orange,
           onRefresh: reload,
@@ -48,7 +48,11 @@ class CategoriesScreen extends StatelessWidget {
             children: [
               _Section(
                 title: tr('أقسام المتجر'),
-                child: FourGrid(aspect: 0.68, children: [for (final c in cats) _CategoryTile(category: c)]),
+                child: FourGrid(
+                  aspect: 0.68,
+                  under: CategoryTile.under,
+                  children: [for (final c in cats) _CategoryTile(category: c)],
+                ),
               ),
               if (brands.isNotEmpty) ...[
                 const SizedBox(height: 12),
@@ -119,7 +123,7 @@ class _CategoryTile extends StatelessWidget {
             ),
             for (final c in category.children)
               ListTile(
-                leading: SizedBox(width: 40, height: 40, child: NetImage(c.image)),
+                leading: SizedBox(width: 40, height: 40, child: NetImage(c.image, decode: NetImage.thumb)),
                 title: Text(c.name),
                 onTap: () {
                   Navigator.pop(sheet);

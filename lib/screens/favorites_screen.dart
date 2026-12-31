@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../core/i18n.dart';
 import '../core/library.dart';
 import '../core/models.dart';
+import '../core/theme.dart';
 import '../widgets/account_designs.dart';
 import '../widgets/card_designs.dart';
 import '../widgets/common.dart';
@@ -14,8 +15,21 @@ import '../widgets/share_list.dart';
 import 'product_screen.dart';
 
 /// المفضلة ❤️ (محفوظة في هذا الجهاز)
-class FavoritesScreen extends StatelessWidget {
+class FavoritesScreen extends StatefulWidget {
   const FavoritesScreen({super.key});
+
+  @override
+  State<FavoritesScreen> createState() => _FavoritesScreenState();
+}
+
+class _FavoritesScreenState extends State<FavoritesScreen> {
+  @override
+  void initState() {
+    super.initState();
+    _refresh(); // الأسعار والتوفر الآن، والمحفوظ ظاهر لين توصل
+  }
+
+  Future<void> _refresh() => context.read<Library>().refreshFavorites();
 
   @override
   Widget build(BuildContext context) {
@@ -44,7 +58,11 @@ class FavoritesScreen extends StatelessWidget {
       body: list.isEmpty
           // المفضلة الفارغة: الرسالة و«الأكثر مبيعاً» تحتها (0.11.56)
           ? empty
-          : ProductGrid(products: list),
+          : RefreshIndicator(
+              color: AppColors.orange,
+              onRefresh: _refresh,
+              child: ProductGrid(products: list),
+            ),
     );
   }
 
@@ -62,24 +80,29 @@ class FavoritesScreen extends StatelessWidget {
               final room = MediaQuery.sizeOf(context).width - pad.left - pad.right - 28;
               final cols = room < 560 ? 2 : (room < 800 ? 3 : 4);
               final rows = (list.length / cols).ceil();
-              return ListView.builder(
-                padding: pad + const EdgeInsets.symmetric(horizontal: 14),
-                itemCount: rows,
-                itemBuilder: (_, r) => Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: IntrinsicHeight(
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        for (var i = 0; i < cols; i++) ...[
-                          if (i > 0) const SizedBox(width: 10),
-                          Expanded(
-                            child: r * cols + i < list.length
-                                ? _AcFav(list[r * cols + i], key: ValueKey(list[r * cols + i].id))
-                                : const SizedBox.shrink(),
-                          ),
+              return RefreshIndicator(
+                color: Ac.ink,
+                backgroundColor: Ac.yellow,
+                onRefresh: _refresh,
+                child: ListView.builder(
+                  padding: pad + const EdgeInsets.symmetric(horizontal: 14),
+                  itemCount: rows,
+                  itemBuilder: (_, r) => Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: IntrinsicHeight(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          for (var i = 0; i < cols; i++) ...[
+                            if (i > 0) const SizedBox(width: 10),
+                            Expanded(
+                              child: r * cols + i < list.length
+                                  ? _AcFav(list[r * cols + i], key: ValueKey(list[r * cols + i].id))
+                                  : const SizedBox.shrink(),
+                            ),
+                          ],
                         ],
-                      ],
+                      ),
                     ),
                   ),
                 ),

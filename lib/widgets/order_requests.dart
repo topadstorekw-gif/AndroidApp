@@ -202,46 +202,116 @@ class _ReturnStatus extends StatelessWidget {
   }
 }
 
-/// أسباب الإلغاء والإرجاع من الخادم (مرة واحدة)
-Future<Map<String, dynamic>>? _reasons;
-Future<Map<String, dynamic>> _loadReasons() => _reasons ??= Api.instance.get('orders/reasons').catchError((Object _) {
-  _reasons = null;
-  return <String, dynamic>{'cancel': [], 'return': []};
-});
+/// أسباب الإلغاء والإرجاع من الخادم (مرة واحدة إذا وصلت)
+Map<String, dynamic>? _reasons;
 
-Widget _reasonList(
-  List<Map<String, dynamic>> list,
-  String? value,
-  ValueChanged<String?> onChanged, {
-  bool ac = false,
-}) => ac
-    ? Column(
-        children: [
-          for (final r in list)
-            AcRadio(label: tr(toS(r['label'])), on: toS(r['code']) == value, onTap: () => onChanged(toS(r['code']))),
-        ],
-      )
-    : RadioGroup<String>(
-        groupValue: value,
-        onChanged: onChanged,
+@visibleForTesting
+void resetOrderReasons() => _reasons = null;
+
+/// قائمة الأسباب داخل النافذة: دائرة، ثم الأسباب، أو الخطأ مع إعادة المحاولة
+class _Reasons extends StatefulWidget {
+  const _Reasons({required this.kind, required this.value, required this.onChanged, this.ac = false});
+
+  /// cancel أو return
+  final String kind;
+  final String? value;
+  final ValueChanged<String?> onChanged;
+  final bool ac;
+
+  @override
+  State<_Reasons> createState() => _ReasonsState();
+}
+
+class _ReasonsState extends State<_Reasons> {
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    if (toList(_reasons?[widget.kind]).isEmpty) _load();
+  }
+
+  Future<void> _load() async {
+    String? error;
+    try {
+      final r = await Api.instance.get('orders/reasons');
+      if (toList(r[widget.kind]).isNotEmpty) {
+        _reasons = r;
+      } else {
+        error = tr('حدث خطأ. حاول مرة أخرى.');
+      }
+    } catch (e) {
+      error = e.toString();
+    }
+    if (mounted) setState(() => _error = error);
+  }
+
+  void _retry() {
+    setState(() => _error = null);
+    _load();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final list = toList(_reasons?[widget.kind]);
+    if (list.isEmpty && _error != null) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
         child: Column(
           children: [
-            for (final r in list)
-              RadioListTile<String>(
-                dense: true,
-                contentPadding: EdgeInsets.zero,
-                activeColor: AppColors.orange,
-                value: toS(r['code']),
-                title: Text(tr(toS(r['label']))),
+            if (widget.ac) tx(_error!, w: w6, a: TextAlign.center) else Text(_error!, textAlign: TextAlign.center),
+            const SizedBox(height: 10),
+            if (widget.ac)
+              SizedBox(
+                width: 220,
+                child: AcButton(tr('إعادة المحاولة'), kind: AcKind.alt, onTap: _retry),
+              )
+            else
+              OutlinedButton.icon(
+                onPressed: _retry,
+                icon: const Icon(Icons.refresh),
+                label: Text(tr('إعادة المحاولة')),
               ),
           ],
         ),
       );
-
-const _sheetWait = Padding(
-  padding: EdgeInsets.all(20),
-  child: Center(child: CircularProgressIndicator(strokeWidth: 2.6)),
-);
+    }
+    if (list.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.all(20),
+        child: Center(child: CircularProgressIndicator(strokeWidth: widget.ac ? 2.6 : null)),
+      );
+    }
+    if (widget.ac) {
+      return Column(
+        children: [
+          for (final r in list)
+            AcRadio(
+              label: tr(toS(r['label'])),
+              on: toS(r['code']) == widget.value,
+              onTap: () => widget.onChanged(toS(r['code'])),
+            ),
+        ],
+      );
+    }
+    return RadioGroup<String>(
+      groupValue: widget.value,
+      onChanged: widget.onChanged,
+      child: Column(
+        children: [
+          for (final r in list)
+            RadioListTile<String>(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              activeColor: AppColors.orange,
+              value: toS(r['code']),
+              title: Text(tr(toS(r['label']))),
+            ),
+        ],
+      ),
+    );
+  }
+}
 
 class _CancelSheet extends StatefulWidget {
   const _CancelSheet({required this.n, required this.k});
@@ -295,75 +365,60 @@ class _CancelSheetState extends State<_CancelSheet> {
   @override
   Widget build(BuildContext context) => AcScope.on(context) ? _designed(context) : _classic(context);
 
-  Widget _designed(BuildContext context) => FutureBuilder<Map<String, dynamic>>(
-    future: _loadReasons(),
-    builder: (_, snap) => AcSheetBody(
-      children: [
-        tx(tr('إلغاء الطلب'), size: 18, w: w7),
-        txm(tr('يمكنك إلغاء الطلب قبل تجهيزه. اختر السبب:')),
-        const SizedBox(height: 4),
-        if (!snap.hasData)
-          _sheetWait
-        else
-          _reasonList(toList(snap.data!['cancel']), _reason, (v) => setState(() => _reason = v), ac: true),
-        const SizedBox(height: 6),
-        TextField(
-          controller: _note,
-          selectionControls: pageDragControls(_note),
-          maxLength: 300,
-          minLines: 2,
-          maxLines: 4,
-          style: TextStyle(fontSize: 16, color: Ac.text),
-          decoration: InputDecoration(hintText: tr('ملاحظة (اختياري)'), counterText: ''),
+  Widget _designed(BuildContext context) => AcSheetBody(
+    children: [
+      tx(tr('إلغاء الطلب'), size: 18, w: w7),
+      txm(tr('يمكنك إلغاء الطلب قبل تجهيزه. اختر السبب:')),
+      const SizedBox(height: 4),
+      _Reasons(kind: 'cancel', value: _reason, onChanged: (v) => setState(() => _reason = v), ac: true),
+      const SizedBox(height: 6),
+      TextField(
+        controller: _note,
+        selectionControls: pageDragControls(_note),
+        maxLength: 300,
+        minLines: 2,
+        maxLines: 4,
+        style: TextStyle(fontSize: 16, color: Ac.text),
+        decoration: InputDecoration(hintText: tr('ملاحظة (اختياري)'), counterText: ''),
+      ),
+      if (_error != null)
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: tx(_error!, c: Ac.bad),
         ),
-        if (_error != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: tx(_error!, c: Ac.bad),
-          ),
-        const SizedBox(height: 12),
-        AcTwo(
-          AcButton(tr('رجوع'), kind: AcKind.alt, onTap: () => Navigator.pop(context)),
-          AcButton(tr('تأكيد الإلغاء'), kind: AcKind.alt, danger: true, busy: _busy, onTap: _send),
-        ),
-      ],
-    ),
+      const SizedBox(height: 12),
+      AcTwo(
+        AcButton(tr('رجوع'), kind: AcKind.alt, onTap: () => Navigator.pop(context)),
+        AcButton(tr('تأكيد الإلغاء'), kind: AcKind.alt, danger: true, busy: _busy, onTap: _send),
+      ),
+    ],
   );
 
   Widget _classic(BuildContext context) => Padding(
     padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + MediaQuery.viewInsetsOf(context).bottom),
-    child: FutureBuilder<Map<String, dynamic>>(
-      future: _loadReasons(),
-      builder: (_, snap) => SingleChildScrollView(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(tr('إلغاء الطلب'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-            const SizedBox(height: 4),
-            Text(tr('يمكنك إلغاء الطلب قبل تجهيزه. اختر السبب:'), style: TextStyle(color: AppColors.muted)),
-            if (!snap.hasData)
-              const Padding(
-                padding: EdgeInsets.all(20),
-                child: Center(child: CircularProgressIndicator()),
-              )
-            else
-              _reasonList(toList(snap.data!['cancel']), _reason, (v) => setState(() => _reason = v)),
-            TextField(
-              controller: _note,
-              selectionControls: pageDragControls(_note),
-              maxLength: 300,
-              maxLines: 2,
-              decoration: InputDecoration(hintText: tr('ملاحظة (اختياري)')),
-            ),
-            if (_error != null) Text(_error!, style: TextStyle(color: AppColors.sale)),
-            const SizedBox(height: 8),
-            FilledButton(
-              style: FilledButton.styleFrom(backgroundColor: AppColors.sale, foregroundColor: Colors.white),
-              onPressed: _busy ? null : _send,
-              child: Text(_busy ? tr('جارٍ الإلغاء…') : tr('تأكيد إلغاء الطلب')),
-            ),
-          ],
-        ),
+    child: SingleChildScrollView(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(tr('إلغاء الطلب'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 4),
+          Text(tr('يمكنك إلغاء الطلب قبل تجهيزه. اختر السبب:'), style: TextStyle(color: AppColors.muted)),
+          _Reasons(kind: 'cancel', value: _reason, onChanged: (v) => setState(() => _reason = v)),
+          TextField(
+            controller: _note,
+            selectionControls: pageDragControls(_note),
+            maxLength: 300,
+            maxLines: 2,
+            decoration: InputDecoration(hintText: tr('ملاحظة (اختياري)')),
+          ),
+          if (_error != null) Text(_error!, style: TextStyle(color: AppColors.sale)),
+          const SizedBox(height: 8),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: AppColors.sale, foregroundColor: Colors.white),
+            onPressed: _busy ? null : _send,
+            child: Text(_busy ? tr('جارٍ الإلغاء…') : tr('تأكيد إلغاء الطلب')),
+          ),
+        ],
       ),
     ),
   );
@@ -498,50 +553,44 @@ class _ReturnSheetState extends State<_ReturnSheet> {
     ],
   );
 
-  Widget _designed(BuildContext context) => FutureBuilder<Map<String, dynamic>>(
-    future: _loadReasons(),
-    builder: (_, snap) => AcSheetBody(
-      children: [
-        tx(tr('طلب إرجاع أو استبدال'), size: 18, w: w7),
-        const SizedBox(height: 10),
-        AcTabs(
-          labels: [tr('إرجاع واسترداد'), tr('استبدال')],
-          index: _type == 'return' ? 0 : 1,
-          onTap: (i) => setState(() => _type = i == 0 ? 'return' : 'exchange'),
+  Widget _designed(BuildContext context) => AcSheetBody(
+    children: [
+      tx(tr('طلب إرجاع أو استبدال'), size: 18, w: w7),
+      const SizedBox(height: 10),
+      AcTabs(
+        labels: [tr('إرجاع واسترداد'), tr('استبدال')],
+        index: _type == 'return' ? 0 : 1,
+        onTap: (i) => setState(() => _type = i == 0 ? 'return' : 'exchange'),
+      ),
+      const SizedBox(height: 14),
+      tx(tr('اختر المنتجات:'), w: w6),
+      for (final it in widget.items) _pick(it),
+      const SizedBox(height: 8),
+      tx(tr('السبب:'), w: w6),
+      _Reasons(kind: 'return', value: _reason, onChanged: (v) => setState(() => _reason = v), ac: true),
+      const SizedBox(height: 6),
+      TextField(
+        controller: _note,
+        selectionControls: pageDragControls(_note),
+        maxLength: 1000,
+        minLines: 2,
+        maxLines: 5,
+        style: TextStyle(fontSize: 16, color: Ac.text),
+        decoration: InputDecoration(hintText: tr('اشرح المشكلة (يساعدنا على خدمتك أسرع)'), counterText: ''),
+      ),
+      const SizedBox(height: 10),
+      _photos(ac: true),
+      if (_error != null)
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: tx(_error!, c: Ac.bad),
         ),
-        const SizedBox(height: 14),
-        tx(tr('اختر المنتجات:'), w: w6),
-        for (final it in widget.items) _pick(it),
-        const SizedBox(height: 8),
-        tx(tr('السبب:'), w: w6),
-        if (!snap.hasData)
-          _sheetWait
-        else
-          _reasonList(toList(snap.data!['return']), _reason, (v) => setState(() => _reason = v), ac: true),
-        const SizedBox(height: 6),
-        TextField(
-          controller: _note,
-          selectionControls: pageDragControls(_note),
-          maxLength: 1000,
-          minLines: 2,
-          maxLines: 5,
-          style: TextStyle(fontSize: 16, color: Ac.text),
-          decoration: InputDecoration(hintText: tr('اشرح المشكلة (يساعدنا على خدمتك أسرع)'), counterText: ''),
-        ),
-        const SizedBox(height: 10),
-        _photos(ac: true),
-        if (_error != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: tx(_error!, c: Ac.bad),
-          ),
-        const SizedBox(height: 14),
-        AcTwo(
-          AcButton(tr('رجوع'), kind: AcKind.alt, onTap: () => Navigator.pop(context)),
-          AcButton(tr('إرسال الطلب'), busy: _busy, onTap: _send),
-        ),
-      ],
-    ),
+      const SizedBox(height: 14),
+      AcTwo(
+        AcButton(tr('رجوع'), kind: AcKind.alt, onTap: () => Navigator.pop(context)),
+        AcButton(tr('إرسال الطلب'), busy: _busy, onTap: _send),
+      ),
+    ],
   );
 
   /// منتج في الإرجاع: مربع اختيار، والكمية إذا أكثر من وحدة
@@ -576,73 +625,61 @@ class _ReturnSheetState extends State<_ReturnSheet> {
     final title = const TextStyle(fontWeight: FontWeight.w800, fontSize: 15);
     return Padding(
       padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + MediaQuery.viewInsetsOf(context).bottom),
-      child: FutureBuilder<Map<String, dynamic>>(
-        future: _loadReasons(),
-        builder: (_, snap) => SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(tr('طلب إرجاع أو استبدال'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-              const SizedBox(height: 12),
-              SegmentedButton<String>(
-                segments: [
-                  ButtonSegment(value: 'return', label: Text(tr('إرجاع واسترداد')), icon: const Icon(Icons.undo)),
-                  ButtonSegment(value: 'exchange', label: Text(tr('استبدال')), icon: const Icon(Icons.swap_horiz)),
-                ],
-                selected: {_type},
-                onSelectionChanged: (v) => setState(() => _type = v.first),
+      child: SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(tr('طلب إرجاع أو استبدال'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 12),
+            SegmentedButton<String>(
+              segments: [
+                ButtonSegment(value: 'return', label: Text(tr('إرجاع واسترداد')), icon: const Icon(Icons.undo)),
+                ButtonSegment(value: 'exchange', label: Text(tr('استبدال')), icon: const Icon(Icons.swap_horiz)),
+              ],
+              selected: {_type},
+              onSelectionChanged: (v) => setState(() => _type = v.first),
+            ),
+            const SizedBox(height: 14),
+            Text(tr('اختر المنتجات:'), style: title),
+            for (final it in widget.items)
+              CheckboxListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                activeColor: AppColors.orange,
+                value: _picked.contains(toI(it['id'])),
+                onChanged: (v) =>
+                    setState(() => v == true ? _picked.add(toI(it['id'])) : _picked.remove(toI(it['id']))),
+                title: Text(orderItemName(it), maxLines: 3, overflow: TextOverflow.ellipsis),
+                secondary: toI(it['qty']) > 1
+                    ? DropdownButton<int>(
+                        value: _qty[toI(it['id'])],
+                        underline: const SizedBox(),
+                        items: [
+                          for (var q = 1; q <= toI(it['qty']); q++) DropdownMenuItem(value: q, child: Text('$q')),
+                        ],
+                        onChanged: (v) => setState(() => _qty[toI(it['id'])] = v ?? 1),
+                      )
+                    : null,
               ),
-              const SizedBox(height: 14),
-              Text(tr('اختر المنتجات:'), style: title),
-              for (final it in widget.items)
-                CheckboxListTile(
-                  dense: true,
-                  contentPadding: EdgeInsets.zero,
-                  activeColor: AppColors.orange,
-                  value: _picked.contains(toI(it['id'])),
-                  onChanged: (v) =>
-                      setState(() => v == true ? _picked.add(toI(it['id'])) : _picked.remove(toI(it['id']))),
-                  title: Text(orderItemName(it), maxLines: 3, overflow: TextOverflow.ellipsis),
-                  secondary: toI(it['qty']) > 1
-                      ? DropdownButton<int>(
-                          value: _qty[toI(it['id'])],
-                          underline: const SizedBox(),
-                          items: [
-                            for (var q = 1; q <= toI(it['qty']); q++) DropdownMenuItem(value: q, child: Text('$q')),
-                          ],
-                          onChanged: (v) => setState(() => _qty[toI(it['id'])] = v ?? 1),
-                        )
-                      : null,
-                ),
-              const SizedBox(height: 6),
-              Text(tr('السبب:'), style: title),
-              if (!snap.hasData)
-                const Padding(
-                  padding: EdgeInsets.all(20),
-                  child: Center(child: CircularProgressIndicator()),
-                )
-              else
-                _reasonList(toList(snap.data!['return']), _reason, (v) => setState(() => _reason = v)),
-              TextField(
-                controller: _note,
-                selectionControls: pageDragControls(_note),
-                maxLength: 1000,
-                maxLines: 3,
-                decoration: InputDecoration(hintText: tr('اشرح المشكلة (يساعدنا على خدمتك أسرع)')),
+            const SizedBox(height: 6),
+            Text(tr('السبب:'), style: title),
+            _Reasons(kind: 'return', value: _reason, onChanged: (v) => setState(() => _reason = v)),
+            TextField(
+              controller: _note,
+              selectionControls: pageDragControls(_note),
+              maxLength: 1000,
+              maxLines: 3,
+              decoration: InputDecoration(hintText: tr('اشرح المشكلة (يساعدنا على خدمتك أسرع)')),
+            ),
+            _photos(),
+            if (_error != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(_error!, style: TextStyle(color: AppColors.sale)),
               ),
-              _photos(),
-              if (_error != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Text(_error!, style: TextStyle(color: AppColors.sale)),
-                ),
-              const SizedBox(height: 12),
-              FilledButton(
-                onPressed: _busy ? null : _send,
-                child: Text(_busy ? tr('جارٍ الإرسال…') : tr('إرسال الطلب')),
-              ),
-            ],
-          ),
+            const SizedBox(height: 12),
+            FilledButton(onPressed: _busy ? null : _send, child: Text(_busy ? tr('جارٍ الإرسال…') : tr('إرسال الطلب'))),
+          ],
         ),
       ),
     );

@@ -62,10 +62,41 @@ class Biometric {
     return p.isNotEmpty && digits(phone).endsWith(p);
   }
 
-  static Future<void> save({String? email, String? phone, String? country, required String password}) => _storage.write(
-    key: _key,
-    value: jsonEncode({'email': email, 'phone': phone, 'country': country, 'password': password}),
-  );
+  /// يرجع false إذا رفضت خزنة الجوال الحفظ (الدخول نفسه يكمل عادي)
+  static Future<bool> save({String? email, String? phone, String? country, required String password}) =>
+      _write({'email': email, 'phone': phone, 'country': country, 'password': password});
+
+  static Future<bool> _write(Map<String, dynamic> m) async {
+    try {
+      await _storage.write(key: _key, value: jsonEncode(m));
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// تغيّرت كلمة المرور أو الجوال من التطبيق: نحدّث المحفوظ إذا كان لنفس الحساب ([email] و[phone] قبل التغيير)
+  static Future<void> update({
+    required String email,
+    required String phone,
+    String? password,
+    String? newPhone,
+    String? newCountry,
+  }) async {
+    if (!await savedFor(email: email, phone: phone)) return;
+    try {
+      final raw = await _storage.read(key: _key);
+      if (raw == null) return;
+      final m = Map<String, dynamic>.from(jsonDecode(raw) as Map);
+      if (password != null) m['password'] = password;
+      // المحفوظ بالبريد لا يتأثر بتغيير الرقم
+      if (toS(m['email']).trim().isEmpty && newPhone != null) {
+        m['phone'] = newPhone;
+        m['country'] = newCountry ?? m['country'];
+      }
+      await _write(m);
+    } catch (_) {}
+  }
 
   static Future<void> clear() async {
     try {

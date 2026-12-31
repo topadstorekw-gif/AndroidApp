@@ -107,7 +107,8 @@ class _HomeSliderState extends State<HomeSlider> {
     _timer = Timer.periodic(Duration(seconds: _every), (_) {
       final pages = _pages;
       if (!mounted || _touching || pages == null || !pages.hasClients) return;
-      if (TickerMode.valuesOf(context).enabled == false) return;
+      // صفحة فوقها أو تبويب ثاني: لا يتحرك وهو مخفي
+      if (!TickerMode.valuesOf(context).enabled || !Visibility.of(context)) return;
       pages.nextPage(duration: const Duration(milliseconds: 550), curve: Curves.easeInOutCubic);
     });
   }

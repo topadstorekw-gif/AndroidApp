@@ -31,18 +31,28 @@ class CategoryDesigns {
   }
 
   /// تكبير الخط من إعدادات الجوال يُحدّ قليلاً حتى لا تطلع الأسماء من البطاقات
-  static Widget build(BuildContext context, int v, List<Category> cats, List<Brand> brands) =>
-      MediaQuery.withClampedTextScaling(
-        maxScaleFactor: 1.2,
-        child: switch (v) {
-          1 => _C1(cats, brands),
-          2 => _C2(cats, brands),
-          3 => _C3(cats, brands),
-          4 => _C4(cats, brands),
-          5 => _C5(cats, brands),
-          _ => _C6(cats, brands),
-        },
-      );
+  /// [onRefresh]: السحب للتحديث (الشكل 1 في عموده الكبير فقط)
+  static Widget build(
+    BuildContext context,
+    int v,
+    List<Category> cats,
+    List<Brand> brands, {
+    Future<void> Function()? onRefresh,
+  }) => MediaQuery.withClampedTextScaling(
+    maxScaleFactor: 1.2,
+    child: v == 1
+        ? _C1(cats, brands, onRefresh)
+        : _pull(onRefresh, switch (v) {
+            2 => _C2(cats, brands),
+            3 => _C3(cats, brands),
+            4 => _C4(cats, brands),
+            5 => _C5(cats, brands),
+            _ => _C6(cats, brands),
+          }),
+  );
+
+  static Widget _pull(Future<void> Function()? onRefresh, Widget page) =>
+      onRefresh == null ? page : RefreshIndicator(color: AppColors.orange, onRefresh: onRefresh, child: page);
 
   /// لون خلفية الصفحة لكل تصميم
   static Color background(int v) => switch (v) {
@@ -149,9 +159,10 @@ class _Head extends StatelessWidget {
 
 // ═════════════════════════ 1 · القائمة الجانبية: الأقسام عمود على الجنب، والمختار يعرض بطاقته والعلامات
 class _C1 extends StatefulWidget {
-  const _C1(this.cats, this.brands);
+  const _C1(this.cats, this.brands, this.onRefresh);
   final List<Category> cats;
   final List<Brand> brands;
+  final Future<void> Function()? onRefresh;
 
   @override
   State<_C1> createState() => _C1State();
@@ -160,10 +171,24 @@ class _C1 extends StatefulWidget {
 class _C1State extends State<_C1> {
   int _sel = 0;
 
+  static const _shop = TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w700);
+
+  /// عرض زر «تسوق الكل»: الاسم والسهم والحشوة
+  static double _buttonWidth(BuildContext context) {
+    final t = TextPainter(
+      text: TextSpan(text: tr('تسوق الكل'), style: DefaultTextStyle.of(context).style.merge(_shop)),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout();
+    final w = t.width;
+    t.dispose();
+    return w.ceilToDouble() + 28 + 4 + 16;
+  }
+
   @override
   Widget build(BuildContext context) {
     final cats = widget.cats;
-    if (cats.isEmpty) return const SizedBox();
+    if (cats.isEmpty) return CategoryDesigns._pull(widget.onRefresh, ListView());
     if (_sel >= cats.length) _sel = 0;
     final c = cats[_sel];
     final bottom = MediaQuery.paddingOf(context).bottom;
@@ -219,109 +244,117 @@ class _C1State extends State<_C1> {
           ),
         ),
         Expanded(
-          child: ListView(
-            padding: EdgeInsets.fromLTRB(12, 12, 12, bottom + 16),
-            children: [
-              // بطاقة القسم المختار (على الآيباد لا تتمدد أكثر من 620)
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 620),
-                  child: GestureDetector(
-                    onTap: () => _openCat(context, c),
-                    child: Container(
-                      constraints: const BoxConstraints(minHeight: 170),
-                      decoration: BoxDecoration(color: _pastel(_sel), borderRadius: BorderRadius.circular(20)),
-                      padding: const EdgeInsetsDirectional.fromSTEB(16, 16, 8, 16),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisAlignment: MainAxisAlignment.center,
+          child: CategoryDesigns._pull(
+            widget.onRefresh,
+            ListView(
+              padding: EdgeInsets.fromLTRB(12, 12, 12, bottom + 16),
+              children: [
+                // بطاقة القسم المختار (على الآيباد لا تتمدد أكثر من 620)
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 620),
+                    child: GestureDetector(
+                      onTap: () => _openCat(context, c),
+                      child: Container(
+                        constraints: const BoxConstraints(minHeight: 170),
+                        decoration: BoxDecoration(color: _pastel(_sel), borderRadius: BorderRadius.circular(20)),
+                        padding: const EdgeInsetsDirectional.fromSTEB(16, 16, 8, 16),
+                        child: LayoutBuilder(
+                          builder: (context, k) {
+                            // جوال صغير: الصورة تضيق حتى يبان «تسوق الكل» كاملاً
+                            final pic = (k.maxWidth - _buttonWidth(context)).clamp(48.0, 104.0);
+                            return Row(
                               children: [
-                                Text(
-                                  c.name,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: _ink),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  tr('أحدث المنتجات بأفضل الأسعار'),
-                                  style: const TextStyle(fontSize: 12, color: _mutedC),
-                                ),
-                                const SizedBox(height: 12),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                                  decoration: BoxDecoration(color: _navy, borderRadius: BorderRadius.circular(20)),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    mainAxisAlignment: MainAxisAlignment.center,
                                     children: [
-                                      Flexible(
-                                        child: Text(
-                                          tr('تسوق الكل'),
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(
-                                            color: Colors.white,
-                                            fontSize: 12.5,
-                                            fontWeight: FontWeight.w700,
-                                          ),
+                                      Text(
+                                        c.name,
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: _ink),
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        tr('أحدث المنتجات بأفضل الأسعار'),
+                                        style: const TextStyle(fontSize: 12, color: _mutedC),
+                                      ),
+                                      const SizedBox(height: 12),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                                        decoration: BoxDecoration(
+                                          color: _navy,
+                                          borderRadius: BorderRadius.circular(20),
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Flexible(
+                                              child: Text(
+                                                tr('تسوق الكل'),
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: _shop,
+                                              ),
+                                            ),
+                                            const SizedBox(width: 4),
+                                            const Icon(Icons.arrow_forward_rounded, color: _amber, size: 16),
+                                          ],
                                         ),
                                       ),
-                                      const SizedBox(width: 4),
-                                      const Icon(Icons.arrow_forward_rounded, color: _amber, size: 16),
                                     ],
                                   ),
                                 ),
+                                SizedBox(width: pic, height: 120, child: _tinted(c.image, _pastel(_sel))),
                               ],
-                            ),
-                          ),
-                          SizedBox(width: 104, height: 120, child: _tinted(c.image, _pastel(_sel))),
-                        ],
+                            );
+                          },
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 18),
-              if (widget.brands.isNotEmpty) ...[
-                _Head(tr('العلامات التجارية'), count: '${widget.brands.length}'),
-                GridView.count(
-                  padding: EdgeInsets.zero,
-                  crossAxisCount: _fit(_w(context) - 98, 3, 292),
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  mainAxisSpacing: 12,
-                  crossAxisSpacing: 10,
-                  childAspectRatio: 0.78,
-                  children: [
-                    for (final b in widget.brands)
-                      GestureDetector(
-                        onTap: () => _openBrand(context, b),
-                        child: Column(
-                          children: [
-                            Expanded(
-                              child: LayoutBuilder(
-                                builder: (_, k) =>
-                                    Center(child: _logo(b, k.maxWidth < k.maxHeight ? k.maxWidth : k.maxHeight)),
+                const SizedBox(height: 18),
+                if (widget.brands.isNotEmpty) ...[
+                  _Head(tr('العلامات التجارية'), count: '${widget.brands.length}'),
+                  GridView.count(
+                    padding: EdgeInsets.zero,
+                    crossAxisCount: _fit(_w(context) - 98, 3, 292),
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    mainAxisSpacing: 12,
+                    crossAxisSpacing: 10,
+                    childAspectRatio: 0.78,
+                    children: [
+                      for (final b in widget.brands)
+                        GestureDetector(
+                          onTap: () => _openBrand(context, b),
+                          child: Column(
+                            children: [
+                              Expanded(
+                                child: LayoutBuilder(
+                                  builder: (_, k) =>
+                                      Center(child: _logo(b, k.maxWidth < k.maxHeight ? k.maxWidth : k.maxHeight)),
+                                ),
                               ),
-                            ),
-                            const SizedBox(height: 5),
-                            Text(
-                              _bName(b),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-                            ),
-                          ],
+                              const SizedBox(height: 5),
+                              Text(
+                                _bName(b),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
-                  ],
-                ),
+                    ],
+                  ),
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ],

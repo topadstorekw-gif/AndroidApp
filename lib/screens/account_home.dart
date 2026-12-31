@@ -162,11 +162,12 @@ class _AcHomeState extends State<_AcHome> with WidgetsBindingObserver {
         ),
         SliverPersistentHeader(pinned: true, delegate: _StickyTabs(_tabs(pad), Ac.bg, _tab)),
         _part(pad, _tabBody()),
-      ] else
+      ] else if (Ac.d == 6)
+        ..._receipts(c, pad)
+      else
         _part(pad, switch (Ac.d) {
           3 => _clean(c),
           5 => _time(c),
-          6 => _receipts(c, pad),
           _ => _first(c),
         }),
       if (widget.ready)
@@ -385,6 +386,7 @@ class _AcHomeState extends State<_AcHome> with WidgetsBindingObserver {
 
   List<Widget> _rest(Customer? c) {
     final p = AppPrefs.instance;
+    final leaving = context.watch<Auth>().loggingOut;
     final modes = {ThemeMode.system: tr('حسب إعدادات الجوال'), ThemeMode.light: tr('فاتح'), ThemeMode.dark: tr('داكن')};
     return [
       acSec(tr('المظهر واللغة')),
@@ -416,7 +418,17 @@ class _AcHomeState extends State<_AcHome> with WidgetsBindingObserver {
       if (c != null) ...[
         const SizedBox(height: 14),
         AcBox(
-          children: [AcRow(icon: 'out', label: tr('تسجيل الخروج'), danger: true, onTap: _logout)],
+          children: [
+            AcRow(
+              icon: 'out',
+              label: tr('تسجيل الخروج'),
+              danger: true,
+              onTap: leaving ? null : _logout,
+              trailing: leaving
+                  ? SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.2, color: Ac.bad))
+                  : null,
+            ),
+          ],
         ),
       ],
       const SizedBox(height: 16),
@@ -431,6 +443,7 @@ class _AcHomeState extends State<_AcHome> with WidgetsBindingObserver {
   Future<void> _logout() async {
     final auth = context.read<Auth>();
     if (!await acConfirm(context, tr('تريد تسجيل الخروج من حسابك؟'), tr('تسجيل الخروج'))) return;
+    if (auth.loggingOut) return;
     await auth.logout();
     if (mounted) toast(context, tr('تم تسجيل الخروج'));
   }
@@ -883,10 +896,13 @@ class _AcHomeState extends State<_AcHome> with WidgetsBindingObserver {
 
   // ===== 6: فاتورة =====
 
+  /// على الآيباد فاتورتان كاملتان بعرض العمود، والباقي يمتد لطرف الشاشة (بدون خط قص عند طرف العمود)
   List<Widget> _receipts(Customer c, EdgeInsets pad) {
     final orders = (_data.orders ?? const []).take(4).map(AcOrder.new).toList();
     final width = MediaQuery.sizeOf(context).width - pad.left - pad.right;
-    final paper = orders.length < 2 ? width - 28 : (width * .86 - 4).clamp(0.0, 380.0);
+    final paper = orders.length < 2
+        ? width - 28
+        : (width >= 640 ? (width - 40) / 2 : (width * .86 - 4).clamp(0.0, 380.0));
     final subs = [
       _data.orders == null ? '' : _ordersCount0(_data.orders!.length),
       switch (_data.addresses?.length) {
@@ -903,82 +919,87 @@ class _AcHomeState extends State<_AcHome> with WidgetsBindingObserver {
     ];
     final cols = width >= 640 ? 4 : 2;
     return [
-      acPad(
-        top: 8,
-        bottom: 12,
-        Row(
-          children: [
-            Expanded(child: _nameMail(c, 21)),
-            const SizedBox(width: 8),
-            const AcBell(),
-          ],
+      _part(pad, [
+        acPad(
+          top: 8,
+          bottom: 12,
+          Row(
+            children: [
+              Expanded(child: _nameMail(c, 21)),
+              const SizedBox(width: 8),
+              const AcBell(),
+            ],
+          ),
         ),
-      ),
-      if (orders.isEmpty)
-        _noOrders()
-      else
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          physics: CardSnapPhysics(itemExtent: paper + 12),
-          padding: const EdgeInsets.symmetric(horizontal: 14),
-          child: IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (final (i, o) in orders.indexed)
-                  Padding(
-                    padding: EdgeInsetsDirectional.only(end: i == orders.length - 1 ? 0 : 12),
-                    child: SizedBox(width: paper, child: _receipt(o)),
-                  ),
-              ],
+        if (orders.isEmpty) _noOrders(),
+      ]),
+      if (orders.isNotEmpty)
+        SliverToBoxAdapter(
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            physics: CardSnapPhysics(itemExtent: paper + 12),
+            padding: EdgeInsets.only(left: pad.left + 14, right: pad.right + 14),
+            child: IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final (i, o) in orders.indexed)
+                    Padding(
+                      padding: EdgeInsetsDirectional.only(end: i == orders.length - 1 ? 0 : 12),
+                      child: SizedBox(width: paper, child: _receipt(o)),
+                    ),
+                ],
+              ),
             ),
           ),
         ),
-      const SizedBox(height: 16),
-      acPad(
-        AcSurface(
-          radius: 14,
-          line: false,
-          child: Column(
-            children: [
-              for (var r = 0; r < 8 ~/ cols; r++) ...[
-                if (r > 0) const AcDash(),
-                IntrinsicHeight(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      for (var i = r * cols; i < r * cols + cols; i++) ...[
-                        if (i > r * cols) VerticalDivider(width: 1, thickness: 1, color: Ac.line),
-                        Expanded(
-                          child: Semantics(
-                            button: true,
-                            child: InkWell(
-                              onTap: () => _go(_all[i].$3),
-                              child: Container(
-                                constraints: const BoxConstraints(minHeight: 62),
-                                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
-                                alignment: AlignmentDirectional.centerStart,
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    tx(_all[i].$2, w: w6),
-                                    if (subs[i].isNotEmpty) txm(subs[i], size: 13.5),
-                                  ],
+      _part(pad, [
+        const SizedBox(height: 16),
+        acPad(
+          AcSurface(
+            radius: 14,
+            line: false,
+            child: Column(
+              children: [
+                for (var r = 0; r < 8 ~/ cols; r++) ...[
+                  if (r > 0) const AcDash(),
+                  IntrinsicHeight(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (var i = r * cols; i < r * cols + cols; i++) ...[
+                          if (i > r * cols) VerticalDivider(width: 1, thickness: 1, color: Ac.line),
+                          Expanded(
+                            child: Semantics(
+                              button: true,
+                              child: InkWell(
+                                onTap: () => _go(_all[i].$3),
+                                child: Container(
+                                  constraints: const BoxConstraints(minHeight: 62),
+                                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+                                  alignment: AlignmentDirectional.centerStart,
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      tx(_all[i].$2, w: w6),
+                                      if (subs[i].isNotEmpty) txm(subs[i], size: 13.5),
+                                    ],
+                                  ),
                                 ),
                               ),
                             ),
                           ),
-                        ),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
-                ),
+                ],
               ],
-            ],
+            ),
           ),
         ),
-      ),
+      ]),
     ];
   }
 

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter_widget_from_html_core/flutter_widget_from_html_core.dart';
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:html/dom.dart' as dom;
@@ -54,6 +55,14 @@ void openProduct(BuildContext context, String slug, {Product? preview, bool writ
   );
 }
 
+/// الجوال بالعرض: الارتفاع قليل، فأزرار الشراء أنحف حتى يبان المحتوى
+bool _shortScreen(BuildContext context) {
+  final s = MediaQuery.sizeOf(context);
+  return s.height < 500 && s.width > s.height;
+}
+
+const _slimButton = 40.0;
+
 class ProductScreen extends StatefulWidget {
   const ProductScreen({super.key, required this.slug, this.preview, this.writeReview = false, this.heroTag});
 
@@ -87,7 +96,6 @@ class _ProductScreenState extends State<ProductScreen> with SingleTickerProvider
   int? _rateCount;
   bool _scrolled = false;
   final _compactOn = ValueNotifier<bool>(false); // بعد النزول تحت الصورة: اسم المنتج وسعره في الشريط العلوي
-  bool get _compact => _compactOn.value;
   set _compact(bool v) => _compactOn.value = v;
 
   /// «أضف للسلة»: الزر يهتز والمنتج يطير لأيقونة السلة أعلى الصفحة
@@ -209,6 +217,7 @@ class _ProductScreenState extends State<ProductScreen> with SingleTickerProvider
   }
 
   Future<void> _load() async {
+    final shown = _p != null;
     try {
       final d = await Api.instance.get('products/${Uri.encodeComponent(widget.slug)}');
       var p = ProductDetail.fromJson(Map<String, dynamic>.from(d['product'] as Map));
@@ -223,7 +232,7 @@ class _ProductScreenState extends State<ProductScreen> with SingleTickerProvider
       });
       context.read<Library>().viewed(p.toProduct()); // «شاهدتها مؤخراً»
       _measure(p.images.isEmpty ? '' : p.images.first);
-      if (ProductDesigns.style.value == 0) _preloadNear(p.images, _image);
+      _preloadNear(p.images, _image);
       StoreSettings.get()
           .then((st) {
             final w = toS(st['whatsapp']);
@@ -235,7 +244,10 @@ class _ProductScreenState extends State<ProductScreen> with SingleTickerProvider
         if (mounted) setState(() => _blocks = toList(b['blocks']));
       } catch (_) {}
     } catch (e) {
-      if (mounted) setState(() => _error = e.toString());
+      if (!mounted) return;
+      // فشل سحب الصفحة للتحديث: المنتج يبقى كما هو، والعميل يعرف إنه ما تحدّث
+      if (shown) return toast(context, e.toString());
+      setState(() => _error = e.toString());
     }
   }
 
@@ -256,7 +268,7 @@ class _ProductScreenState extends State<ProductScreen> with SingleTickerProvider
     if (same) return;
     if (_pages.hasClients) _pages.jumpToPage(0);
     if (_thumbs.hasClients) _thumbs.jumpTo(0);
-    if (ProductDesigns.style.value == 0) _preloadNear(next.images, 0);
+    _preloadNear(next.images, 0);
   }
 
   Widget _options(ProductDetail p, {double bleed = 0}) => OptionCards(product: p, onPick: _choose, bleed: bleed);
@@ -399,171 +411,217 @@ class _ProductScreenState extends State<ProductScreen> with SingleTickerProvider
   Widget _content(ProductDetail p) {
     // مسافة الشريط السفلي آخر القائمة (_BarSpace)
     return Builder(
-      builder: (context) => ListView(
-        // الآيباد: الصفحة بعرض 820 في الوسط (على الجوال كما هي)
-        padding: EdgeInsets.fromLTRB(wideSide(context, 820), 0, wideSide(context, 820), 0),
-        // كل الأقسام تُبنى مسبقاً حتى يعمل الانتقال للتقييمات من النجوم أعلى الصفحة
-        scrollCacheExtent: const ScrollCacheExtent.pixels(50000),
-        children: [
-          _gallery(p),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (p.brandName != null && p.brandName!.isNotEmpty) BrandCard(product: p),
-                Text(p.name, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800, height: 1.45)),
-                if (p.nameEn.isNotEmpty && !L.en) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    p.nameEn,
-                    textDirection: TextDirection.ltr,
-                    style: TextStyle(fontSize: 13, color: AppColors.muted),
-                  ),
-                ],
-                if (p.hasReviews) ...[
-                  const SizedBox(height: 4),
-                  RatingLine(average: _rateAvg ?? p.ratingAvg!, count: _rateCount ?? p.ratingCount, onTap: _toReviews),
-                ],
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    if (p.onSale)
-                      Container(
-                        margin: const EdgeInsetsDirectional.only(end: 8),
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(color: AppColors.sale, borderRadius: BorderRadius.circular(4)),
-                        child: Text(
-                          '-${p.discountPercent}%',
-                          textDirection: TextDirection.ltr,
-                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
-                        ),
-                      ),
-                    Expanded(
-                      child: PriceView(price: p.price, old: p.old, size: 24),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                _stockLine(p),
-                const SizedBox(height: 14),
-                if (p.options != null) ...[_options(p, bleed: 16), const SizedBox(height: 16)],
-                _Perks(warranty: p.warrantyMonths != null),
-                if (p.warrantyMonths != null) ...[const SizedBox(height: 10), WarrantyCard(months: p.warrantyMonths!)],
-                if (_whatsapp != null) ...[const SizedBox(height: 10), _WhatsAppButton(number: _whatsapp!, product: p)],
-                if (p.shortDescription.isNotEmpty) ...[
-                  const SizedBox(height: 12),
-                  Text(p.shortDescription, style: const TextStyle(fontSize: 15, height: 1.5)),
-                ],
-                if (p.highlights.isNotEmpty) ...[
-                  const SizedBox(height: 14),
-                  for (final h in p.highlights)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 6),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Padding(
-                            padding: EdgeInsets.only(top: 3),
-                            child: Icon(Icons.check_circle, size: 17, color: AppColors.green),
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(child: Text(h, style: const TextStyle(fontSize: 14.5, height: 1.4))),
-                        ],
-                      ),
-                    ),
-                ],
-                // الكمية ورمز المنتج في صف واحد متوازن (0.11.40): الكمية جهة البداية، والرمز شارة خفيفة جهة النهاية
-                if (p.canBuy || p.sku.isNotEmpty) ...[
-                  const SizedBox(height: 14),
-                  Row(
-                    children: [
-                      if (p.canBuy) ...[
-                        Text(
-                          tr('الكمية'),
-                          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5, color: AppColors.text),
-                        ),
-                        const SizedBox(width: 10),
-                        QtyStepper(
-                          value: _qty,
-                          max: p.isPreorder ? 10 : p.stock.clamp(1, 99),
-                          onChanged: (v) => setState(() => _qty = v),
-                        ),
-                        const SizedBox(width: 12),
-                      ],
-                      if (p.sku.isNotEmpty)
-                        Expanded(
-                          child: Align(
-                            alignment: p.canBuy ? AlignmentDirectional.centerEnd : AlignmentDirectional.centerStart,
-                            child: _SkuChip(sku: p.sku),
-                          ),
-                        ),
-                    ],
-                  ),
-                ],
-              ],
-            ),
-          ),
-          // «المنتج الخارق»: بلوكات العرض الفخمة تحت معلومات المنتج (مثل الموقع)
-          if (p.superContent != null) ...[const SizedBox(height: 16), SuperProductView(data: p.superContent!)],
-          if (p.description.trim().isNotEmpty) ...[
-            const _Divider(),
-            Padding(
-              padding: EdgeInsets.fromLTRB(16, 4, 16, 0),
-              child: Text(tr('الوصف'), style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
-            ),
-            Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 0), child: _html(p.description)),
+      builder: (context) {
+        final two = _twoColumns(context);
+        final gallery = KeyedSubtree(key: _pagerKey, child: _gallery(p)); // نفس المعرض وصورته عند لف الجهاز
+        return ListView(
+          padding: EdgeInsets.zero,
+          // كل الأقسام تُبنى مسبقاً حتى يعمل الانتقال للتقييمات من النجوم أعلى الصفحة
+          scrollCacheExtent: const ScrollCacheExtent.pixels(50000),
+          children: [
+            if (two) _columns(context, gallery, _info(p, two: true)) else _page(context, gallery),
+            // نفس عدد العناصر في الشكلين: ما تحتها (التقييمات والأسئلة) يبقى كما هو عند لف الجهاز
+            if (two)
+              const SizedBox.shrink()
+            else
+              _page(context, Padding(padding: const EdgeInsets.fromLTRB(16, 4, 16, 0), child: _info(p))),
+            for (final w in _sections(p)) _page(context, w),
+            const _BarSpace(),
           ],
-          if (p.specs.isNotEmpty) ...[
-            const _Divider(),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
-              child: SpecTable(specs: p.specs, brandName: p.brandName, brandLogo: p.brandLogo),
-            ),
-          ],
-          if (p.hasReviews) ...[
-            const _Divider(),
-            ReviewsSection(
-              key: _reviewsKey,
-              productId: p.id,
-              openForm: widget.writeReview && !_scrolled, // مرة واحدة حتى لو تغيّر الشكل
-              onSummary: (avg, count) {
-                if (widget.writeReview && !_scrolled) {
-                  _scrolled = true;
-                  WidgetsBinding.instance.addPostFrameCallback((_) => _toReviews());
-                }
-                // نفس الأرقام الظاهرة أعلى الصفحة: لا داعي نبنيها من جديد
-                if (mounted && (avg != (_rateAvg ?? p.ratingAvg) || count != (_rateCount ?? p.ratingCount))) {
-                  setState(() {
-                    _rateAvg = avg;
-                    _rateCount = count;
-                  });
-                }
-              },
-            ),
-          ],
-          QuestionsSection(productId: p.id),
-          for (final b in _blocks)
-            if (toList(b['products']).isNotEmpty)
-              Container(
-                // خلفية بيضاء لـ«من نفس القسم» و«الأكثر مبيعاً» و«يشترون أيضاً» (طلب المالك 0.11.19)
-                // مسافات أقل بين «يشترون أيضاً» و«الأكثر مبيعاً» و«من نفس القسم» (طلب المالك 0.11.29)
-                decoration: psPanel(toS(b['style'])).box,
-                margin: const EdgeInsets.only(top: 2),
-                padding: EdgeInsets.zero,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _BlockTitle(toS(b['title']), color: psPanel(toS(b['style'])).title),
-                    ProductBlockItems(b),
-                  ],
-                ),
-              ),
-          const _BarSpace(),
-        ],
-      ),
+        );
+      },
     );
   }
+
+  /// آيباد بالعرض: الصورة في جهة والاسم والسعر والخيارات في الجهة الثانية (مثل الأشكال 1–3)
+  static bool _twoColumns(BuildContext context) {
+    final s = MediaQuery.sizeOf(context);
+    return s.width >= 1000 && s.width > s.height;
+  }
+
+  static double _colSide(BuildContext context) => wideSide(context, 1120, 20);
+  static const _colGap = 24.0;
+  static double _colWidth(BuildContext context) =>
+      (MediaQuery.sizeOf(context).width - 2 * _colSide(context) - _colGap) / 2;
+
+  Widget _columns(BuildContext context, Widget gallery, Widget info) => Padding(
+    padding: EdgeInsets.fromLTRB(_colSide(context), 14, _colSide(context), 0),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(child: gallery),
+        const SizedBox(width: _colGap),
+        Expanded(child: info),
+      ],
+    ),
+  );
+
+  /// الآيباد: الصفحة بعرض 820 في الوسط (على الجوال كما هي)
+  Widget _page(BuildContext context, Widget child) => Padding(
+    padding: EdgeInsets.symmetric(horizontal: wideSide(context, 820)),
+    child: child,
+  );
+
+  /// الاسم والسعر والتوفر والخيارات والمزايا والكمية
+  Widget _info(ProductDetail p, {bool two = false}) {
+    final hasBrand = p.brandName != null && p.brandName!.isNotEmpty;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (hasBrand && !two) BrandCard(product: p),
+        Text(p.name, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800, height: 1.45)),
+        if (p.nameEn.isNotEmpty && !L.en) ...[
+          const SizedBox(height: 4),
+          Text(
+            p.nameEn,
+            textDirection: TextDirection.ltr,
+            style: TextStyle(fontSize: 13, color: AppColors.muted),
+          ),
+        ],
+        if (p.hasReviews) ...[
+          const SizedBox(height: 4),
+          RatingLine(average: _rateAvg ?? p.ratingAvg!, count: _rateCount ?? p.ratingCount, onTap: _toReviews),
+        ],
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            if (p.onSale)
+              Container(
+                margin: const EdgeInsetsDirectional.only(end: 8),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(color: AppColors.sale, borderRadius: BorderRadius.circular(4)),
+                child: Text(
+                  '-${p.discountPercent}%',
+                  textDirection: TextDirection.ltr,
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+                ),
+              ),
+            Expanded(
+              child: PriceView(price: p.price, old: p.old, size: 24),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        _stockLine(p),
+        const SizedBox(height: 14),
+        if (p.options != null) ...[_options(p, bleed: two ? 0 : 16), const SizedBox(height: 16)],
+        // العمودان: السعر والخيارات أولاً حتى تظهر بدون نزول، ثم بطاقة العلامة
+        if (hasBrand && two) BrandCard(product: p),
+        _Perks(warranty: p.warrantyMonths != null),
+        if (p.warrantyMonths != null) ...[const SizedBox(height: 10), WarrantyCard(months: p.warrantyMonths!)],
+        if (_whatsapp != null) ...[const SizedBox(height: 10), _WhatsAppButton(number: _whatsapp!, product: p)],
+        if (p.shortDescription.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          Text(p.shortDescription, style: const TextStyle(fontSize: 15, height: 1.5)),
+        ],
+        if (p.highlights.isNotEmpty) ...[
+          const SizedBox(height: 14),
+          for (final h in p.highlights)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: EdgeInsets.only(top: 3),
+                    child: Icon(Icons.check_circle, size: 17, color: AppColors.green),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text(h, style: const TextStyle(fontSize: 14.5, height: 1.4))),
+                ],
+              ),
+            ),
+        ],
+        // الكمية ورمز المنتج في صف واحد متوازن (0.11.40): الكمية جهة البداية، والرمز شارة خفيفة جهة النهاية
+        if (p.canBuy || p.sku.isNotEmpty) ...[
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              if (p.canBuy) ...[
+                Text(
+                  tr('الكمية'),
+                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5, color: AppColors.text),
+                ),
+                const SizedBox(width: 10),
+                QtyStepper(
+                  value: _qty,
+                  max: p.isPreorder ? 10 : p.stock.clamp(1, 99),
+                  onChanged: (v) => setState(() => _qty = v),
+                ),
+                const SizedBox(width: 12),
+              ],
+              if (p.sku.isNotEmpty)
+                Expanded(
+                  child: Align(
+                    alignment: p.canBuy ? AlignmentDirectional.centerEnd : AlignmentDirectional.centerStart,
+                    child: _SkuChip(sku: p.sku),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+
+  /// الأقسام تحت معلومات المنتج
+  List<Widget> _sections(ProductDetail p) => [
+    // «المنتج الخارق»: بلوكات العرض الفخمة تحت معلومات المنتج (مثل الموقع)
+    if (p.superContent != null) ...[const SizedBox(height: 16), SuperProductView(data: p.superContent!)],
+    if (p.description.trim().isNotEmpty) ...[
+      const _Divider(),
+      Padding(
+        padding: EdgeInsets.fromLTRB(16, 4, 16, 0),
+        child: Text(tr('الوصف'), style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+      ),
+      Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 0), child: _html(p.description)),
+    ],
+    if (p.specs.isNotEmpty) ...[
+      const _Divider(),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
+        child: SpecTable(specs: p.specs, brandName: p.brandName, brandLogo: p.brandLogo),
+      ),
+    ],
+    if (p.hasReviews) ...[
+      const _Divider(),
+      ReviewsSection(
+        key: _reviewsKey,
+        productId: p.id,
+        openForm: widget.writeReview && !_scrolled, // مرة واحدة حتى لو تغيّر الشكل
+        onSummary: (avg, count) {
+          if (widget.writeReview && !_scrolled) {
+            _scrolled = true;
+            WidgetsBinding.instance.addPostFrameCallback((_) => _toReviews());
+          }
+          // نفس الأرقام الظاهرة أعلى الصفحة: لا داعي نبنيها من جديد
+          if (mounted && (avg != (_rateAvg ?? p.ratingAvg) || count != (_rateCount ?? p.ratingCount))) {
+            setState(() {
+              _rateAvg = avg;
+              _rateCount = count;
+            });
+          }
+        },
+      ),
+    ],
+    QuestionsSection(productId: p.id),
+    for (final b in _blocks)
+      if (toList(b['products']).isNotEmpty)
+        Container(
+          // خلفية بيضاء لـ«من نفس القسم» و«الأكثر مبيعاً» و«يشترون أيضاً» (طلب المالك 0.11.19)
+          // مسافات أقل بين «يشترون أيضاً» و«الأكثر مبيعاً» و«من نفس القسم» (طلب المالك 0.11.29)
+          decoration: psPanel(toS(b['style'])).box,
+          margin: const EdgeInsets.only(top: 2),
+          padding: EdgeInsets.zero,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _BlockTitle(toS(b['title']), color: psPanel(toS(b['style'])).title),
+              ProductBlockItems(b),
+            ],
+          ),
+        ),
+  ];
 
   /// وصف HTML من لوحة التحكم؛ [custom] للأشكال 1–3 (قوائم بأيقونات)
   Widget _html(String html, {TextStyle? style, Widget? Function(dom.Element e)? custom}) => HtmlWidget(
@@ -598,6 +656,7 @@ class _ProductScreenState extends State<ProductScreen> with SingleTickerProvider
   /// ارتفاع المعرض حسب نسبة الصورة الأولى؛ على الشاشات الكبيرة (الآيباد) لا يتجاوز 55% من ارتفاع الشاشة
   double _galleryHeight() {
     final size = MediaQuery.sizeOf(context);
+    if (_twoColumns(context)) return math.min(_colWidth(context) / _ratio, size.height * 0.55);
     final w = size.width - 2 * wideSide(context, 820);
     final h = w / _ratio;
     return size.width >= 600 ? math.min(h, size.height * 0.55) : h;
@@ -612,62 +671,68 @@ class _ProductScreenState extends State<ProductScreen> with SingleTickerProvider
 
   Widget _gallery(ProductDetail p) {
     final images = p.images.isEmpty ? [''] : p.images;
+    final two = _twoColumns(context);
     return AnimatedSize(
       duration: const Duration(milliseconds: 200),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
-            color: Colors.white,
-            height: _galleryHeight(),
-            child: SizedBox.expand(
-              child: Stack(
-                children: [
-                  PageView.builder(
-                    controller: _pages,
-                    itemCount: images.length,
-                    onPageChanged: (i) {
-                      _image = i;
-                      _showThumb(i);
-                      _preloadNear(images, i);
-                    },
-                    itemBuilder: (_, i) {
-                      Widget img = NetImage(images[i], under: i == 0 ? NetImage.card : NetImage.thumb);
-                      if (i == 0 && widget.heroTag != null) img = Hero(tag: widget.heroTag!, child: img);
-                      return GestureDetector(
-                        onTap: () => _zoom(images, i, gallery: true),
-                        child: Padding(padding: const EdgeInsets.fromLTRB(10, 10, 10, 10), child: img),
-                      );
-                    },
-                  ),
-                  PositionedDirectional(top: 14, start: 14, child: NewBadge(p.id, big: true)),
-                  PositionedDirectional(top: 12, end: 12, child: FavoriteButton(product: p.toProduct(), size: 42)),
-                  if (images.length > 1)
-                    PositionedDirectional(
-                      bottom: 12,
-                      start: 14,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: const Color(0xB30F1111),
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: ValueListenableBuilder<int>(
-                          valueListenable: _imageAt,
-                          builder: (_, i, _) => Text(
-                            '${i.clamp(0, images.length - 1) + 1}/${images.length}',
-                            textDirection: TextDirection.ltr,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w700,
-                              height: 1.2,
+          // نفس العناصر في الشكلين حتى يبقى المعرض على صورته عند لف الجهاز
+          ClipRRect(
+            borderRadius: two ? BorderRadius.circular(14) : BorderRadius.zero,
+            clipBehavior: two ? Clip.antiAlias : Clip.none,
+            child: Container(
+              color: Colors.white,
+              height: _galleryHeight(),
+              child: SizedBox.expand(
+                child: Stack(
+                  children: [
+                    PageView.builder(
+                      controller: _pages,
+                      itemCount: images.length,
+                      onPageChanged: (i) {
+                        _image = i;
+                        _showThumb(i);
+                        _preloadNear(images, i);
+                      },
+                      itemBuilder: (_, i) {
+                        Widget img = NetImage(images[i], under: i == 0 ? NetImage.card : NetImage.thumb);
+                        if (i == 0 && widget.heroTag != null) img = Hero(tag: widget.heroTag!, child: img);
+                        return GestureDetector(
+                          onTap: () => _zoom(images, i, gallery: true),
+                          child: Padding(padding: const EdgeInsets.fromLTRB(10, 10, 10, 10), child: img),
+                        );
+                      },
+                    ),
+                    PositionedDirectional(top: 14, start: 14, child: NewBadge(p.id, big: true)),
+                    PositionedDirectional(top: 12, end: 12, child: FavoriteButton(product: p.toProduct(), size: 42)),
+                    if (images.length > 1)
+                      PositionedDirectional(
+                        bottom: 12,
+                        start: 14,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: const Color(0xB30F1111),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: ValueListenableBuilder<int>(
+                            valueListenable: _imageAt,
+                            builder: (_, i, _) => Text(
+                              '${i.clamp(0, images.length - 1) + 1}/${images.length}',
+                              textDirection: TextDirection.ltr,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w700,
+                                height: 1.2,
+                              ),
                             ),
                           ),
                         ),
                       ),
-                    ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -739,39 +804,51 @@ class _ProductScreenState extends State<ProductScreen> with SingleTickerProvider
   Widget _loadingPreview(Product pv) {
     Widget img = NetImage(pv.image, under: NetImage.card);
     if (widget.heroTag != null) img = Hero(tag: widget.heroTag!, child: img);
+    final photo = Stack(
+      children: [
+        Positioned.fill(
+          child: Padding(padding: const EdgeInsets.all(10), child: img),
+        ),
+        if (ProductDesigns.style.value == 0)
+          PositionedDirectional(top: 14, start: 14, child: NewBadge(pv.id, created: pv.created, big: true)),
+      ],
+    );
+    final info = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(pv.name, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, height: 1.45)),
+        const SizedBox(height: 10),
+        PriceView(price: pv.price, old: pv.old, size: 24),
+        const SizedBox(height: 16),
+        const Shimmer(child: SkeletonBox(height: 14, width: 180)),
+        const SizedBox(height: 8),
+        const Shimmer(child: SkeletonBox(height: 14, width: 120)),
+      ],
+    );
+    if (_twoColumns(context)) {
+      return ListView(
+        physics: const NeverScrollableScrollPhysics(),
+        children: [
+          _columns(
+            context,
+            Container(
+              height: _galleryHeight(),
+              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14)),
+              child: photo,
+            ),
+            info,
+          ),
+        ],
+      );
+    }
     return ListView(
       physics: const NeverScrollableScrollPhysics(),
       children: [
         Container(
           color: Colors.white,
-          child: AspectRatio(
-            aspectRatio: 1,
-            child: Stack(
-              children: [
-                Positioned.fill(
-                  child: Padding(padding: const EdgeInsets.all(10), child: img),
-                ),
-                if (ProductDesigns.style.value == 0)
-                  PositionedDirectional(top: 14, start: 14, child: NewBadge(pv.id, created: pv.created, big: true)),
-              ],
-            ),
-          ),
+          child: AspectRatio(aspectRatio: 1, child: photo),
         ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(pv.name, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, height: 1.45)),
-              const SizedBox(height: 10),
-              PriceView(price: pv.price, old: pv.old, size: 24),
-              const SizedBox(height: 16),
-              const Shimmer(child: SkeletonBox(height: 14, width: 180)),
-              const SizedBox(height: 8),
-              const Shimmer(child: SkeletonBox(height: 14, width: 120)),
-            ],
-          ),
-        ),
+        Padding(padding: const EdgeInsets.fromLTRB(16, 12, 16, 0), child: info),
       ],
     );
   }
@@ -822,12 +899,22 @@ class _ProductScreenState extends State<ProductScreen> with SingleTickerProvider
   /// شريط الشراء العائم (تصميم 1، اعتمده المالك): كبسولة بيضاء بظل فوق الصفحة،
   /// «أضف للسلة» أصفر بتدرّج و«اشترِ الآن» داكن بلون شريط المتجر
   Widget _bottomBar(ProductDetail p) {
+    final short = _shortScreen(context);
+    final height = short ? _slimButton : 48.0;
+    final side = short ? wideSide(context, 480, 12) : wideSide(context, 820, 12);
+    // العمودان: الأزرار تحت عمود المعلومات ولا تغطي الصور
+    final two = _twoColumns(context);
     return SafeArea(
       top: false,
       bottom: false, // مسافة أسفل الشاشة يأخذها الشريط السفلي تحته
       child: Container(
-        margin: EdgeInsets.fromLTRB(wideSide(context, 820, 12), 6, wideSide(context, 820, 12), 4),
-        padding: const EdgeInsets.all(6),
+        margin: EdgeInsetsDirectional.fromSTEB(
+          two ? _colSide(context) + _colWidth(context) + _colGap : side,
+          short ? 2 : 6,
+          two ? _colSide(context) : side,
+          short ? 2 : 4,
+        ),
+        padding: EdgeInsets.all(short ? 4 : 6),
         decoration: BoxDecoration(
           color: AppColors.card,
           borderRadius: BorderRadius.circular(30),
@@ -849,6 +936,7 @@ class _ProductScreenState extends State<ProductScreen> with SingleTickerProvider
                         label: p.isPreorder ? tr('احجز الآن') : tr('أضف للسلة'),
                         colors: const [Color(0xFFFFE34F), Color(0xFFFFD814)],
                         fg: const Color(0xFF0F1111),
+                        height: height,
                         onTap: () => _add(p, buyNow: false),
                       ),
                     ),
@@ -860,6 +948,7 @@ class _ProductScreenState extends State<ProductScreen> with SingleTickerProvider
                       label: p.isPreorder ? tr('احجز واطلب') : tr('اشترِ الآن'),
                       colors: const [Color(0xFF2A3442), Color(0xFF131921)],
                       fg: Colors.white,
+                      height: height,
                       onTap: () => _add(p, buyNow: true),
                     ),
                   ),
@@ -874,6 +963,7 @@ class _ProductScreenState extends State<ProductScreen> with SingleTickerProvider
                     ? const [Color(0xFF2A313A), Color(0xFF2A313A)]
                     : const [Color(0xFFE9ECEE), Color(0xFFE9ECEE)],
                 fg: AppColors.muted,
+                height: height,
                 onTap: null,
               )
             : _ActionButton(
@@ -881,6 +971,7 @@ class _ProductScreenState extends State<ProductScreen> with SingleTickerProvider
                 label: tr('أعلمني عند التوفر'),
                 colors: const [Color(0xFF2A3442), Color(0xFF131921)],
                 fg: Colors.white,
+                height: height,
                 onTap: () => _notify(p),
               ),
       ),
@@ -1307,9 +1398,11 @@ class _ActionButton extends StatelessWidget {
     required this.label,
     required this.colors,
     required this.fg,
+    required this.height,
     required this.onTap,
   });
 
+  final double height;
   final IconData icon;
   final String label;
   final List<Color> colors;
@@ -1327,7 +1420,7 @@ class _ActionButton extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         child: SizedBox(
-          height: 48,
+          height: height,
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
@@ -1358,14 +1451,13 @@ class _Divider extends StatelessWidget {
   );
 }
 
-/// زر + و − للكمية (مع زر حذف عند أقل كمية إذا وُجد onRemove)
+/// زر + و − للكمية
 class QtyStepper extends StatelessWidget {
-  const QtyStepper({super.key, required this.value, required this.max, required this.onChanged, this.onRemove});
+  const QtyStepper({super.key, required this.value, required this.max, required this.onChanged});
 
   final int value;
   final int max;
   final ValueChanged<int> onChanged;
-  final VoidCallback? onRemove;
 
   // نفس شكل عدّاد السلة وترتيبه («+» ثم الرقم ثم «−»)، بمقاس أكبر قليلاً (0.11.40)
   Widget _btn(IconData icon, String tip, VoidCallback? onTap, Color color) => Tooltip(
@@ -1384,7 +1476,6 @@ class QtyStepper extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final atMin = value <= 1;
-    final remove = atMin && onRemove != null;
     return Container(
       height: 40,
       decoration: BoxDecoration(
@@ -1407,9 +1498,7 @@ class QtyStepper extends StatelessWidget {
               style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AppColors.text, height: 1.1),
             ),
           ),
-          remove
-              ? _btn(Icons.delete_outline_rounded, tr('حذف'), onRemove, AppColors.sale)
-              : _btn(Icons.remove_rounded, tr('إنقاص'), atMin ? null : () => onChanged(value - 1), AppColors.text),
+          _btn(Icons.remove_rounded, tr('إنقاص'), atMin ? null : () => onChanged(value - 1), AppColors.text),
         ],
       ),
     );

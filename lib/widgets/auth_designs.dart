@@ -558,6 +558,7 @@ class AuthShell extends StatelessWidget {
     required this.onClose,
     required this.onSwitch,
     required this.child,
+    this.busy = false,
   });
 
   final int design;
@@ -569,6 +570,9 @@ class AuthShell extends StatelessWidget {
   final VoidCallback onClose;
   final ValueChanged<bool> onSwitch;
   final Widget child;
+
+  /// طلب الدخول أو الحساب شغال: التبديل بين النموذجين مقفل
+  final bool busy;
 
   @override
   Widget build(BuildContext context) {
@@ -911,7 +915,7 @@ class AuthShell extends StatelessWidget {
               label: register ? tr('سجّل دخولك') : tr('افتح حساب'),
               bg: p.dark ? Colors.white : _ink,
               fg: p.dark ? _ink : Colors.white,
-              onPressed: () => onSwitch(!register),
+              onPressed: busy ? null : () => onSwitch(!register),
             ),
           ),
         ],
@@ -971,7 +975,7 @@ class AuthShell extends StatelessWidget {
                                 ),
                               ),
                             ),
-                          _Segments(register: register, dark: p.dark, onSwitch: onSwitch),
+                          _Segments(register: register, dark: p.dark, onSwitch: busy ? null : onSwitch),
                           child,
                         ],
                       ),
@@ -1055,7 +1059,7 @@ class _Segments extends StatelessWidget {
   const _Segments({required this.register, required this.dark, required this.onSwitch});
   final bool register;
   final bool dark;
-  final ValueChanged<bool> onSwitch;
+  final ValueChanged<bool>? onSwitch;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -1077,9 +1081,11 @@ class _Segments extends StatelessWidget {
                 size: 15,
                 bg: register == v ? _yellow : (dark ? const Color(0xFF0C0F14) : const Color(0xFFF3F5F7)),
                 fg: register == v ? _ink : (dark ? Colors.white : const Color(0xFF5B6167)),
-                onPressed: () {
-                  if (register != v) onSwitch(v);
-                },
+                onPressed: onSwitch == null
+                    ? null
+                    : () {
+                        if (register != v) onSwitch!(v);
+                      },
               ),
             ),
           ),

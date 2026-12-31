@@ -1348,6 +1348,37 @@ class AcTabs extends StatelessWidget {
   );
 }
 
+/// بطاقات الشكل الأساسي («طلباتي» و«عناويني»): عمود بعرض مريح في الوسط، وعمودان على الشاشة العريضة
+class WideCards extends StatelessWidget {
+  const WideCards({super.key, required this.count, required this.item, this.bottom = 12});
+  final int count;
+  final Widget Function(int i) item;
+  final double bottom;
+
+  @override
+  Widget build(BuildContext context) {
+    final two = MediaQuery.sizeOf(context).width >= 740;
+    final side = wideSide(context, two ? 1100 : 740, 12);
+    return ListView.separated(
+      padding: EdgeInsets.fromLTRB(side, 12, side, bottom),
+      itemCount: two ? (count + 1) ~/ 2 : count,
+      separatorBuilder: (_, _) => const SizedBox(height: 10),
+      itemBuilder: (_, i) => two
+          ? IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(child: item(i * 2)),
+                  const SizedBox(width: 10),
+                  Expanded(child: i * 2 + 1 < count ? item(i * 2 + 1) : const SizedBox()),
+                ],
+              ),
+            )
+          : item(i),
+    );
+  }
+}
+
 /// اسم المنتج بلغة التطبيق
 String acName(Map<String, dynamic> p) => pickName(toS(p['name']), toS(p['name_en']));
 

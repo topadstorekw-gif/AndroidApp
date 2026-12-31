@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show mergeSort;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -15,6 +16,12 @@ Map<SortBy, String> get sortLabels => {
   SortBy.priceHigh: tr('السعر: من الأعلى'),
 };
 
+/// خيارات الترتيب لهذه المنتجات: «الأحدث» يختفي إذا ولا منتج له تاريخ (خادم قديم لا يرسله في البحث)
+List<SortBy> sortOptions(List<Product> all) => [
+  for (final s in SortBy.values)
+    if (s != SortBy.newest || all.any((p) => p.created.isNotEmpty)) s,
+];
+
 /// تصفية متقدمة لقائمة منتجات: نطاق السعر، العلامات التجارية، المتوفر فقط، والترتيب
 class ProductFilter {
   double? min;
@@ -24,6 +31,9 @@ class ProductFilter {
   SortBy sort = SortBy.featured;
 
   int get activeCount => (min != null || max != null ? 1 : 0) + (brands.isNotEmpty ? 1 : 0) + (inStockOnly ? 1 : 0);
+
+  /// الترتيب الظاهر: «الأحدث» بدون تواريخ = الافتراضي (نفس ما تعرضه القائمة)
+  SortBy sortIn(List<Product> all) => sortOptions(all).contains(sort) ? sort : SortBy.featured;
 
   void reset() {
     min = max = null;
@@ -39,13 +49,14 @@ class ProductFilter {
       if (inStockOnly && !p.canBuy) return false;
       return true;
     }).toList();
+    // mergeSort وليس list.sort: المتساوية تبقى بترتيبها الأصلي (list.sort يخلطها إذا زادت عن 32)
     switch (sort) {
       case SortBy.newest:
-        list.sort((a, b) => b.created.compareTo(a.created));
+        mergeSort(list, compare: (a, b) => b.created.compareTo(a.created));
       case SortBy.priceLow:
-        list.sort((a, b) => a.price.compareTo(b.price));
+        mergeSort(list, compare: (a, b) => a.price.compareTo(b.price));
       case SortBy.priceHigh:
-        list.sort((a, b) => b.price.compareTo(a.price));
+        mergeSort(list, compare: (a, b) => b.price.compareTo(a.price));
       case SortBy.featured:
         break;
     }
@@ -63,7 +74,11 @@ class FilterBar extends StatelessWidget {
     required this.onChanged,
     this.listMode,
     this.onView,
+    this.side = 12,
   });
+
+  /// البعد عن الطرفين
+  final double side;
 
   /// شبكة أو قائمة (صفحات الأقسام فقط، 0.11.56): null = بدون زر
   final bool? listMode;
@@ -78,7 +93,7 @@ class FilterBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final n = filter.activeCount;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+      padding: EdgeInsets.fromLTRB(side, 10, side, 0),
       child: Row(
         children: [
           Text(tr('{0} منتج', [count]), style: const TextStyle(fontWeight: FontWeight.w700)),
@@ -98,12 +113,14 @@ class FilterBar extends StatelessWidget {
           ),
           const SizedBox(width: 4),
           PopupMenuButton<SortBy>(
-            initialValue: filter.sort,
+            initialValue: filter.sortIn(all),
             onSelected: (v) {
               filter.sort = v;
               onChanged();
             },
-            itemBuilder: (_) => [for (final e in sortLabels.entries) PopupMenuItem(value: e.key, child: Text(e.value))],
+            itemBuilder: (_) => [
+              for (final s in sortOptions(all)) PopupMenuItem(value: s, child: Text(sortLabels[s]!)),
+            ],
             child: Padding(
               padding: const EdgeInsets.all(6),
               child: Row(children: [const Icon(Icons.sort, size: 20), const SizedBox(width: 4), Text(tr('ترتيب'))]),

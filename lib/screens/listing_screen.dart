@@ -35,8 +35,32 @@ class ListingScreen extends StatefulWidget {
   State<ListingScreen> createState() => _ListingScreenState();
 }
 
+/// منتج في القائمة مع نص البحث المنظّف (يُحسب مرة واحدة، أول ما يبحث العميل)
+class _Item {
+  _Item(this.product);
+  final Product product;
+  late final String text = _norm('${product.nameAr} ${product.nameEn} ${product.brand}');
+
+  static final _alef = RegExp('[أإآ]');
+  static final _marks = RegExp(r'[\u064B-\u0652\u0640]');
+  static final _spaces = RegExp(r'\s+');
+
+  static String _norm(String s) => s
+      .toLowerCase()
+      .replaceAll(_alef, 'ا')
+      .replaceAll('ة', 'ه')
+      .replaceAll('ى', 'ي')
+      .replaceAll(_marks, '')
+      .replaceAll(_spaces, ' ')
+      .trim();
+}
+
 class _ListingScreenState extends State<ListingScreen> {
   Map<String, dynamic>? _data;
+
+  /// منتجات الرد وأجهزته: تُحوّل مرة واحدة مع كل تحميل، وليس مع كل حرف في البحث
+  List<_Item> _items = const [];
+  List<FitDevice> _devices = const []; // فاضية في العلامات والعروض ومع خادم قديم
   String? _error;
   final _filter = ProductFilter();
   int? _sub; // تصفية حسب قسم فرعي (في العلامات والعروض)
@@ -76,42 +100,32 @@ class _ListingScreenState extends State<ListingScreen> {
         setState(() {
           _data = d;
           _error = null;
-          if (!_devices().any((x) => x.id == _device)) _device = null; // الجهاز المختار اختفى بعد التحديث
+          _items = [for (final p in toList(d['products'])) _Item(Product.fromJson(p))];
+          _devices = toList(d['devices']).map(FitDevice.fromJson).toList();
+          if (!_devices.any((x) => x.id == _device)) _device = null; // الجهاز المختار اختفى بعد التحديث
         });
       }
     } catch (e) {
-      if (mounted) setState(() => _error = e.toString());
+      if (!mounted) return;
+      // سحب للتحديث والمنتجات ظاهرة: تبقى كما هي، والعميل يعرف أنها ما تحدّثت
+      if (_data != null) return toast(context, e.toString());
+      setState(() => _error = e.toString());
     }
   }
 
-  /// أجهزة هذه الصفحة (فاضية في العلامات والعروض ومع خادم قديم)
-  List<FitDevice> _devices() => toList(_data?['devices']).map(FitDevice.fromJson).toList();
-
-  List<Product> _all() {
-    var list = toList(_data?['products']).map(Product.fromJson).toList();
-    if (_sub != null) list = list.where((p) => p.subs.contains(_sub)).toList();
-    if (_device != null) list = list.where((p) => p.devices.contains(_device)).toList();
-    return list;
-  }
+  List<_Item> _shown() => _items
+      .where((i) => _sub == null || i.product.subs.contains(_sub))
+      .where((i) => _device == null || i.product.devices.contains(_device))
+      .toList();
 
   /// البحث داخل القسم: كل كلمة لازم تكون في الاسم (عربي/إنجليزي) أو العلامة، بدون فرق أ/ا، ة/ه، ى/ي
-  List<Product> _search(List<Product> list) {
-    final words = _norm(_q.text).split(' ').where((w) => w.isNotEmpty).toList();
-    if (words.isEmpty) return list;
-    return list.where((p) {
-      final hay = _norm('${p.nameAr} ${p.nameEn} ${p.brand}');
-      return words.every(hay.contains);
-    }).toList();
+  List<Product> _search(List<_Item> list) {
+    final words = _Item._norm(_q.text).split(' ').where((w) => w.isNotEmpty).toList();
+    return [
+      for (final i in list)
+        if (words.isEmpty || words.every(i.text.contains)) i.product,
+    ];
   }
-
-  static String _norm(String s) => s
-      .toLowerCase()
-      .replaceAll(RegExp('[أإآ]'), 'ا')
-      .replaceAll('ة', 'ه')
-      .replaceAll('ى', 'ي')
-      .replaceAll(RegExp(r'[\u064B-\u0652\u0640]'), '')
-      .replaceAll(RegExp(r'\s+'), ' ')
-      .trim();
 
   @override
   Widget build(BuildContext context) {
@@ -151,9 +165,10 @@ class _ListingScreenState extends State<ListingScreen> {
 
   Widget _body(BuildContext context, Map<String, dynamic>? cat, String title) {
     final children = toList(_data?['children']).map(Category.fromJson).toList();
-    final devices = _devices();
-    final all = _all();
-    final products = _filter.apply(_search(all));
+    final devices = _devices;
+    final items = _shown();
+    final all = [for (final i in items) i.product];
+    final products = _filter.apply(_search(items));
     final query = _q.text.trim();
     final listMode = ListingView.list.value;
     final bottom = 10 + MediaQuery.paddingOf(context).bottom;

@@ -52,6 +52,9 @@ class _SearchScreenState extends State<SearchScreen> {
   List<Product> _sugProducts = [];
   List<Map<String, dynamic>> _sugCategories = [];
   int _sugTotal = 0;
+
+  /// النص اللي ما وصلت اقتراحاته (انقطع الاتصال)، حتى يوقف المؤشر
+  String? _sugFailed;
   List<String> _history = [];
 
   @override
@@ -98,12 +101,20 @@ class _SearchScreenState extends State<SearchScreen> {
       final r = await Api.instance.get('search', query: {'q': q, 'limit': '6'});
       if (my != _sugSeq || !mounted) return;
       setState(() {
+        _sugFailed = null;
         _sugFor = q;
         _sugProducts = toList(r['products']).map(Product.fromJson).toList();
         _sugCategories = toList(r['categories']).take(3).toList();
         _sugTotal = toI(r['total']);
       });
-    } catch (_) {}
+    } catch (_) {
+      if (my == _sugSeq && mounted) setState(() => _sugFailed = q);
+    }
+  }
+
+  void _retrySuggest() {
+    setState(() => _sugFailed = null);
+    _fetchSuggest(_controller.text);
   }
 
   /// بحث كامل (زر البحث، البحث الصوتي، أو اختيار اقتراح) ويُحفظ في عمليات البحث الأخيرة
@@ -167,6 +178,7 @@ class _SearchScreenState extends State<SearchScreen> {
       final r = await Api.instance.get('search', query: {'q': q, 'limit': '60'});
       if (my != _seq || !mounted) return;
       setState(() {
+        if (q != _query) _filter.reset(); // بحث جديد: تصفية البحث السابق لا تخفي نتائجه (الترتيب يبقى)
         _query = q;
         _products = toList(r['products']).map(Product.fromJson).toList();
         _categories = toList(r['categories']);
@@ -325,7 +337,18 @@ class _SearchScreenState extends State<SearchScreen> {
             ),
           ),
         ),
-        if (listMode)
+        if (shown.isEmpty && _products.isNotEmpty)
+          SliverFillRemaining(
+            hasScrollBody: false,
+            child: EmptyState(
+              icon: Icons.filter_alt_off_outlined,
+              title: tr('لا توجد منتجات بهذه التصفية.'),
+              message: tr('امسح التصفية لتظهر لك المنتجات.'),
+              action: tr('مسح التصفية'),
+              onAction: () => setState(_filter.reset),
+            ),
+          )
+        else if (listMode)
           SliverPadding(
             padding: EdgeInsets.fromLTRB(side, 10, side, 10 + MediaQuery.paddingOf(context).bottom),
             sliver: SliverList.separated(
@@ -424,6 +447,7 @@ class _SearchScreenState extends State<SearchScreen> {
     final low = text.toLowerCase();
     final past = _history.where((h) => h.toLowerCase().contains(low) && h.toLowerCase() != low).take(3).toList();
     final fresh = _sugFor.toLowerCase() == low;
+    final failed = !fresh && _sugFailed?.toLowerCase() == low;
     final style = SuggestDesigns.style.value;
     if (style > 0) {
       // أشكال الاقتراحات من لوحة التحكم (0.11.60)
@@ -437,7 +461,8 @@ class _SearchScreenState extends State<SearchScreen> {
           categories: fresh ? _sugCategories : const [],
           products: fresh ? _sugProducts : const [],
           total: fresh ? _sugTotal : 0,
-          loading: !fresh,
+          loading: !fresh && !failed,
+          onRetry: failed ? _retrySuggest : null,
           onSubmit: _submit,
           onFill: _fill,
           onCategory: (c) {
@@ -515,7 +540,9 @@ class _SearchScreenState extends State<SearchScreen> {
             ),
           ),
         ],
-        if (!fresh)
+        if (failed)
+          SuggestFailed(onRetry: _retrySuggest)
+        else if (!fresh)
           Padding(
             padding: const EdgeInsets.only(top: 18),
             child: Center(

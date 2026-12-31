@@ -42,19 +42,35 @@ class _ProductWeekCardState extends State<ProductWeekCard> {
   final _pages = PageController();
   int _index = 0;
 
+  /// الباقي على نهاية العرض: يسمعه العدّاد وحده، حتى لا تنبني البطاقة كلها كل ثانية
+  final _left = ValueNotifier<Duration>(Duration.zero);
+
+  bool get _ended => _ends != null && _left.value.isNegative;
+
   @override
   void initState() {
     super.initState();
-    if (_ends != null) {
-      _t = Timer.periodic(const Duration(seconds: 1), (_) {
-        if (mounted) setState(() {});
-      });
-    }
+    final ends = _ends;
+    if (ends == null) return;
+    _left.value = ends.difference(DateTime.now());
+    if (_ended) return;
+    _t = Timer.periodic(const Duration(seconds: 1), (t) {
+      if (!mounted) return;
+      final left = ends.difference(DateTime.now());
+      if (left.isNegative) {
+        t.cancel();
+        setState(() => _left.value = left); // انتهى العرض: تختفي البطاقة
+        return;
+      }
+      // تبويب ثاني أو صفحة فوقها: لا يشتغل وهو مخفي، ويرجع للوقت الصحيح لما يظهر
+      if (TickerMode.valuesOf(context).enabled && Visibility.of(context)) _left.value = left;
+    });
   }
 
   @override
   void dispose() {
     _t?.cancel();
+    _left.dispose();
     _pages.dispose();
     super.dispose();
   }
@@ -67,8 +83,7 @@ class _ProductWeekCardState extends State<ProductWeekCard> {
 
   @override
   Widget build(BuildContext context) {
-    final left = _ends?.difference(DateTime.now());
-    if (left != null && left.isNegative) return const SizedBox.shrink(); // انتهى العرض
+    if (_ended) return const SizedBox.shrink(); // انتهى العرض
     final title = toS(widget.data['title']).isEmpty ? tr('منتج الأسبوع') : toS(widget.data['title']);
     final note = toS(widget.data['note']);
     final dark = AppColors.dark;
@@ -125,7 +140,11 @@ class _ProductWeekCardState extends State<ProductWeekCard> {
                           style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: Color(0xFF0F1111)),
                         ),
                       ),
-                      if (left != null) _Countdown(left: left),
+                      if (_ends != null)
+                        ValueListenableBuilder<Duration>(
+                          valueListenable: _left,
+                          builder: (_, left, _) => _Countdown(left: left),
+                        ),
                     ],
                   ),
                 ),

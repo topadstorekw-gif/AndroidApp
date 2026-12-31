@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -70,6 +71,7 @@ class CartItem {
 class Cart extends ChangeNotifier {
   static const _storeKey = 'cart_v1';
   static const _couponKey = 'cart_coupon_v1';
+  static const _tokenKey = 'cart_order_token_v1';
   final List<CartItem> _items = [];
 
   /// كود الخصم الذي كتبه العميل (يُحفظ مثل الموقع ويُتحقق منه في الخادم)
@@ -84,6 +86,33 @@ class Cart extends ChangeNotifier {
       await prefs.setString(_couponKey, _coupon);
     } catch (_) {}
   }
+
+  /// رمز الطلب: يبقى نفسه مع نفس المنتجات والكميات (ولو تسكّرت صفحة الدفع أو التطبيق) حتى ينجح الطلب،
+  /// فإذا ضاع رد المتجر وأكّد العميل مرة ثانية يرجع له نفس الطلب ولا ينشأ طلب ثانٍ
+  String? _token;
+  String _tokenFor = '';
+
+  String get _lines => (_items.map((i) => '${i.key}:${i.qty}').toList()..sort()).join(',');
+
+  Future<String> orderToken() async {
+    final lines = _lines;
+    if (_token == null || _tokenFor != lines) {
+      const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+      final r = Random.secure();
+      _token = List.generate(32, (_) => chars[r.nextInt(chars.length)]).join();
+      _tokenFor = lines;
+    }
+    final token = _token!;
+    try {
+      // قبل الإرسال وليس بعده: التطبيق قد ينقفل والطلب في الطريق
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_tokenKey, '$token|$lines');
+    } catch (_) {}
+    return token;
+  }
+
+  /// الطلب المسجّل بهذا الرمز ألغاه العميل: الطلب القادم جديد
+  void resetOrderToken() => _token = null;
 
   List<CartItem> get items => List.unmodifiable(_items);
   bool get isEmpty => _items.isEmpty;
@@ -102,15 +131,23 @@ class Cart extends ChangeNotifier {
           ..clear()
           ..addAll(toList(jsonDecode(raw)).map(CartItem.fromJson));
       }
+      final token = (prefs.getString(_tokenKey) ?? '').split('|');
+      if (token.length == 2) {
+        _token = token.first;
+        _tokenFor = token.last;
+      }
     } catch (_) {}
     notifyListeners();
   }
 
   Future<void> _save() async {
+    // السلة فضت (نجح الطلب أو حذف العميل كل شيء): الطلب القادم جديد
+    if (_items.isEmpty) _token = null;
     notifyListeners();
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_storeKey, jsonEncode(_items.map((i) => i.toJson()).toList()));
+      if (_token == null) await prefs.remove(_tokenKey);
     } catch (_) {}
   }
 

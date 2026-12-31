@@ -718,7 +718,7 @@ void main() {
       t.state<NavigatorState>(find.byType(Navigator).first).pop();
       await _wait(t, 6);
       expect(find.byType(OrderScreen), findsNothing);
-      expect(_count('account/orders') - n, d == 0 ? 0 : 1, reason: 'آخر حالة بعد الرجوع $d');
+      expect(_count('account/orders') - n, 1, reason: 'آخر حالة بعد الرجوع $d');
       // رجع قبل ما يوصل الرد: ما تطلع له صفحة بعدين
       final late = _hold['orders/10482'] = Completer<void>();
       await t.tap(d == 4 ? find.text('التفاصيل').first : find.textContaining('10482').first);

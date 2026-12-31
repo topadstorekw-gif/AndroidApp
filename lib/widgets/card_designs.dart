@@ -1370,7 +1370,7 @@ class _D11 extends StatelessWidget {
           SizedBox(
             height: _ticketInfo,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(11, 8, 11, 8),
+              padding: const EdgeInsets.fromLTRB(11, 8, 11, 7), // 65 = الاسم 33 + زر السلة 32
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [

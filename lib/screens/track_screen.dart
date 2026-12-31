@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../core/api.dart';
@@ -96,15 +98,47 @@ class _TrackOrderScreenState extends State<TrackOrderScreen> {
     try {
       final order = await fetchOrderView(context, keys.n, keys.k);
       if (order == null || !mounted) return;
-      Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (_) => OrderScreen(order: order, viewN: keys.n, viewK: keys.k),
-        ),
+      unawaited(
+        Navigator.of(context)
+            .push(
+              MaterialPageRoute<void>(
+                builder: (_) => OrderScreen(order: order, viewN: keys.n, viewK: keys.k),
+              ),
+            )
+            .then((_) => _renew(toS(o['number']), keys.n, keys.k)),
       );
     } catch (e) {
       if (mounted) toast(context, e.toString());
     } finally {
       if (mounted) setState(() => _opening = null);
+    }
+  }
+
+  /// بعد الرجوع من الطلب: حالته في النتائج مثل اللي في صفحته. بنفس رابط الطلب، لأن رمز التحقق يُستعمل مرة وحدة
+  Future<void> _renew(String number, String n, String k) async {
+    if (!mounted) return;
+    try {
+      final now = toMap((await Api.instance.get('orders/view', query: {'n': n, 'k': k}))['order']);
+      final status = toS(now['status']);
+      if (!mounted || status.isEmpty) return;
+      final off = status == 'cancelled' || status == 'refunded';
+      setState(() {
+        _orders = _orders
+            ?.map(
+              (o) => toS(o['number']) != number
+                  ? o
+                  : {
+                      ...o,
+                      'status': status,
+                      'status_ar': now['status_ar'],
+                      'total': now['total'] ?? o['total'],
+                      'shipment': off ? null : now['shipment'],
+                    },
+            )
+            .toList();
+      });
+    } catch (_) {
+      // تبقى النتائج كما هي
     }
   }
 

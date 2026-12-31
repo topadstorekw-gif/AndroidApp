@@ -13,6 +13,7 @@ extension _AcOrderPage on _OrderScreenState {
     final notices = _notices();
     return AcPage(
       width: 760,
+      onRefresh: _canRefresh ? () => _refresh(byHand: true) : null,
       title: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -36,7 +37,7 @@ extension _AcOrderPage on _OrderScreenState {
         ],
       ),
       children: [
-        for (final n in notices) acPad(n, bottom: 12),
+        for (final n in notices) KeyedSubtree(key: n.key, child: acPad(n, bottom: 12)),
         ...switch (Ac.d) {
           5 => _story(o),
           6 => _paper(o),
@@ -85,12 +86,19 @@ extension _AcOrderPage on _OrderScreenState {
       if (left.isNotEmpty)
         AcNote(
           title: tr('كيف كان طلبك؟'),
-          child: AcLink(tr('قيّم المنتج'), under: true, onTap: () => _rate(context, left.first)),
+          child: AcLink(tr('قيّم المنتج'), under: true, onTap: () => _rate(left.first)),
         ),
       if (keys != null &&
           o['delivery_feedback'] is Map &&
           DeliveryFeedbackCard.wanted(toMap(o['delivery_feedback']), status))
-        DeliveryFeedbackCard(data: toMap(o['delivery_feedback']), n: keys.n, k: keys.k, onSaved: _update),
+        // المفتاح: التحديث ما يمسح ملاحظة يكتبها العميل
+        DeliveryFeedbackCard(
+          key: const ValueKey('feedback'),
+          data: toMap(o['delivery_feedback']),
+          n: keys.n,
+          k: keys.k,
+          onSaved: _update,
+        ),
     ];
   }
 
@@ -208,7 +216,7 @@ extension _AcOrderPage on _OrderScreenState {
             },
             under: true,
             size: 14.5,
-            onTap: () => _rate(context, slug),
+            onTap: () => _rate(slug),
           ),
       ],
     );

@@ -563,6 +563,9 @@ Future<void> showSignedOut(BuildContext context) => showDialog<void>(
   ),
 );
 
+/// رجع الاتصال بعد انقطاع (يزيده AppGate): أي [AsyncLoader] واقف على رسالة خطأ يعيد التحميل بنفسه
+final connectionBack = ValueNotifier<int>(0);
+
 /// تحميل بيانات من الخادم مع شاشة انتظار وخطأ وإعادة محاولة
 class AsyncLoader<T> extends StatefulWidget {
   const AsyncLoader({super.key, required this.load, required this.builder, this.skeleton = false, this.top = 0});
@@ -585,10 +588,27 @@ class _AsyncLoaderState<T> extends State<AsyncLoader<T>> {
   @override
   void initState() {
     super.initState();
+    connectionBack.addListener(_back);
+    _fetch();
+  }
+
+  @override
+  void dispose() {
+    connectionBack.removeListener(_back);
+    super.dispose();
+  }
+
+  void _back() {
+    if (_data == null && _error != null) _retry();
+  }
+
+  void _retry() {
+    setState(() => _error = null);
     _fetch();
   }
 
   Future<void> _fetch() async {
+    final signal = connectionBack.value;
     try {
       final d = await widget.load();
       if (mounted) {
@@ -598,7 +618,12 @@ class _AsyncLoaderState<T> extends State<AsyncLoader<T>> {
         });
       }
     } catch (e) {
-      if (mounted) setState(() => _error = e.toString());
+      if (!mounted) return;
+      // سحب للتحديث والمحتوى ظاهر: يبقى كما هو، والعميل يعرف أنه ما تحدّث
+      if (_data != null) return toast(context, e.toString());
+      // الاتصال رجع والطلب ما زال ينتظر: نعيده مرة بدل الوقوف على الخطأ
+      if (connectionBack.value != signal) return _fetch();
+      setState(() => _error = e.toString());
     }
   }
 
@@ -613,13 +638,7 @@ class _AsyncLoaderState<T> extends State<AsyncLoader<T>> {
 
   Widget _waiting() {
     if (_error != null) {
-      return ErrorView(
-        message: _error!,
-        onRetry: () {
-          setState(() => _error = null);
-          _fetch();
-        },
-      );
+      return ErrorView(message: _error!, onRetry: _retry);
     }
     return widget.skeleton ? const SkeletonGrid(header: true) : const LoadingView();
   }

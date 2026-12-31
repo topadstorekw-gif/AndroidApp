@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'api.dart';
 import 'biometric.dart';
+import 'local_store.dart';
 import 'models.dart';
 
 /// العميل المسجّل دخوله
@@ -73,6 +74,12 @@ class Auth extends ChangeNotifier with WidgetsBindingObserver {
   /// الحساب داخل من جوالات أكثر من الحد، فسجّل المتجر خروج هذا الجوال (يعرض السبب)
   VoidCallback? onSignedOut;
 
+  bool _loggingOut = false;
+
+  /// تسجيل الخروج جارٍ (الصفحة تعرض انتظاراً)
+  bool get loggingOut => _loggingOut;
+  Future<void>? _leaving;
+
   int _seq = 0;
   Future<void>? _refreshing;
   DateTime _last = DateTime(2000);
@@ -85,12 +92,19 @@ class Auth extends ChangeNotifier with WidgetsBindingObserver {
     if (_watching) return;
     _watching = true;
     WidgetsBinding.instance.addObserver(this);
+    Api.instance.onUnauthorized = _unauthorized;
+  }
+
+  /// طلب من الحساب ردّ بـ 401 والتطبيق يعرضه داخلاً: نتأكد من الحالة (ويظهر سبب الخروج إن وُجد)
+  void _unauthorized() {
+    if (loggedIn && !_loggingOut) refresh();
   }
 
   @override
   void dispose() {
     _retry?.cancel();
     if (_watching) WidgetsBinding.instance.removeObserver(this);
+    if (Api.instance.onUnauthorized == _unauthorized) Api.instance.onUnauthorized = null;
     super.dispose();
   }
 
@@ -101,13 +115,17 @@ class Auth extends ChangeNotifier with WidgetsBindingObserver {
     if (_fails > 0 || DateTime.now().difference(_last) > const Duration(seconds: 30)) refresh();
   }
 
-  void _set(dynamic json) {
+  /// الحالة المؤكدة من المتجر (وليس انقطاع الاتصال). يرجع بعد مسح بيانات العميل السابق من الجوال إن وُجد
+  /// [wipe]: false = الحالة تتغير وبيانات الجوال تبقى (منع مؤقت للشبكة وليس خروجاً)
+  Future<void> _set(dynamic json, {bool wipe = true}) {
     _seq++; // رد قديم من refresh لا يرجّع حالة قبل الدخول أو الخروج
     _retry?.cancel();
     _fails = 0;
     _customer = json is Map ? Customer.fromJson(Map<String, dynamic>.from(json)) : null;
     _ready = true;
+    final cleared = wipe ? LocalStore.setCustomer(_customer?.id) : Future<void>.value();
     notifyListeners();
+    return cleared;
   }
 
   Future<void> refresh() => _refreshing ??= _refresh().whenComplete(() => _refreshing = null);
@@ -129,7 +147,10 @@ class Auth extends ChangeNotifier with WidgetsBindingObserver {
     } catch (e) {
       if (my != _seq) return;
       // 401/403: غير مسجّل أو الحساب موقوف. غيرها (الخادم مشغول أو لا يوجد إنترنت) لا يعني الخروج: تبقى الحالة ونعيد المحاولة
-      if (e is ApiException && (e.status == 401 || e.status == 403)) return _set(null);
+      if (e is ApiException && (e.status == 401 || e.status == 403)) {
+        _set(null, wipe: e.code != 'ip_blocked');
+        return;
+      }
       if (_watching) {
         _retry = Timer(retryAfter(_fails), refresh);
         _fails++;
@@ -196,43 +217,52 @@ class Auth extends ChangeNotifier with WidgetsBindingObserver {
   Future<String> forgot(String email) async =>
       toS((await Api.instance.post('account/forgot', {'email': email}))['message']);
 
-  Future<void> logout() async {
+  /// تكرار الضغط ينتظر نفس الخروج
+  Future<void> logout() => _leaving ??= _logout().whenComplete(() => _leaving = null);
+
+  Future<void> _logout() async {
+    _loggingOut = true;
+    notifyListeners();
     try {
-      await Api.instance.post('account/logout', {});
+      await Api.instance.post('account/logout', {}, limit: const Duration(seconds: 5));
     } catch (_) {
-      // بدون إنترنت: نمسح الجلسة من الجوال، حتى لا تظهر إشعارات الحساب لمن يستعمله بعده
+      // بدون إنترنت أو الشبكة بطيئة: نمسح الجلسة من الجوال، حتى لا تظهر إشعارات الحساب لمن يستعمله بعده
       await Api.instance.forgetSession();
     }
-    _set(null);
+    _loggingOut = false;
+    await _set(null);
   }
 
   Future<String> updateProfile({required String name, required String phoneCountry, required String phone}) async {
+    final old = _customer;
     final r = await Api.instance.send('PUT', 'account/profile', {
       'full_name': name,
       'phone_country': phoneCountry,
       'phone': phone,
     });
+    // الدخول بالبصمة المحفوظ برقم الجوال: يتحدث معه. قبل _set: لا انتظار بعده، حتى تلحق رسالة الحفظ قبل إعادة بناء الصفحة
+    if (old != null) {
+      await Biometric.update(email: old.email, phone: old.phone, newPhone: phone, newCountry: phoneCountry);
+    }
     _set(r['customer']);
     return toS(r['message']);
   }
 
-  Future<String> changePassword(String current, String next) async => toS(
-    (await Api.instance.send('PUT', 'account/password', {
+  Future<String> changePassword(String current, String next) async {
+    final c = _customer;
+    final r = await Api.instance.send('PUT', 'account/password', {
       'current_password': current,
       'password': next,
       'password_confirmation': next,
-    }))['message'],
-  );
+    });
+    if (c != null) await Biometric.update(email: c.email, phone: c.phone, password: next);
+    return toS(r['message']);
+  }
 
   Future<String> deleteAccount(String password) async {
     final r = await Api.instance.send('DELETE', 'account', {'password': password, 'confirm': 'حذف'});
     await Biometric.clear(); // لا يبقى دخول بالبصمة لحساب محذوف
-    _set(null);
+    unawaited(_set(null)); // بدون انتظار: رسالة الحذف تظهر قبل إعادة بناء الصفحة
     return toS(r['message']);
-  }
-
-  /// الخادم يقول إن الجلسة انتهت
-  void expired() {
-    if (_customer != null) _set(null);
   }
 }

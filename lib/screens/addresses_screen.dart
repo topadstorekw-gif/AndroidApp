@@ -114,6 +114,24 @@ class _AddressesScreenState extends State<AddressesScreen> {
     }
   }
 
+  /// حذف العنوان في الشكل الأساسي بعد سؤال، مثل الأشكال 1–6
+  Future<void> _delete(int id) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        content: Text(tr('تحذف هذا العنوان؟')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d, false), child: Text(tr('إلغاء'))),
+          TextButton(
+            onPressed: () => Navigator.pop(d, true),
+            child: Text(tr('حذف'), style: TextStyle(color: AppColors.sale)),
+          ),
+        ],
+      ),
+    );
+    if (ok == true && mounted) await _action(() => Api.instance.send('DELETE', 'account/addresses/$id'));
+  }
+
   @override
   Widget build(BuildContext context) {
     final list = _list;
@@ -150,11 +168,10 @@ class _AddressesScreenState extends State<AddressesScreen> {
                 ],
               ),
             )
-          : ListView.separated(
-              padding: const EdgeInsets.fromLTRB(12, 12, 12, 96),
-              itemCount: list.length,
-              separatorBuilder: (_, _) => const SizedBox(height: 10),
-              itemBuilder: (_, i) {
+          : WideCards(
+              bottom: 96,
+              count: list.length,
+              item: (i) {
                 final a = list[i];
                 final id = toI(a['id']);
                 final isDefault = a['is_default'] == true;
@@ -219,7 +236,7 @@ class _AddressesScreenState extends State<AddressesScreen> {
                                 if (v == 'default') {
                                   _action(() => Api.instance.post('account/addresses/$id/default', {}));
                                 }
-                                if (v == 'delete') _action(() => Api.instance.send('DELETE', 'account/addresses/$id'));
+                                if (v == 'delete') _delete(id);
                               },
                               itemBuilder: (_) => [
                                 PopupMenuItem(value: 'edit', child: Text(tr('تعديل'))),
@@ -352,9 +369,22 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
     super.dispose();
   }
 
+  /// نفس حدود المتجر عند تأكيد الطلب: عنوان محفوظ هنا يُقبل في الدفع
+  String? _long(TextEditingController c, int max) =>
+      c.text.trim().runes.length > max ? tr('أقصى حد {0} حرف', [max]) : null;
+
+  /// المطلوب أولاً ثم الطول
+  String? Function(String?) _need(TextEditingController c, int max, String empty, {int min = 1}) =>
+      (_) => c.text.trim().runes.length < min ? empty : _long(c, max);
+
   Future<void> _save() async {
     setState(() => _fields = {});
-    if (!checkForm(_form)) return;
+    if (!checkForm(_form)) {
+      // خانتا الدور والشقة ضيقتان على رسالة، فتظهر فوق زر الحفظ أيضاً
+      final small = _long(_floor, 20) ?? _long(_apartment, 20);
+      setState(() => _error = small == null ? null : '${tr('الدور')} / ${tr('الشقة')}: $small');
+      return;
+    }
     setState(() {
       _busy = true;
       _error = null;
@@ -418,12 +448,17 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      AppField(controller: _label, label: tr('اسم العنوان (اختياري)'), hint: tr('مثال: البيت، العمل')),
+                      AppField(
+                        controller: _label,
+                        label: tr('اسم العنوان (اختياري)'),
+                        hint: tr('مثال: البيت، العمل'),
+                        validator: (_) => _long(_label, 40),
+                      ),
                       AppField(
                         controller: _recipient,
                         label: tr('اسم المستلم'),
                         serverError: _fields['recipient'],
-                        validator: (v) => (v ?? '').trim().length < 2 ? tr('اكتب اسم المستلم') : null,
+                        validator: _need(_recipient, 80, tr('اكتب اسم المستلم'), min: 3),
                       ),
                       Padding(
                         padding: const EdgeInsets.only(bottom: 12),
@@ -461,7 +496,7 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
                         label: tr('المنطقة'),
                         hint: c.areaHint,
                         serverError: _fields['area'],
-                        validator: (v) => (v ?? '').trim().isEmpty ? tr('اكتب المنطقة') : null,
+                        validator: _need(_area, 80, tr('اكتب المنطقة'), min: 2),
                       ),
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -473,7 +508,7 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
                                 label: tr('القطعة'),
                                 keyboard: TextInputType.number,
                                 serverError: _fields['block'],
-                                validator: (v) => (v ?? '').trim().isEmpty ? tr('اكتب القطعة') : null,
+                                validator: _need(_block, 20, tr('اكتب القطعة')),
                               ),
                             ),
                             const SizedBox(width: 10),
@@ -484,7 +519,7 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
                               controller: _street,
                               label: tr('الشارع'),
                               serverError: _fields['street'],
-                              validator: (v) => (v ?? '').trim().isEmpty ? tr('اكتب الشارع') : null,
+                              validator: _need(_street, 80, tr('اكتب الشارع')),
                             ),
                           ),
                         ],
@@ -498,20 +533,33 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
                               controller: _building,
                               label: tr('المنزل / المبنى'),
                               serverError: _fields['building'],
-                              validator: (v) => (v ?? '').trim().isEmpty ? tr('اكتب رقم المنزل') : null,
+                              validator: _need(_building, 40, tr('اكتب رقم المنزل')),
                             ),
                           ),
                           const SizedBox(width: 10),
                           Expanded(
-                            child: AppField(controller: _floor, label: tr('الدور')),
+                            child: AppField(
+                              controller: _floor,
+                              label: tr('الدور'),
+                              validator: (_) => _long(_floor, 20),
+                            ),
                           ),
                           const SizedBox(width: 10),
                           Expanded(
-                            child: AppField(controller: _apartment, label: tr('الشقة')),
+                            child: AppField(
+                              controller: _apartment,
+                              label: tr('الشقة'),
+                              validator: (_) => _long(_apartment, 20),
+                            ),
                           ),
                         ],
                       ),
-                      AppField(controller: _notes, label: tr('إرشادات للمندوب (اختياري)'), maxLines: 2),
+                      AppField(
+                        controller: _notes,
+                        label: tr('إرشادات للمندوب (اختياري)'),
+                        maxLines: 2,
+                        validator: (_) => _long(_notes, 300),
+                      ),
                       SwitchListTile(
                         contentPadding: EdgeInsets.zero,
                         value: _default,
@@ -538,12 +586,17 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
   Widget _designed(Country c, bool kw, List<String> regions) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      AppField(controller: _label, label: tr('اسم العنوان (اختياري)'), hint: tr('مثال: البيت، العمل')),
+      AppField(
+        controller: _label,
+        label: tr('اسم العنوان (اختياري)'),
+        hint: tr('مثال: البيت، العمل'),
+        validator: (_) => _long(_label, 40),
+      ),
       AppField(
         controller: _recipient,
         label: tr('اسم المستلم'),
         serverError: _fields['recipient'],
-        validator: (v) => (v ?? '').trim().length < 2 ? tr('اكتب اسم المستلم') : null,
+        validator: _need(_recipient, 80, tr('اكتب اسم المستلم'), min: 3),
       ),
       FieldLabel(tr('الدولة')),
       Padding(
@@ -589,7 +642,7 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
         label: tr('المنطقة'),
         hint: c.areaHint,
         serverError: _fields['area'],
-        validator: (v) => (v ?? '').trim().isEmpty ? tr('اكتب المنطقة') : null,
+        validator: _need(_area, 80, tr('اكتب المنطقة'), min: 2),
       ),
       Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -601,7 +654,7 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
                 label: tr('القطعة'),
                 keyboard: TextInputType.number,
                 serverError: _fields['block'],
-                validator: (v) => (v ?? '').trim().isEmpty ? tr('اكتب القطعة') : null,
+                validator: _need(_block, 20, tr('اكتب القطعة')),
               ),
             ),
             const SizedBox(width: 10),
@@ -612,7 +665,7 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
               controller: _street,
               label: tr('الشارع'),
               serverError: _fields['street'],
-              validator: (v) => (v ?? '').trim().isEmpty ? tr('اكتب الشارع') : null,
+              validator: _need(_street, 80, tr('اكتب الشارع')),
             ),
           ),
         ],
@@ -626,20 +679,25 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
               controller: _building,
               label: tr('المنزل / المبنى'),
               serverError: _fields['building'],
-              validator: (v) => (v ?? '').trim().isEmpty ? tr('اكتب رقم المنزل') : null,
+              validator: _need(_building, 40, tr('اكتب رقم المنزل')),
             ),
           ),
           const SizedBox(width: 10),
           Expanded(
-            child: AppField(controller: _floor, label: tr('الدور')),
+            child: AppField(controller: _floor, label: tr('الدور'), validator: (_) => _long(_floor, 20)),
           ),
           const SizedBox(width: 10),
           Expanded(
-            child: AppField(controller: _apartment, label: tr('الشقة')),
+            child: AppField(controller: _apartment, label: tr('الشقة'), validator: (_) => _long(_apartment, 20)),
           ),
         ],
       ),
-      AppField(controller: _notes, label: tr('إرشادات للمندوب (اختياري)'), maxLines: 2),
+      AppField(
+        controller: _notes,
+        label: tr('إرشادات للمندوب (اختياري)'),
+        maxLines: 2,
+        validator: (_) => _long(_notes, 300),
+      ),
 
       Semantics(
         toggled: _default,

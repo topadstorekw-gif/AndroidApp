@@ -848,22 +848,93 @@ class _Video extends StatelessWidget {
   }
 }
 
-class _PlayButton extends StatefulWidget {
-  const _PlayButton();
+/// حلقة تنبض: تشتغل وهي ظاهرة في الشاشة فقط، وتقف مع «تقليل الحركة» أو إيقاف الحركة من لوحة التحكم
+class _Pulse extends StatefulWidget {
+  const _Pulse({required this.duration, required this.child});
+  final Duration duration;
+  final Widget child;
 
   @override
-  State<_PlayButton> createState() => _PlayButtonState();
+  State<_Pulse> createState() => _PulseState();
 }
 
-class _PlayButtonState extends State<_PlayButton> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 2200))
-    ..repeat();
+class _PulseState extends State<_Pulse> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: widget.duration)
+    ..addStatusListener(_done);
+  ScrollPosition? _pos;
+  bool _allowed = false, _waiting = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _allowed = _SpScope.of(context).animate;
+    final pos = _allowed ? Scrollable.maybeOf(context, axis: Axis.vertical)?.position : null;
+    if (pos != _pos) {
+      _pos?.removeListener(_later);
+      _pos = pos;
+      _pos?.addListener(_later);
+    }
+    if (_allowed) {
+      _later();
+    } else {
+      _c.value = 0;
+    }
+  }
+
+  bool get _seen {
+    final box = context.findRenderObject();
+    if (box is! RenderBox || !box.attached || !box.hasSize) return false;
+    final top = box.localToGlobal(Offset.zero).dy;
+    return top < MediaQuery.sizeOf(context).height && top + box.size.height > 0;
+  }
+
+  /// بعد رسم الإطار: مكان الحلقة وقت التمرير نفسه يكون قديم
+  void _later() {
+    if (_waiting) return;
+    _waiting = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _waiting = false;
+      _check();
+    });
+  }
+
+  void _check() {
+    if (!mounted || !_allowed) return;
+    final seen = _seen;
+    if (seen && !_c.isAnimating) {
+      _c.forward(from: _c.value == 1 ? 0 : null);
+    } else if (!seen && _c.isAnimating) {
+      _c.stop();
+    }
+  }
+
+  /// كل نبضة تفحص الظهور قبل اللي بعدها: المحتوى ممكن يتحرك بدون تمرير (صورة فوقها تحمّلت)
+  void _done(AnimationStatus s) {
+    if (s == AnimationStatus.completed && _allowed && _seen) _c.forward(from: 0);
+  }
 
   @override
   void dispose() {
+    _pos?.removeListener(_later);
     _c.dispose();
     super.dispose();
   }
+
+  @override
+  Widget build(BuildContext context) => RepaintBoundary(
+    child: AnimatedBuilder(
+      animation: _c,
+      child: widget.child,
+      builder: (_, child) => Transform.scale(
+        scale: 0.9 + 0.7 * _c.value,
+        child: Opacity(opacity: 0.9 * (1 - _c.value), child: child),
+      ),
+    ),
+  );
+}
+
+class _PlayButton extends StatelessWidget {
+  const _PlayButton();
 
   @override
   Widget build(BuildContext context) => SizedBox(
@@ -874,18 +945,12 @@ class _PlayButtonState extends State<_PlayButton> with SingleTickerProviderState
       alignment: Alignment.center,
       children: [
         // حلقة تنبض حول زر التشغيل
-        AnimatedBuilder(
-          animation: _c,
-          builder: (_, _) => Transform.scale(
-            scale: 0.9 + 0.7 * _c.value,
-            child: Opacity(
-              opacity: 0.9 * (1 - _c.value),
-              child: Container(
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(color: Colors.white.withValues(alpha: 0.6), width: 2),
-                ),
-              ),
+        _Pulse(
+          duration: const Duration(milliseconds: 2200),
+          child: Container(
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(color: Colors.white.withValues(alpha: 0.6), width: 2),
             ),
           ),
         ),
@@ -1340,28 +1405,15 @@ class _HotspotsState extends State<_Hotspots> {
   }
 }
 
-class _Dot extends StatefulWidget {
+class _Dot extends StatelessWidget {
   const _Dot({required this.n, required this.on, required this.onTap});
   final int n;
   final bool on;
   final VoidCallback onTap;
 
   @override
-  State<_Dot> createState() => _DotState();
-}
-
-class _DotState extends State<_Dot> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(seconds: 2))..repeat();
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) => GestureDetector(
-    onTap: widget.onTap,
+    onTap: onTap,
     behavior: HitTestBehavior.opaque,
     child: SizedBox(
       width: 44,
@@ -1369,25 +1421,19 @@ class _DotState extends State<_Dot> with SingleTickerProviderStateMixin {
       child: Stack(
         alignment: Alignment.center,
         children: [
-          AnimatedBuilder(
-            animation: _c,
-            builder: (_, _) => Transform.scale(
-              scale: 0.9 + 0.7 * _c.value,
-              child: Opacity(
-                opacity: 0.9 * (1 - _c.value),
-                child: Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(color: Colors.white.withValues(alpha: 0.85), width: 2),
-                  ),
-                ),
+          _Pulse(
+            duration: const Duration(seconds: 2),
+            child: Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(color: Colors.white.withValues(alpha: 0.85), width: 2),
               ),
             ),
           ),
           AnimatedScale(
-            scale: widget.on ? 1.15 : 1,
+            scale: on ? 1.15 : 1,
             duration: const Duration(milliseconds: 250),
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 250),
@@ -1395,12 +1441,12 @@ class _DotState extends State<_Dot> with SingleTickerProviderStateMixin {
               height: 28,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: widget.on ? const Color(0xFFFF9900) : Colors.white,
+                color: on ? const Color(0xFFFF9900) : Colors.white,
                 shape: BoxShape.circle,
                 boxShadow: const [BoxShadow(color: Color(0x4D000000), blurRadius: 16, offset: Offset(0, 4))],
               ),
               child: Text(
-                '${widget.n}',
+                '$n',
                 style: const TextStyle(color: Color(0xFF111111), fontSize: 12, fontWeight: FontWeight.w800),
               ),
             ),

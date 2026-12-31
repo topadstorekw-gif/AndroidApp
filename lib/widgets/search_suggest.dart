@@ -44,6 +44,7 @@ class SuggestData {
     required this.onCategory,
     required this.onProduct,
     this.loading = false,
+    this.onRetry,
   });
 
   final String text;
@@ -58,6 +59,9 @@ class SuggestData {
 
   /// الاقتراحات لم تصل بعد لهذا النص
   final bool loading;
+
+  /// انقطع الاتصال: سطر صغير بزر إعادة المحاولة مكان المؤشر (null = ما فيه خطأ)
+  final VoidCallback? onRetry;
 }
 
 class SearchSuggestions extends StatelessWidget {
@@ -120,6 +124,7 @@ class SearchSuggestions extends StatelessWidget {
           ],
         ),
         if (d.loading) const _Loading(),
+        if (d.onRetry != null) SuggestFailed(onRetry: d.onRetry!),
         if (d.products.isNotEmpty) ...[
           const SizedBox(height: 18),
           Row(
@@ -271,6 +276,7 @@ class SearchSuggestions extends StatelessWidget {
       children: [
         _Box(children: rows),
         if (d.loading) const _Loading(),
+        if (d.onRetry != null) SuggestFailed(onRetry: d.onRetry!),
         if (d.products.isNotEmpty) ...[
           const SizedBox(height: 16),
           Row(
@@ -378,188 +384,202 @@ class SearchSuggestions extends StatelessWidget {
   // ───────────────────────── 3) العصري الجريء
   Widget _bold(BuildContext context, double side, double bottom) {
     final dark = AppColors.dark;
+    final all = d.products.isNotEmpty; // زر «عرض كل النتائج»
     return Stack(
       children: [
-        ListView(
-          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          padding: EdgeInsets.only(top: 0, bottom: bottom + 84),
-          children: [
-            // شريط اقتراحات سريع بخلفية متدرجة
-            Container(
-              padding: EdgeInsets.fromLTRB(0, 14, 0, 14),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: dark ? [AppColors.card, AppColors.page] : const [Color(0xFFFFF7D6), Color(0xFFEEF0F2)],
+        // مكان الزر العائم محجوز تحت القائمة: لا يغطي أزرار «أضف» في أي مكان من التمرير
+        Padding(
+          padding: EdgeInsets.only(bottom: all ? bottom + 70 : 0),
+          child: ListView(
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            padding: EdgeInsets.only(bottom: all ? 14 : bottom + 20),
+            children: [
+              // شريط اقتراحات سريع بخلفية متدرجة
+              Container(
+                padding: EdgeInsets.fromLTRB(0, 14, 0, 14),
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: dark ? [AppColors.card, AppColors.page] : const [Color(0xFFFFF7D6), Color(0xFFEEF0F2)],
+                  ),
                 ),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Padding(
-                    padding: EdgeInsets.symmetric(horizontal: side + 4),
-                    child: Text(
-                      tr('اقتراحات سريعة'),
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.muted,
-                        letterSpacing: 0.2,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Padding(
+                      padding: EdgeInsets.symmetric(horizontal: side + 4),
+                      child: Text(
+                        tr('اقتراحات سريعة'),
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.muted,
+                          letterSpacing: 0.2,
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  SizedBox(
-                    height: 40,
-                    child: ListView(
-                      scrollDirection: Axis.horizontal,
-                      padding: EdgeInsets.symmetric(horizontal: side),
-                      children: [
-                        _BoldPill(
-                          icon: Icons.search_rounded,
-                          label: d.text,
-                          hot: true,
-                          onTap: () => d.onSubmit(d.text),
-                        ),
-                        for (final h in d.past)
-                          _BoldPill(icon: Icons.history_rounded, label: h, onTap: () => d.onSubmit(h)),
-                      ],
-                    ),
-                  ),
-                  if (d.categories.isNotEmpty) ...[
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 8),
                     SizedBox(
-                      height: 58,
+                      height: 40,
                       child: ListView(
                         scrollDirection: Axis.horizontal,
                         padding: EdgeInsets.symmetric(horizontal: side),
                         children: [
-                          for (final c in d.categories) _CatCard(name: toS(c['name']), onTap: () => d.onCategory(c)),
+                          _BoldPill(
+                            icon: Icons.search_rounded,
+                            label: d.text,
+                            hot: true,
+                            onTap: () => d.onSubmit(d.text),
+                          ),
+                          for (final h in d.past)
+                            _BoldPill(icon: Icons.history_rounded, label: h, onTap: () => d.onSubmit(h)),
                         ],
                       ),
                     ),
+                    if (d.categories.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      SizedBox(
+                        height: 58,
+                        child: ListView(
+                          scrollDirection: Axis.horizontal,
+                          padding: EdgeInsets.symmetric(horizontal: side),
+                          children: [
+                            for (final c in d.categories) _CatCard(name: toS(c['name']), onTap: () => d.onCategory(c)),
+                          ],
+                        ),
+                      ),
+                    ],
                   ],
-                ],
+                ),
               ),
-            ),
-            if (d.loading) const _Loading(),
-            if (d.products.isNotEmpty)
-              Padding(
-                padding: EdgeInsets.fromLTRB(side, 14, side, 0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      children: [
-                        Text(
-                          tr('المنتجات'),
-                          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: AppColors.text),
-                        ),
-                        const SizedBox(width: 8),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFFFD814),
-                            borderRadius: BorderRadius.circular(10),
+              if (d.loading) const _Loading(),
+              if (d.onRetry != null) SuggestFailed(onRetry: d.onRetry!),
+              if (d.products.isNotEmpty)
+                Padding(
+                  padding: EdgeInsets.fromLTRB(side, 14, side, 0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          Text(
+                            tr('المنتجات'),
+                            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: AppColors.text),
                           ),
-                          child: Text(
-                            '$_count',
-                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Color(0xFF0F1111)),
-                          ),
-                        ),
-                        const Spacer(),
-                        _LabelToggle(list: listMode, onView: onView),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    if (listMode)
-                      for (final p in d.products)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 10),
-                          child: _CardShell(
-                            radius: 18,
-                            onTap: () => d.onProduct(p),
-                            child: Padding(
-                              padding: const EdgeInsets.all(10),
-                              child: Row(
-                                children: [
-                                  SizedBox(
-                                    width: 92,
-                                    height: 92,
-                                    child: Stack(
-                                      children: [
-                                        Positioned.fill(child: _ImageBox(p, radius: 14)),
-                                        PositionedDirectional(
-                                          top: 5,
-                                          start: 5,
-                                          child: UnderNew(p, dy: 1, child: _StockSolid(p)),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        _Name(p, d.text, lines: 2, size: 14, weight: FontWeight.w700),
-                                        const SizedBox(height: 8),
-                                        PriceView(price: p.price, old: p.old, size: 16),
-                                      ],
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  _AddCircle(p, label: true),
-                                ],
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFFFD814),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Text(
+                              '$_count',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w800,
+                                color: Color(0xFF0F1111),
                               ),
                             ),
                           ),
-                        )
-                    else
-                      _Grid(
-                        aspect: 0.64,
-                        children: [
-                          for (final p in d.products)
-                            _CardShell(
-                              radius: 20,
+                          const Spacer(),
+                          _LabelToggle(list: listMode, onView: onView),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      if (listMode)
+                        for (final p in d.products)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 10),
+                            child: _CardShell(
+                              radius: 18,
                               onTap: () => d.onProduct(p),
                               child: Padding(
-                                padding: const EdgeInsets.all(8),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                padding: const EdgeInsets.all(10),
+                                child: Row(
                                   children: [
-                                    Expanded(
+                                    SizedBox(
+                                      width: 92,
+                                      height: 92,
                                       child: Stack(
-                                        clipBehavior: Clip.none,
                                         children: [
-                                          Positioned.fill(child: _ImageBox(p, radius: 16)),
+                                          Positioned.fill(child: _ImageBox(p, radius: 14)),
                                           PositionedDirectional(
-                                            top: 7,
-                                            start: 7,
-                                            child: UnderNew(p, child: _StockSolid(p)),
+                                            top: 5,
+                                            start: 5,
+                                            child: UnderNew(p, dy: 1, child: _StockSolid(p)),
                                           ),
-                                          PositionedDirectional(bottom: -16, end: 6, child: _AddCircle(p, label: true)),
                                         ],
                                       ),
                                     ),
-                                    const SizedBox(height: 18),
-                                    _Name(p, d.text, lines: 2, fixed: true, size: 13.5, weight: FontWeight.w700),
-                                    const SizedBox(height: 4),
-                                    PriceView(price: p.price, old: p.old, size: 16),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          _Name(p, d.text, lines: 2, size: 14, weight: FontWeight.w700),
+                                          const SizedBox(height: 8),
+                                          PriceView(price: p.price, old: p.old, size: 16),
+                                        ],
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    _AddCircle(p, label: true),
                                   ],
                                 ),
                               ),
                             ),
-                        ],
-                      ),
-                  ],
+                          )
+                      else
+                        _Grid(
+                          aspect: 0.64,
+                          children: [
+                            for (final p in d.products)
+                              _CardShell(
+                                radius: 20,
+                                onTap: () => d.onProduct(p),
+                                child: Padding(
+                                  padding: const EdgeInsets.all(8),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Expanded(
+                                        child: Stack(
+                                          clipBehavior: Clip.none,
+                                          children: [
+                                            Positioned.fill(child: _ImageBox(p, radius: 16)),
+                                            PositionedDirectional(
+                                              top: 7,
+                                              start: 7,
+                                              child: UnderNew(p, child: _StockSolid(p)),
+                                            ),
+                                            PositionedDirectional(
+                                              bottom: -16,
+                                              end: 6,
+                                              child: _AddCircle(p, label: true),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      const SizedBox(height: 18),
+                                      _Name(p, d.text, lines: 2, fixed: true, size: 13.5, weight: FontWeight.w700),
+                                      const SizedBox(height: 4),
+                                      PriceView(price: p.price, old: p.old, size: 16),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                    ],
+                  ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
         // زر «عرض كل النتائج» عائم فوق الشريط السفلي
-        if (d.products.isNotEmpty)
+        if (all)
           PositionedDirectional(
             start: side + 30,
             end: side + 30,
@@ -1414,6 +1434,28 @@ class _LabelToggle extends StatelessWidget {
       ),
     );
   }
+}
+
+/// الاقتراحات ما وصلت (انقطع الاتصال): كلام صغير وزر، وصف «ابحث عن» والبحث السابق يبقون فوقه
+class SuggestFailed extends StatelessWidget {
+  const SuggestFailed({super.key, required this.onRetry});
+  final VoidCallback onRetry;
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+    child: Wrap(
+      alignment: WrapAlignment.center,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Text(tr('ما قدرنا نحمّل الاقتراحات.'), style: TextStyle(fontSize: 13, color: AppColors.muted)),
+        TextButton(
+          onPressed: onRetry,
+          style: TextButton.styleFrom(foregroundColor: AppColors.link),
+          child: Text(tr('إعادة المحاولة'), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+        ),
+      ],
+    ),
+  );
 }
 
 class _Loading extends StatelessWidget {

@@ -153,7 +153,7 @@ extension _PdPage on _ProductScreenState {
         appBar: _PdBar(
           style: v,
           over: over,
-          compact: _compact && p != null,
+          compact: _compactOn,
           product: p,
           cartKey: _cartKey,
           title: v == 2 ? _pdCategory(p) : tr('تفاصيل المنتج'),
@@ -190,7 +190,7 @@ extension _PdPage on _ProductScreenState {
   void _onMetrics(ScrollMetrics m, int v) {
     if (!mounted || m.axis != Axis.vertical) return;
     final c = m.pixels > _pdStageHeight(context, v) * 0.85;
-    if (c != _compact) _update(() => _compact = c);
+    _compact = c; // الشريط العلوي وحده يسمعه
     if (v == 3) _checkInline();
   }
 
@@ -217,13 +217,15 @@ extension _PdPage on _ProductScreenState {
   /// قائمة الصفحة: على الجوال عمود واحد، وعلى الآيباد الصورة بجانب المعلومات
   Widget _pdContent(BuildContext context, ProductDetail p, int v, bool over) {
     final wide = _pdWide(context);
+    // خارج Builder: الشريط السفلي ينزل ويطلع أثناء التمرير، فتتغيّر المسافة تحت القائمة بدون ما تنبني الأقسام
+    final children = wide ? _pdWideChildren(context, p, v) : _pdPhoneChildren(context, p, v);
     // inner: مسافة الشريط السفلي من داخل الـ body؛ والمقاسات من context الصفحة (الـ body بدون مسافة شريط الحالة)
     final list = Builder(
       builder: (inner) => ListView(
         key: _listKey,
         padding: EdgeInsets.only(bottom: 24 + MediaQuery.paddingOf(inner).bottom),
         scrollCacheExtent: const ScrollCacheExtent.pixels(50000), // حتى يعمل الانتقال للتقييمات
-        children: wide ? _pdWideChildren(context, p, v) : _pdPhoneChildren(context, p, v),
+        children: children,
       ),
     );
     // سحب الصفحة لتحت: خلف الصورة نفس لونها (بدون فراغ أبيض فوقها)
@@ -410,15 +412,16 @@ extension _PdPage on _ProductScreenState {
     controller: _pages,
     itemCount: images.length,
     onPageChanged: (i) {
-      _update(() => _image = i);
+      _image = i; // العدّاد والنقاط والمصغّرات فقط تتغيّر (_onImage)
       _showThumb(i);
+      _preloadNear(images, i);
     },
     itemBuilder: (_, i) {
       // أبيض الصورة يندمج مع الخلفية الرمادية. اللون داخل رسم الصورة نفسها، وليس ColorFiltered
       // (على الآيفون الحقيقي طبقته بلا حدود وتلوّن الشاشة كلها — 0.11.25)
       Widget img = NetImage(
         images[i],
-        under: i == 0 ? NetImage.card : null,
+        under: i == 0 ? NetImage.card : NetImage.thumb,
         color: tint ? _Pd.stage : null,
         colorBlendMode: tint ? BlendMode.multiply : null,
       );
@@ -433,8 +436,11 @@ extension _PdPage on _ProductScreenState {
     },
   );
 
+  /// الجزء اللي يتغيّر مع الصورة الحالية، بدون ما تنبني الصفحة كلها أثناء السحب
+  Widget _onImage(int count, Widget Function(int cur) build) =>
+      ValueListenableBuilder<int>(valueListenable: _imageAt, builder: (_, i, _) => build(i.clamp(0, count - 1)));
+
   Widget _pdStage1(BuildContext context, List<String> images, Product product, {required bool over}) {
-    final cur = _image.clamp(0, images.length - 1);
     final top = over ? MediaQuery.viewPaddingOf(context).top + _PdBar.height : 24.0;
     return Container(
       height: _pdStageHeight(context, 1),
@@ -450,24 +456,27 @@ extension _PdPage on _ProductScreenState {
               left: 0,
               right: 0,
               bottom: 16,
-              child: Semantics(
-                label: tr('صورة {0}', [cur + 1]),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    for (var i = 0; i < images.length; i++)
-                      AnimatedContainer(
-                        duration: const Duration(milliseconds: 220),
-                        curve: Curves.easeOutCubic,
-                        margin: const EdgeInsets.symmetric(horizontal: 3),
-                        width: i == cur ? 24 : 7,
-                        height: 7,
-                        decoration: BoxDecoration(
-                          color: i == cur ? _Pd.black : const Color(0xFFB9C2CC),
-                          borderRadius: BorderRadius.circular(4),
+              child: _onImage(
+                images.length,
+                (cur) => Semantics(
+                  label: tr('صورة {0}', [cur + 1]),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      for (var i = 0; i < images.length; i++)
+                        AnimatedContainer(
+                          duration: const Duration(milliseconds: 220),
+                          curve: Curves.easeOutCubic,
+                          margin: const EdgeInsets.symmetric(horizontal: 3),
+                          width: i == cur ? 24 : 7,
+                          height: 7,
+                          decoration: BoxDecoration(
+                            color: i == cur ? _Pd.black : const Color(0xFFB9C2CC),
+                            borderRadius: BorderRadius.circular(4),
+                          ),
                         ),
-                      ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -498,7 +507,10 @@ extension _PdPage on _ProductScreenState {
             child: Stack(
               fit: StackFit.expand,
               children: [
-                Padding(padding: const EdgeInsets.all(5), child: NetImage(images[i])),
+                Padding(
+                  padding: const EdgeInsets.all(5),
+                  child: NetImage(images[i], decode: NetImage.thumb),
+                ),
                 if (more != null)
                   Container(
                     color: const Color(0xB312161C),
@@ -520,7 +532,6 @@ extension _PdPage on _ProductScreenState {
     final n = math.min(images.length, 5);
     final size = ((h - 24 - 4 * 8) / 5).clamp(36.0, 62.0);
     final many = images.length > 1;
-    final cur = _image.clamp(0, images.length - 1);
     final thumbs = many ? size + 20 : 20.0;
     return Container(
       height: h,
@@ -550,23 +561,26 @@ extension _PdPage on _ProductScreenState {
               end: 12,
               top: 0,
               bottom: 0,
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  for (var i = 0; i < n; i++) ...[
-                    if (i > 0) const SizedBox(height: 8),
-                    i == 4 && images.length > 5
-                        ? _pdThumb(
-                            images,
-                            i,
-                            size,
-                            on: cur >= 4,
-                            more: '+${images.length - 4}',
-                            onTap: () => _zoom(images, math.max(cur, 4), gallery: true),
-                          )
-                        : _pdThumb(images, i, size, on: i == cur),
+              child: _onImage(
+                images.length,
+                (cur) => Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    for (var i = 0; i < n; i++) ...[
+                      if (i > 0) const SizedBox(height: 8),
+                      i == 4 && images.length > 5
+                          ? _pdThumb(
+                              images,
+                              i,
+                              size,
+                              on: cur >= 4,
+                              more: '+${images.length - 4}',
+                              onTap: () => _zoom(images, math.max(cur, 4), gallery: true),
+                            )
+                          : _pdThumb(images, i, size, on: i == cur),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
         ],
@@ -575,7 +589,6 @@ extension _PdPage on _ProductScreenState {
   }
 
   Widget _pdStage3(BuildContext context, List<String> images, Product product) {
-    final cur = _image.clamp(0, images.length - 1);
     Widget arrow(String icon, String tip, int to) {
       final on = to >= 0 && to < images.length;
       return Semantics(
@@ -625,14 +638,17 @@ extension _PdPage on _ProductScreenState {
                       borderRadius: BorderRadius.circular(13),
                       border: Border.all(color: const Color(0xFFE3E7EC)),
                     ),
-                    child: Text(
-                      '${cur + 1} / ${images.length}',
-                      textDirection: TextDirection.ltr,
-                      style: const TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w700,
-                        height: 1.4,
-                        color: _Pd.black,
+                    child: _onImage(
+                      images.length,
+                      (cur) => Text(
+                        '${cur + 1} / ${images.length}',
+                        textDirection: TextDirection.ltr,
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          height: 1.4,
+                          color: _Pd.black,
+                        ),
                       ),
                     ),
                   ),
@@ -644,7 +660,10 @@ extension _PdPage on _ProductScreenState {
           const SizedBox(height: 10),
           Row(
             children: [
-              arrow(L.en ? 'caret-left' : 'caret-right', tr('الصورة السابقة'), cur - 1),
+              _onImage(
+                images.length,
+                (cur) => arrow(L.en ? 'caret-left' : 'caret-right', tr('الصورة السابقة'), cur - 1),
+              ),
               Expanded(
                 child: SizedBox(
                   height: _thumb3,
@@ -653,11 +672,15 @@ extension _PdPage on _ProductScreenState {
                     scrollDirection: Axis.horizontal,
                     itemCount: images.length,
                     separatorBuilder: (_, _) => const SizedBox(width: _ProductScreenState._thumbGap),
-                    itemBuilder: (_, i) => Center(child: _pdThumb(images, i, _thumb3, on: i == cur)),
+                    itemBuilder: (_, i) =>
+                        Center(child: _onImage(images.length, (cur) => _pdThumb(images, i, _thumb3, on: i == cur))),
                   ),
                 ),
               ),
-              arrow(L.en ? 'caret-right' : 'caret-left', tr('الصورة التالية'), cur + 1),
+              _onImage(
+                images.length,
+                (cur) => arrow(L.en ? 'caret-right' : 'caret-left', tr('الصورة التالية'), cur + 1),
+              ),
             ],
           ),
         ],
@@ -1321,6 +1344,7 @@ extension _PdPage on _ProductScreenState {
   // ===== الشراء =====
 
   Widget _pdBuy(ProductDetail p, int v, {bool inline = false}) {
+    final height = !inline && _shortScreen(context) ? _slimButton : 50.0;
     if (!p.canBuy && !p.allGone) {
       // لون نافد وغيره متوفر: مثل الموقع، الزر معطّل حتى يختار لوناً متوفراً
       return _PdButton(
@@ -1329,6 +1353,7 @@ extension _PdPage on _ProductScreenState {
         color: _Pd.soft,
         line: _Pd.line,
         fg: _Pd.muted,
+        height: height,
         onTap: null,
       );
     }
@@ -1338,6 +1363,7 @@ extension _PdPage on _ProductScreenState {
         label: tr('أعلمني عند التوفر'),
         color: AppColors.dark ? const Color(0xFF2A3442) : _Pd.navy,
         fg: Colors.white,
+        height: height,
         onTap: () => _notify(p),
       );
     }
@@ -1356,6 +1382,7 @@ extension _PdPage on _ProductScreenState {
         color: _Pd.yellow,
         line: const Color(0xFFEFC400),
         radius: joined ? const BorderRadiusDirectional.horizontal(start: r) : null,
+        height: height,
         onTap: () => _add(p, buyNow: false, from: key),
       ),
     );
@@ -1365,6 +1392,7 @@ extension _PdPage on _ProductScreenState {
       color: _Pd.orange,
       line: const Color(0xFFF08F00),
       radius: joined ? const BorderRadiusDirectional.horizontal(end: r) : null,
+      height: height,
       onTap: () => _add(p, buyNow: true),
     );
     return Row(
@@ -1380,10 +1408,16 @@ extension _PdPage on _ProductScreenState {
   Widget _pdDock(BuildContext context, ProductDetail? p, int v) {
     final show = p != null && (v != 3 || !_inlineSeen);
     final wide = _pdWide(context);
+    final short = _shortScreen(context);
     final Widget buy = !show
         ? const SizedBox(width: double.infinity)
         : Padding(
-            padding: EdgeInsets.fromLTRB(_pdSide(context, 14, 760), 10, _pdSide(context, 14, 760), 6),
+            padding: EdgeInsets.fromLTRB(
+              _pdSide(context, 14, 760),
+              short ? 5 : 10,
+              _pdSide(context, 14, 760),
+              short ? 3 : 6,
+            ),
             child: v == 3
                 ? Row(
                     children: [
@@ -1501,7 +1535,9 @@ class _PdBar extends StatelessWidget implements PreferredSizeWidget {
 
   final int style;
   final bool over;
-  final bool compact;
+
+  /// بعد النزول تحت الصورة: الشريط وحده يسمعها ويتبدّل بدون ما تنبني الصفحة
+  final ValueListenable<bool> compact;
   final ProductDetail? product;
   final GlobalKey cartKey;
   final String title;
@@ -1513,6 +1549,14 @@ class _PdBar extends StatelessWidget implements PreferredSizeWidget {
 
   @override
   Widget build(BuildContext context) {
+    final count = context.select<Cart, int>((c) => c.count);
+    return ValueListenableBuilder<bool>(
+      valueListenable: compact,
+      builder: (context, compact, _) => _bar(context, compact && product != null, count),
+    );
+  }
+
+  Widget _bar(BuildContext context, bool compact, int count) {
     final p = product;
     final dark = AppColors.dark;
     final navy = style == 3 && !compact; // الشكل 3 أعلى الصفحة: شريط المتجر الداكن
@@ -1522,7 +1566,6 @@ class _PdBar extends StatelessWidget implements PreferredSizeWidget {
     final btn = clear ? Colors.white : (navy ? const Color(0xFF273142) : _Pd.soft);
     final lightIcons = navy || (dark && !clear);
     final wide = _pdWide(context);
-    final count = context.select<Cart, int>((c) => c.count);
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: (lightIcons ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark).copyWith(
         statusBarColor: Colors.transparent,
@@ -1922,10 +1965,12 @@ class _PdButton extends StatelessWidget {
     this.line,
     this.fg = _Pd.black,
     this.radius,
+    this.height = 50,
   });
 
   final String icon;
   final String label;
+  final double height;
   final Color color;
   final Color? line;
   final Color fg;
@@ -1943,7 +1988,7 @@ class _PdButton extends StatelessWidget {
     child: InkWell(
       onTap: onTap,
       child: SizedBox(
-        height: 50,
+        height: height,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 8),
           child: Center(

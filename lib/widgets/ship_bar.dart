@@ -51,7 +51,7 @@ class _ShipBarState extends State<ShipBar> {
     super.initState();
     _timer = Timer.periodic(const Duration(seconds: 3), (_) {
       // لا يتبدل والصفحة مخفية (تبويب آخر أو صفحة فوقها)
-      if (!mounted || !TickerMode.valuesOf(context).enabled) return;
+      if (!mounted || !TickerMode.valuesOf(context).enabled || !Visibility.of(context)) return;
       setState(() => _i = (_i + 1) % 3);
     });
   }

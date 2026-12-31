@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
@@ -99,6 +100,24 @@ class _N1 extends StatelessWidget {
   final int index;
   final ValueChanged<int> onTap;
 
+  static const _name = TextStyle(color: _ink, fontSize: 13.5, fontWeight: FontWeight.w800);
+
+  /// نسبة الحشوة حول الأيقونات (1 = كاملة)، وأقصى عرض للاسم: الجوال الصغير تضيق فيه الحشوة حتى تكفي الكبسولة
+  (double, double) _fit(BuildContext context, double width) {
+    final t = TextPainter(
+      text: TextSpan(text: items[index].label, style: DefaultTextStyle.of(context).style.merge(_name)),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout();
+    final label = t.width.ceilToDouble();
+    t.dispose();
+    final pads = 30.0 + 22 * (items.length - 1);
+    final room = width - 23 * items.length - 7;
+    if (label + pads <= room) return (1, double.infinity);
+    final k = math.max(0.4, (room - 2 - label) / pads);
+    return (k, math.max(0, room - pads * k));
+  }
+
   @override
   Widget build(BuildContext context) => SafeArea(
     top: false,
@@ -117,48 +136,56 @@ class _N1 extends StatelessWidget {
         border: Border.all(color: const Color(0x22FFFFFF)),
         boxShadow: const [BoxShadow(color: Color(0x55000000), blurRadius: 26, offset: Offset(0, 12))],
       ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          for (var i = 0; i < items.length; i++)
-            _tap(
-              items[i],
-              i == index,
-              () => onTap(i),
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 300),
-                curve: Curves.easeOutCubic,
-                height: 46,
-                padding: EdgeInsets.symmetric(horizontal: i == index ? 15 : 11),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(23),
-                  gradient: i == index ? const LinearGradient(colors: [Color(0xFFFFE47A), _amber]) : null,
-                  boxShadow: i == index
-                      ? const [BoxShadow(color: Color(0x66FFB300), blurRadius: 14, offset: Offset(0, 4))]
-                      : null,
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    _icon(items[i], i == index, i == index ? _ink : const Color(0xFFB4BCC6), ring: _navy),
-                    AnimatedSize(
-                      duration: const Duration(milliseconds: 300),
-                      curve: Curves.easeOutCubic,
-                      child: i == index
-                          ? Padding(
-                              padding: const EdgeInsetsDirectional.only(start: 7),
-                              child: Text(
-                                items[i].label,
-                                style: const TextStyle(color: _ink, fontSize: 13.5, fontWeight: FontWeight.w800),
-                              ),
-                            )
-                          : const SizedBox.shrink(),
+      child: LayoutBuilder(
+        builder: (context, c) {
+          final (k, label) = _fit(context, c.maxWidth);
+          return Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              for (var i = 0; i < items.length; i++)
+                _tap(
+                  items[i],
+                  i == index,
+                  () => onTap(i),
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 300),
+                    curve: Curves.easeOutCubic,
+                    height: 46,
+                    padding: EdgeInsets.symmetric(horizontal: (i == index ? 15 : 11) * k),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(23),
+                      gradient: i == index ? const LinearGradient(colors: [Color(0xFFFFE47A), _amber]) : null,
+                      boxShadow: i == index
+                          ? const [BoxShadow(color: Color(0x66FFB300), blurRadius: 14, offset: Offset(0, 4))]
+                          : null,
                     ),
-                  ],
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _icon(items[i], i == index, i == index ? _ink : const Color(0xFFB4BCC6), ring: _navy),
+                        AnimatedSize(
+                          duration: const Duration(milliseconds: 300),
+                          curve: Curves.easeOutCubic,
+                          child: i == index
+                              ? Padding(
+                                  padding: const EdgeInsetsDirectional.only(start: 7),
+                                  child: ConstrainedBox(
+                                    constraints: BoxConstraints(maxWidth: label),
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Text(items[i].label, style: _name),
+                                    ),
+                                  ),
+                                )
+                              : const SizedBox.shrink(),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
-              ),
-            ),
-        ],
+            ],
+          );
+        },
       ),
     ),
   );

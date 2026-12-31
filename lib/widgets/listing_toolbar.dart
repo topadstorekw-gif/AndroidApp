@@ -61,34 +61,37 @@ class ListingToolbar extends StatelessWidget {
     if (await showFilterSheet(context, filter, all)) onChanged();
   }
 
-  void _sort(BuildContext context) => showSortSheet(context, filter, onChanged);
+  void _sort(BuildContext context) => showSortSheet(context, filter, all, onChanged);
 
   bool get _search => controller != null;
 
   @override
   Widget build(BuildContext context) {
-    // الآيباد/التابلت: الشريط بعرض مريح في الوسط، وتكبير خط الجوال محدود حتى لا تتزاحم الأزرار
-    final side = wideSide(context, 820);
+    // الشاشات الأعرض من الجوال: نفس عرض المنتجات تحته وأطرافها (الشبكة بعرض الشاشة، والقائمة 760 في الوسط).
+    // وتكبير خط الجوال محدود حتى لا تتزاحم الأزرار
+    final wide = productColumns(MediaQuery.sizeOf(context).width) > 2;
+    final side = !wide ? 0.0 : (listMode ? wideSide(context, 760, 10) : 10.0);
+    final pad = wide ? 0.0 : 12.0;
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: side),
       child: MediaQuery.withClampedTextScaling(
         maxScaleFactor: 1.25,
         child: switch (style) {
-          1 => _smart(context),
-          2 => _panel(context),
-          3 => _chips(context),
-          _ => _classic(context),
+          1 => _smart(context, pad),
+          2 => _panel(context, pad),
+          3 => _chips(context, pad),
+          _ => _classic(context, pad),
         },
       ),
     );
   }
 
   // ───────── 0) الأساسي (0.11.56): مربع بحث كبسولة، وتحته العدد + «تصفية» + «ترتيب» + زر العرض
-  Widget _classic(BuildContext context) => Column(
+  Widget _classic(BuildContext context, double pad) => Column(
     children: [
       if (_search)
         Padding(
-          padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+          padding: EdgeInsets.fromLTRB(pad, 10, pad, 0),
           child: Container(
             height: 44,
             decoration: BoxDecoration(
@@ -110,13 +113,21 @@ class ListingToolbar extends StatelessWidget {
             ),
           ),
         ),
-      FilterBar(count: count, filter: filter, all: all, onChanged: onChanged, listMode: listMode, onView: onView),
+      FilterBar(
+        count: count,
+        filter: filter,
+        all: all,
+        onChanged: onChanged,
+        listMode: listMode,
+        onView: onView,
+        side: pad,
+      ),
     ],
   );
 
   // ───────── 1) الكبسولة الذكية: زر التصفية الأصفر داخل مربع البحث، وتحته العدد + الترتيب + مفتاح العرض
-  Widget _smart(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(12, 12, 12, 2),
+  Widget _smart(BuildContext context, double pad) => Padding(
+    padding: EdgeInsets.fromLTRB(pad, 12, pad, 2),
     child: Column(
       children: [
         if (_search) ...[
@@ -160,7 +171,10 @@ class ListingToolbar extends StatelessWidget {
                   children: [
                     Icon(Icons.swap_vert_rounded, size: 18, color: AppColors.text),
                     const SizedBox(width: 5),
-                    Text(sortShort(filter.sort), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+                    Text(
+                      sortShort(filter.sortIn(all)),
+                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                    ),
                     const SizedBox(width: 2),
                     Icon(Icons.expand_more_rounded, size: 18, color: AppColors.muted),
                   ],
@@ -199,11 +213,12 @@ class ListingToolbar extends StatelessWidget {
   );
 
   // ───────── 2) اللوحة الموحدة: بطاقة بيضاء فيها البحث، وتحته 3 أزرار متساوية بفواصل
-  Widget _panel(BuildContext context) {
+  Widget _panel(BuildContext context, double pad) {
     final n = filter.activeCount;
+    final sort = filter.sortIn(all);
     final sep = Container(width: 1, height: 22, color: AppColors.dark ? AppColors.border : const Color(0xFFE8EAED));
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+      padding: EdgeInsets.fromLTRB(pad, 12, pad, 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -243,8 +258,8 @@ class ListingToolbar extends StatelessWidget {
                       Expanded(
                         child: _Seg(
                           icon: Icons.swap_vert_rounded,
-                          label: filter.sort == SortBy.featured ? tr('ترتيب') : sortShort(filter.sort),
-                          active: filter.sort != SortBy.featured,
+                          label: sort == SortBy.featured ? tr('ترتيب') : sortShort(sort),
+                          active: sort != SortBy.featured,
                           onTap: () => _sort(context),
                         ),
                       ),
@@ -288,7 +303,7 @@ class ListingToolbar extends StatelessWidget {
   }
 
   // ───────── 3) الترتيب السريع: بحث بخلفية هادئة + زر تصفية داكن مربع، وتحته الترتيب كرقائق ظاهرة ومفتاح العرض
-  Widget _chips(BuildContext context) {
+  Widget _chips(BuildContext context, double pad) {
     final dark = AppColors.dark;
     return Padding(
       padding: const EdgeInsets.only(top: 12),
@@ -297,7 +312,7 @@ class ListingToolbar extends StatelessWidget {
         children: [
           if (_search) ...[
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
+              padding: EdgeInsets.symmetric(horizontal: pad),
               child: Row(
                 children: [
                   Expanded(
@@ -330,17 +345,17 @@ class ListingToolbar extends StatelessWidget {
             height: 36,
             child: ListView(
               scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 12),
+              padding: EdgeInsets.symmetric(horizontal: pad),
               children: [
                 // صفحة البحث: زر التصفية أول الرقائق (لا يوجد صف بحث)
                 if (!_search)
                   Padding(padding: const EdgeInsetsDirectional.only(end: 6), child: _darkFilter(context, 36)),
-                for (final s in SortBy.values)
+                for (final s in sortOptions(all))
                   Padding(
                     padding: const EdgeInsetsDirectional.only(end: 6),
                     child: _SortChip(
                       label: s == SortBy.featured ? tr('الأنسب') : sortShort(s),
-                      selected: filter.sort == s,
+                      selected: filter.sortIn(all) == s,
                       onTap: () {
                         HapticFeedback.selectionClick();
                         filter.sort = s;
@@ -352,7 +367,7 @@ class ListingToolbar extends StatelessWidget {
             ),
           ),
           Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 12, 0),
+            padding: EdgeInsetsDirectional.fromSTEB(pad + 4, 8, pad, 0),
             child: Row(
               children: [
                 Container(
@@ -486,7 +501,13 @@ String sortShort(SortBy s) => switch (s) {
 };
 
 /// نافذة الترتيب السفلية (بدل القائمة المنبثقة)
-Future<void> showSortSheet(BuildContext context, ProductFilter filter, VoidCallback onChanged) async {
+Future<void> showSortSheet(
+  BuildContext context,
+  ProductFilter filter,
+  List<Product> all,
+  VoidCallback onChanged,
+) async {
+  final now = filter.sortIn(all);
   final icons = {
     SortBy.featured: Icons.auto_awesome_rounded,
     SortBy.newest: Icons.fiber_new_rounded,
@@ -506,29 +527,32 @@ Future<void> showSortSheet(BuildContext context, ProductFilter filter, VoidCallb
           children: [
             Text(tr('ترتيب حسب'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
             const SizedBox(height: 10),
-            for (final e in sortLabels.entries)
+            for (final s in sortOptions(all))
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
                 child: Material(
-                  color: filter.sort == e.key ? const Color(0x1FFFC107) : AppColors.soft,
+                  color: now == s ? const Color(0x1FFFC107) : AppColors.soft,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),
-                    side: BorderSide(color: filter.sort == e.key ? const Color(0xFFFFC107) : AppColors.border),
+                    side: BorderSide(color: now == s ? const Color(0xFFFFC107) : AppColors.border),
                   ),
                   child: InkWell(
                     borderRadius: BorderRadius.circular(14),
-                    onTap: () => Navigator.pop(c, e.key),
+                    onTap: () => Navigator.pop(c, s),
                     child: SizedBox(
                       height: 50,
                       child: Row(
                         children: [
                           const SizedBox(width: 14),
-                          Icon(icons[e.key], size: 20, color: AppColors.text),
+                          Icon(icons[s], size: 20, color: AppColors.text),
                           const SizedBox(width: 10),
                           Expanded(
-                            child: Text(e.value, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700)),
+                            child: Text(
+                              sortLabels[s]!,
+                              style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700),
+                            ),
                           ),
-                          if (filter.sort == e.key)
+                          if (now == s)
                             const Padding(
                               padding: EdgeInsetsDirectional.only(end: 14),
                               child: Icon(Icons.check_circle_rounded, size: 22, color: Color(0xFFE29E00)),
@@ -544,7 +568,7 @@ Future<void> showSortSheet(BuildContext context, ProductFilter filter, VoidCallb
       ),
     ),
   );
-  if (v != null && v != filter.sort) {
+  if (v != null && v != now) {
     filter.sort = v;
     onChanged();
   }

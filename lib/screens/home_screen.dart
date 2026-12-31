@@ -121,11 +121,17 @@ class _HomeScreenState extends State<HomeScreen> {
     return false;
   }
 
+  static Map<String, dynamic> _brands = const {}; // آخر علامات وصلت
+
   static Future<HomeData> _load() async {
     // سحب الصفحة للتحديث يحدّث إعدادات المتجر أيضاً (شريط الشحن، شكل البطاقات…) بدون انتظارها
     refreshStoreLook();
     if (Inbox.instance.loaded) Inbox.instance.load(); // عدد الجرس
-    final results = await Future.wait([Api.instance.get('home'), Api.instance.get('brands')]);
+    final results = await Future.wait([
+      Api.instance.get('home'),
+      // فشل العلامات وحدها لا يوقف الرئيسية، ويبقى آخر ما وصل منها
+      Api.instance.get('brands').then((r) => _brands = r).catchError((Object _) => _brands),
+    ]);
     return HomeData(results[0], toList(results[1]['brands']).map(Brand.fromJson).toList());
   }
 
@@ -570,7 +576,7 @@ class _Hero extends StatelessWidget {
         image: image.isEmpty
             ? null
             : DecorationImage(
-                image: NetworkImage(Api.img(image)),
+                image: photoOf(Api.img(image)), // محفوظة في الجهاز مثل باقي الصور
                 fit: BoxFit.cover,
                 colorFilter: ColorFilter.mode(Colors.black.withValues(alpha: 0.45), BlendMode.darken),
               ),

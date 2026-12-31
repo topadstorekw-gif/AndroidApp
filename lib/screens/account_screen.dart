@@ -123,6 +123,7 @@ class AccountScreen extends StatelessWidget {
                     icon: Icons.logout,
                     title: tr('تسجيل الخروج'),
                     danger: true,
+                    busy: auth.loggingOut,
                     onTap: () async {
                       final ok = await showDialog<bool>(
                         context: context,
@@ -137,8 +138,8 @@ class AccountScreen extends StatelessWidget {
                           ],
                         ),
                       );
-                      if (ok == true && context.mounted) {
-                        await context.read<Auth>().logout();
+                      if (ok == true && context.mounted && !auth.loggingOut) {
+                        await auth.logout();
                         if (context.mounted) toast(context, tr('تم تسجيل الخروج'));
                       }
                     },
@@ -272,51 +273,68 @@ class _Grid extends StatelessWidget {
       (Icons.lock_outline, tr('الأمان'), tr('كلمة المرور والحساب'), () => go(const SecurityScreen())),
     ];
     const tc = [Color(0xFFE77600), Color(0xFF2F6FED), Color(0xFF6E56CF), Color(0xFF1E9E4A)];
+    // أربعة في صف على الآيباد، وصفّان على الجوال. الارتفاع على قد المحتوى (الشاشة الصغيرة والخط المكبّر)،
+    // وعلى الجوال لا يقل عن شكله المعتاد
+    final width = MediaQuery.sizeOf(context).width.clamp(0.0, 720.0) - 28;
+    final cols = width >= 640 ? 4 : 2;
+    final low = cols == 4 ? 0.0 : ((width - 12) / 2 / 1.55).clamp(0.0, 126.0);
+    Widget tile(int i) => Material(
+      color: AppColors.card,
+      elevation: 1.5,
+      shadowColor: const Color(0x22000000),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: tiles[i].$4,
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: tc[i].withValues(alpha: AppColors.dark ? .22 : .12),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(tiles[i].$1, color: tc[i], size: 22),
+              ),
+              const SizedBox(height: 6),
+              const Spacer(),
+              Text(
+                tiles[i].$2,
+                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: AppColors.text),
+              ),
+              Text(tiles[i].$3, style: TextStyle(color: AppColors.muted, fontSize: 12)),
+            ],
+          ),
+        ),
+      ),
+    );
     return Padding(
       padding: const EdgeInsets.fromLTRB(14, 0, 14, 16),
-      child: GridView.count(
-        crossAxisCount: 2,
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        padding: EdgeInsets.zero,
-        mainAxisSpacing: 12,
-        crossAxisSpacing: 12,
-        childAspectRatio: 1.55,
+      child: Column(
         children: [
-          for (var i = 0; i < tiles.length; i++)
-            Material(
-              color: AppColors.card,
-              elevation: 1.5,
-              shadowColor: const Color(0x22000000),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                onTap: tiles[i].$4,
-                child: Padding(
-                  padding: const EdgeInsets.all(14),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Container(
-                        width: 40,
-                        height: 40,
-                        decoration: BoxDecoration(
-                          color: tc[i].withValues(alpha: AppColors.dark ? .22 : .12),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Icon(tiles[i].$1, color: tc[i], size: 22),
+          for (var r = 0; r < tiles.length; r += cols) ...[
+            if (r > 0) const SizedBox(height: 12),
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (var i = r; i < r + cols; i++) ...[
+                    if (i > r) const SizedBox(width: 12),
+                    Expanded(
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(minHeight: low),
+                        child: tile(i),
                       ),
-                      const Spacer(),
-                      Text(
-                        tiles[i].$2,
-                        style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: AppColors.text),
-                      ),
-                      Text(tiles[i].$3, style: TextStyle(color: AppColors.muted, fontSize: 12)),
-                    ],
-                  ),
-                ),
+                    ),
+                  ],
+                ],
               ),
             ),
+          ],
         ],
       ),
     );
@@ -391,6 +409,7 @@ class _Item extends StatelessWidget {
     this.danger = false,
     this.external = false,
     this.color,
+    this.busy = false,
   });
   final Color? color;
 
@@ -401,6 +420,9 @@ class _Item extends StatelessWidget {
   final bool danger;
   final bool external;
 
+  /// شغّال: دائرة في الطرف، والضغط لا يعيده
+  final bool busy;
+
   @override
   Widget build(BuildContext context) {
     final c = danger ? AppColors.sale : (color ?? AppColors.orange);
@@ -410,7 +432,7 @@ class _Item extends StatelessWidget {
       color: AppColors.muted,
     );
     return InkWell(
-      onTap: onTap,
+      onTap: busy ? null : onTap,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
         child: Row(
@@ -444,7 +466,9 @@ class _Item extends StatelessWidget {
                 ],
               ),
             ),
-            if (!danger)
+            if (busy)
+              SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.2, color: c))
+            else if (!danger)
               Container(
                 width: 28,
                 height: 28,
@@ -717,7 +741,6 @@ class _AccountOrderScreenState extends State<AccountOrderScreen> {
   }
 
   Future<void> _load() async {
-    final number = widget.number;
     if (_error != null) {
       setState(() {
         _error = null;
@@ -725,26 +748,21 @@ class _AccountOrderScreenState extends State<AccountOrderScreen> {
       });
     }
     try {
-      // تفاصيل الطلب الكاملة بنفس شكل صفحة «تم الطلب» (عبر رابط الفاتورة الخاص بالطلب)
-      final r = await Api.instance.get('account/orders/${Uri.encodeComponent(number)}');
-      final o = Map<String, dynamic>.from(r['order'] as Map);
-      final keys = orderKeys(toS(o['invoice_url']));
-      final view = await Api.instance.get('orders/view', query: {'n': keys?.n ?? number, 'k': keys?.k ?? ''});
-      // حالة تقييم كل منتج في الطلب المكتمل (قيّم المنتج / قيد المراجعة …)
-      final reviews = <String, String>{
-        for (final i in toList(o['items']))
-          if (toS(i['product_slug']).isNotEmpty && toS(i['review']).isNotEmpty)
-            toS(i['product_slug']): toS(i['review']),
-      };
+      final page = await _fetch();
       if (!mounted) return;
-      final page = OrderScreen(
-        order: Map<String, dynamic>.from(view['order'] as Map),
-        reviews: reviews,
-        viewN: keys?.n,
-        viewK: keys?.k,
-        invoicePath: toS(o['invoice_pdf_url']),
+      setState(
+        () => _page = OrderScreen(
+          order: page.order,
+          reviews: page.reviews,
+          viewN: page.keys?.n,
+          viewK: page.keys?.k,
+          invoicePath: page.pdf,
+          reload: () async {
+            final r = await _fetch();
+            return (order: r.order, reviews: r.reviews);
+          },
+        ),
       );
-      setState(() => _page = page);
     } catch (e) {
       if (mounted) {
         setState(() {
@@ -753,6 +771,27 @@ class _AccountOrderScreenState extends State<AccountOrderScreen> {
         });
       }
     }
+  }
+
+  /// تفاصيل الطلب الكاملة بنفس شكل صفحة «تم الطلب» (عبر رابط الفاتورة الخاص بالطلب)
+  Future<({Map<String, dynamic> order, Map<String, String> reviews, ({String n, String k})? keys, String pdf})>
+  _fetch() async {
+    final number = widget.number;
+    final r = await Api.instance.get('account/orders/${Uri.encodeComponent(number)}');
+    final o = Map<String, dynamic>.from(r['order'] as Map);
+    final keys = orderKeys(toS(o['invoice_url']));
+    final view = await Api.instance.get('orders/view', query: {'n': keys?.n ?? number, 'k': keys?.k ?? ''});
+    return (
+      order: Map<String, dynamic>.from(view['order'] as Map),
+      // حالة تقييم كل منتج في الطلب المكتمل (قيّم المنتج / قيد المراجعة …)
+      reviews: {
+        for (final i in toList(o['items']))
+          if (toS(i['product_slug']).isNotEmpty && toS(i['review']).isNotEmpty)
+            toS(i['product_slug']): toS(i['review']),
+      },
+      keys: keys,
+      pdf: toS(o['invoice_pdf_url']),
+    );
   }
 
   @override
@@ -814,9 +853,18 @@ class _AccountOrdersScreenState extends State<AccountOrdersScreen> {
     final n = widget.open;
     if (n != null && n.isNotEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) openAccountOrder(context, n);
+        if (mounted) _open(n);
       });
     }
+  }
+
+  Future<void> Function()? _reload;
+
+  /// بعد الرجوع من الطلب تتحدث القائمة (إلغاء، حالة جديدة). الأشكال 1–6 تتحدث من [openAccountOrder]
+  Future<void> _open(String number) async {
+    if (_pushing) return;
+    await openAccountOrder(context, number);
+    if (mounted && !AccountDesigns.on) await _reload?.call();
   }
 
   @override
@@ -828,7 +876,7 @@ class _AccountOrdersScreenState extends State<AccountOrdersScreen> {
       load: () async => toList((await Api.instance.get('account/orders'))['orders']),
       builder: (context, orders, reload) => RefreshIndicator(
         color: AppColors.orange,
-        onRefresh: reload,
+        onRefresh: _reload = reload,
         child: orders.isEmpty
             ? ListView(
                 children: [
@@ -840,18 +888,16 @@ class _AccountOrdersScreenState extends State<AccountOrdersScreen> {
                   ),
                 ],
               )
-            : ListView.separated(
-                padding: const EdgeInsets.all(12),
-                itemCount: orders.length,
-                separatorBuilder: (_, _) => const SizedBox(height: 10),
-                itemBuilder: (_, i) {
+            : WideCards(
+                count: orders.length,
+                item: (i) {
                   final o = orders[i];
                   final n = toS(o['number']);
                   final images = o['images'] is List ? (o['images'] as List).map(toS).toList() : <String>[];
                   return Card(
                     clipBehavior: Clip.antiAlias,
                     child: InkWell(
-                      onTap: () => openAccountOrder(context, n),
+                      onTap: () => _open(n),
                       child: Padding(
                         padding: const EdgeInsets.all(14),
                         child: Column(

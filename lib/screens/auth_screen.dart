@@ -44,10 +44,42 @@ class _AuthScreenState extends State<AuthScreen> {
   /// الشكل 4: رقم السؤال. الشكل 7: 0 اختيار الطريقة، 1 الخانات
   int _step = 0;
 
-  void _switch(bool register) => setState(() {
-    _register = register;
-    _step = 0;
-  });
+  void _switch(bool register) {
+    if (_busy) return;
+    setState(() {
+      _register = register;
+      _step = 0;
+    });
+  }
+
+  /// طلب الدخول أو إنشاء الحساب شغال: التبويبات وأزرار التبديل مقفلة حتى يصل الرد
+  bool _busy = false;
+
+  void _setBusy(bool v) {
+    if (mounted && v != _busy) setState(() => _busy = v);
+  }
+
+  /// دخل العميل: الصفحة نفسها تتسكر ولو تغيّر النموذج داخلها، أو كانت قائمة الدول مفتوحة فوقها
+  void _done(String message) {
+    if (!mounted) return;
+    final route = ModalRoute.of(context);
+    if (route == null || !route.isActive) return; // أغلقها العميل قبل وصول الرد
+    toast(context, message);
+    Navigator.of(context)
+      ..popUntil((r) => identical(r, route))
+      ..pop(true);
+  }
+
+  void _verify(String email, {required bool justRegistered}) {
+    if (!mounted) return;
+    final route = ModalRoute.of(context);
+    if (route != null && route.isActive) Navigator.of(context).popUntil((r) => identical(r, route));
+    setState(() {
+      _busy = false;
+      _verifyEmail = email;
+      _justRegistered = justRegistered;
+    });
+  }
 
   void _goStep(int v) => setState(() => _step = v);
 
@@ -59,10 +91,9 @@ class _AuthScreenState extends State<AuthScreen> {
           onStep: _goStep,
           onSwitch: _switch,
           prefill: _waRegister,
-          onVerify: (email) => setState(() {
-            _verifyEmail = email;
-            _justRegistered = true;
-          }),
+          onBusy: _setBusy,
+          onDone: _done,
+          onVerify: (email) => _verify(email, justRegistered: true),
         )
       : _LoginForm(
           key: const ValueKey('login'),
@@ -70,10 +101,10 @@ class _AuthScreenState extends State<AuthScreen> {
           step: _step,
           onStep: _goStep,
           onSwitch: _switch,
-          onUnverified: (email) => setState(() {
-            _verifyEmail = email;
-            _justRegistered = false;
-          }),
+          email: _loginEmail,
+          onBusy: _setBusy,
+          onDone: _done,
+          onUnverified: (email) => _verify(email, justRegistered: false),
           onRegister: (phone, country, message) => setState(() {
             _waRegister = (phone: phone, country: country, message: message);
             _register = true;
@@ -97,6 +128,7 @@ class _AuthScreenState extends State<AuthScreen> {
           steps: _register ? 5 : 2,
           onClose: back,
           onSwitch: _switch,
+          busy: _busy,
           child: _formOf(),
         ),
       ),
@@ -106,6 +138,9 @@ class _AuthScreenState extends State<AuthScreen> {
   /// بعد إنشاء حساب يحتاج تفعيل، أو محاولة دخول بحساب غير مفعّل
   String? _verifyEmail;
   bool _justRegistered = false;
+
+  /// بعد تفعيل الحساب: البريد معبّأ في نموذج الدخول
+  String _loginEmail = '';
 
   /// رقم تحقق بواتساب وليس له حساب ← صفحة فتح حساب بالرقم معبّأ
   ({String phone, String country, String message})? _waRegister;
@@ -136,13 +171,14 @@ class _AuthScreenState extends State<AuthScreen> {
                   email: _verifyEmail!,
                   justRegistered: _justRegistered,
                   onBack: () => setState(() {
+                    _loginEmail = _verifyEmail!;
                     _verifyEmail = null;
                     _register = false;
                     _step = 0;
                   }),
                 )
               else ...[
-                _Toggle(register: _register, onChanged: _switch),
+                _Toggle(register: _register, onChanged: _busy ? null : _switch),
                 const SizedBox(height: 20),
                 AnimatedSwitcher(duration: const Duration(milliseconds: 200), child: _formOf()),
               ],
@@ -158,7 +194,7 @@ class _Toggle extends StatelessWidget {
   const _Toggle({required this.register, required this.onChanged});
 
   final bool register;
-  final ValueChanged<bool> onChanged;
+  final ValueChanged<bool>? onChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -166,7 +202,7 @@ class _Toggle extends StatelessWidget {
       final selected = register == value;
       return Expanded(
         child: GestureDetector(
-          onTap: () => onChanged(value),
+          onTap: onChanged == null ? null : () => onChanged!(value),
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 180),
             padding: const EdgeInsets.symmetric(vertical: 11),
@@ -207,7 +243,17 @@ class _LoginForm extends StatefulWidget {
     required this.step,
     required this.onStep,
     required this.onSwitch,
+    required this.onBusy,
+    required this.onDone,
+    this.email = '',
   });
+
+  /// البريد معروف من تفعيل الحساب
+  final String email;
+  final ValueChanged<bool> onBusy;
+
+  /// دخل العميل (الرسالة للعرض): الصفحة تتولى الإغلاق، ولو راح النموذج
+  final ValueChanged<String> onDone;
 
   final int design;
   final int step;
@@ -223,7 +269,7 @@ class _LoginForm extends StatefulWidget {
 
 class _LoginFormState extends State<_LoginForm> {
   final _form = GlobalKey<FormState>();
-  final _email = TextEditingController();
+  late final _email = TextEditingController(text: widget.email);
   final _phone = TextEditingController();
   final _password = TextEditingController();
   bool _byPhone = false;
@@ -258,8 +304,7 @@ class _LoginFormState extends State<_LoginForm> {
     if (r == null || !mounted) return;
     switch (r.kind) {
       case 'login':
-        toast(context, r.message.isEmpty ? tr('أهلاً بعودتك!') : r.message);
-        Navigator.pop(context, true);
+        widget.onDone(r.message.isEmpty ? tr('أهلاً بعودتك!') : r.message);
       case 'register':
         widget.onRegister(r.phone, r.country, r.message);
       case 'unverified':
@@ -283,7 +328,7 @@ class _LoginFormState extends State<_LoginForm> {
 
   Future<void> _bioLogin() async {
     final c = await Biometric.unlock();
-    if (c == null || !mounted) return;
+    if (c == null || !mounted || _busy) return;
     await _login(
       email: toS(c['email']).isEmpty ? null : toS(c['email']),
       phone: toS(c['phone']).isEmpty ? null : toS(c['phone']),
@@ -331,6 +376,8 @@ class _LoginFormState extends State<_LoginForm> {
     required String password,
     bool fromBio = false,
   }) async {
+    final page = widget; // الرد يوصل للصفحة ولو راح النموذج
+    page.onBusy(true);
     setState(() {
       _busy = true;
       _error = null;
@@ -343,23 +390,18 @@ class _LoginFormState extends State<_LoginForm> {
         phoneCountry: country,
         password: password,
       );
-      if (!mounted) return;
-      if (!fromBio && _bioDevice) {
+      if (mounted && !fromBio && _bioDevice) {
         final same = _bio != null && (_bio!['email'] == email && _bio!['phone'] == phone);
         // نفس الحساب: نحدّث كلمة المرور المحفوظة بهدوء. حساب آخر أو لا شيء محفوظ: نسأل
         if (same || await _askBio()) {
           await Biometric.save(email: email, phone: phone, country: country, password: password);
         }
-        if (!mounted) return;
       }
-      toast(context, msg.isEmpty ? tr('أهلاً بعودتك!') : msg);
-      Navigator.pop(context, true);
+      page.onDone(msg.isEmpty ? tr('أهلاً بعودتك!') : msg);
     } on ApiException catch (e) {
+      if (e.code == 'unverified') return page.onUnverified(e.email ?? email ?? '');
+      page.onBusy(false);
       if (!mounted) return;
-      if (e.code == 'unverified') {
-        widget.onUnverified(e.email ?? email ?? '');
-        return;
-      }
       if (fromBio && (e.status == 401 || e.status == 422)) {
         // تغيّرت كلمة المرور: نوقف الدخول بالبصمة حتى يدخل بكلمة المرور الجديدة
         await Biometric.clear();
@@ -380,6 +422,14 @@ class _LoginFormState extends State<_LoginForm> {
             ? tr('تغيّرت كلمة المرور. ادخل بكلمة المرور الجديدة ثم فعّل {0} من جديد.', [_bioLabel])
             : e.message;
       });
+    } catch (_) {
+      page.onBusy(false);
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _error = tr('حدث خطأ. حاول مرة أخرى.');
+        });
+      }
     }
   }
 
@@ -417,7 +467,13 @@ class _LoginFormState extends State<_LoginForm> {
 
   Future<void> _forgot() async {
     hideKeyboard(); // حتى ما ترجع تنفتح وتغطي رسالة «افتح الرابط من بريدك»
-    final r = await showForgotSheet(context, email: _byPhone ? '' : _email.text.trim(), byPhone: _byPhone);
+    final r = await showForgotSheet(
+      context,
+      email: _byPhone ? '' : _email.text.trim(),
+      phone: localPhone(_phone.text),
+      country: _country,
+      byPhone: _byPhone,
+    );
     if (r == null || !mounted) return;
     setState(() {
       _notice = r.message;
@@ -523,7 +579,7 @@ class _LoginFormState extends State<_LoginForm> {
                 who: first
                     ? null
                     : (_byPhone ? '+${countryOf(_country).dial} ${localPhone(_phone.text)}' : _email.text.trim()),
-                onWho: () => widget.onStep(0),
+                onWho: _busy ? null : () => widget.onStep(0),
               ),
             if (others) id,
             if (!steps || !first) pass,
@@ -700,7 +756,7 @@ class _LoginFormState extends State<_LoginForm> {
               child: ExcludeFocus(
                 child: TextButton.icon(
                   style: TextButton.styleFrom(foregroundColor: AppColors.link, padding: EdgeInsets.zero),
-                  onPressed: () => setState(() => _byPhone = !_byPhone),
+                  onPressed: _busy ? null : () => setState(() => _byPhone = !_byPhone),
                   icon: Icon(_byPhone ? Icons.alternate_email : Icons.smartphone, size: 18),
                   label: Text(_byPhone ? tr('الدخول بالبريد الإلكتروني') : tr('الدخول برقم الجوال')),
                 ),
@@ -716,7 +772,7 @@ class _LoginFormState extends State<_LoginForm> {
               alignment: AlignmentDirectional.centerEnd,
               child: TextButton(
                 style: TextButton.styleFrom(foregroundColor: AppColors.link),
-                onPressed: _forgot,
+                onPressed: _busy ? null : _forgot,
                 child: Text(tr('نسيت كلمة المرور؟')),
               ),
             ),
@@ -755,8 +811,13 @@ class _RegisterForm extends StatefulWidget {
     required this.step,
     required this.onStep,
     required this.onSwitch,
+    required this.onBusy,
+    required this.onDone,
     this.prefill,
   });
+
+  final ValueChanged<bool> onBusy;
+  final ValueChanged<String> onDone;
 
   final int design;
   final int step;
@@ -816,26 +877,28 @@ class _RegisterFormState extends State<_RegisterForm> {
       setState(() => _error = tr('يجب الموافقة على الشروط والأحكام.'));
       return;
     }
+    final page = widget; // الرد يوصل للصفحة ولو راح النموذج
+    page.onBusy(true);
     setState(() {
       _busy = true;
       _error = null;
     });
+    final email = _email.text.trim();
     try {
       final r = await context.read<Auth>().register(
         name: _name.text.trim(),
-        email: _email.text.trim(),
+        email: email,
         phoneCountry: _country,
         phone: localPhone(_phone.text),
         password: _password.text,
       );
-      if (!mounted) return;
       if (r == RegisterResult.verifyEmail) {
-        widget.onVerify(_email.text.trim().toLowerCase());
+        page.onVerify(email.toLowerCase());
       } else {
-        toast(context, tr('تم إنشاء حسابك. أهلاً بك!'));
-        Navigator.pop(context, true);
+        page.onDone(tr('تم إنشاء حسابك. أهلاً بك!'));
       }
     } on ApiException catch (e) {
+      page.onBusy(false);
       if (!mounted) return;
       setState(() {
         _busy = false;
@@ -847,6 +910,14 @@ class _RegisterFormState extends State<_RegisterForm> {
       if (widget.design == 4 && bad >= 0) {
         _keepError = true;
         widget.onStep(bad);
+      }
+    } catch (_) {
+      page.onBusy(false);
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _error = tr('حدث خطأ. حاول مرة أخرى.');
+        });
       }
     }
   }

@@ -68,6 +68,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
           _fields = e.fields;
         });
       }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _error = tr('حدث خطأ. حاول مرة أخرى.');
+        });
+      }
     }
   }
 
@@ -125,7 +132,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       child: Form(
         key: _form,
         child: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: EdgeInsets.symmetric(horizontal: wideSide(context, 560, 16), vertical: 16),
           children: [
             Card(
               child: Padding(
@@ -225,6 +232,9 @@ class _SecurityScreenState extends State<SecurityScreen> {
       toast(context, tr('أوقفنا الدخول بالبصمة'));
       return;
     }
+    // الجلسة قد تنتهي والنافذة مفتوحة
+    final email = context.read<Auth>().customer?.email;
+    if (email == null) return;
     final ok = await acSheet<bool>(
       context,
       (_) => _PasswordSheet(
@@ -232,10 +242,10 @@ class _SecurityScreenState extends State<SecurityScreen> {
         text: tr('اكتب كلمة المرور مرة وحدة عشان نفعّلها.'),
         button: tr('تفعيل'),
         run: (sheet, password) async {
-          final auth = sheet.read<Auth>();
-          final email = auth.customer!.email;
-          await auth.login(email: email, password: password);
-          await Biometric.save(email: email, password: password);
+          await sheet.read<Auth>().login(email: email, password: password);
+          if (!await Biometric.save(email: email, password: password)) {
+            throw ApiException(tr('حدث خطأ. حاول مرة أخرى.'));
+          }
           return '';
         },
       ),
@@ -301,55 +311,27 @@ class _SecurityScreenState extends State<SecurityScreen> {
           _fields = e.fields;
         });
       }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _msg = tr('حدث خطأ. حاول مرة أخرى.');
+          _ok = false;
+        });
+      }
     }
   }
 
   Future<void> _delete() async {
     hideKeyboard();
-    final pass = TextEditingController();
-    final password = await showDialog<String>(
+    final auth = context.read<Auth>();
+    final m = await showDialog<String>(
       context: context,
-      builder: (d) => AlertDialog(
-        icon: Icon(Icons.warning_amber_rounded, color: AppColors.sale, size: 40),
-        title: Text(tr('حذف الحساب نهائياً')),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              tr('سيُحذف حسابك وعناوينك المحفوظة، ولا يمكن التراجع. طلباتك السابقة تبقى في سجلات المتجر.'),
-              style: TextStyle(height: 1.5),
-            ),
-            const SizedBox(height: 14),
-            TextField(
-              controller: pass,
-              obscureText: true,
-              textDirection: TextDirection.ltr,
-              decoration: InputDecoration(labelText: tr('كلمة المرور للتأكيد')),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(d), child: Text(tr('إلغاء'))),
-          TextButton(
-            onPressed: () => Navigator.pop(d, pass.text),
-            child: Text(
-              tr('حذف حسابي'),
-              style: TextStyle(color: AppColors.sale, fontWeight: FontWeight.w700),
-            ),
-          ),
-        ],
-      ),
+      builder: (_) => _DeleteDialog(run: auth.deleteAccount),
     );
-    if (password == null || password.isEmpty || !mounted) return;
-    try {
-      final m = await context.read<Auth>().deleteAccount(password);
-      if (!mounted) return;
-      toast(context, m);
-      Navigator.of(context).popUntil((r) => r.isFirst);
-    } catch (e) {
-      if (mounted) toast(context, e.toString());
-    }
+    if (m == null || !mounted) return;
+    toast(context, m);
+    Navigator.of(context).popUntil((r) => r.isFirst);
   }
 
   @override
@@ -424,7 +406,7 @@ class _SecurityScreenState extends State<SecurityScreen> {
     appBar: AppBar(title: Text(tr('الأمان'))),
     body: TapToHideKeyboard(
       child: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: EdgeInsets.symmetric(horizontal: wideSide(context, 560, 16), vertical: 16),
         children: [
           Card(
             child: Padding(
@@ -476,6 +458,88 @@ class _SecurityScreenState extends State<SecurityScreen> {
           ),
         ],
       ),
+    ),
+  );
+}
+
+/// تأكيد حذف الحساب (الشكل الحالي): تبقى مفتوحة وتعرض الانتظار حتى يرد المتجر، والخطأ يظهر تحت الخانة
+class _DeleteDialog extends StatefulWidget {
+  const _DeleteDialog({required this.run});
+  final Future<String> Function(String password) run;
+
+  @override
+  State<_DeleteDialog> createState() => _DeleteDialogState();
+}
+
+class _DeleteDialogState extends State<_DeleteDialog> {
+  final _pass = TextEditingController();
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _pass.dispose();
+    super.dispose();
+  }
+
+  Future<void> _send() async {
+    if (_busy) return;
+    if (_pass.text.isEmpty) return setState(() => _error = tr('اكتب كلمة المرور'));
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final m = await widget.run(_pass.text);
+      if (mounted) Navigator.pop(context, m);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = e is ApiException ? e.message : tr('حدث خطأ. حاول مرة أخرى.');
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => PopScope(
+    canPop: !_busy,
+    child: AlertDialog(
+      icon: Icon(Icons.warning_amber_rounded, color: AppColors.sale, size: 40),
+      title: Text(tr('حذف الحساب نهائياً')),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            tr('سيُحذف حسابك وعناوينك المحفوظة، ولا يمكن التراجع. طلباتك السابقة تبقى في سجلات المتجر.'),
+            style: TextStyle(height: 1.5),
+          ),
+          const SizedBox(height: 14),
+          TextField(
+            controller: _pass,
+            obscureText: true,
+            textDirection: TextDirection.ltr,
+            decoration: InputDecoration(labelText: tr('كلمة المرور للتأكيد'), errorText: _error, errorMaxLines: 3),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(onPressed: _busy ? null : () => Navigator.pop(context), child: Text(tr('إلغاء'))),
+        TextButton(
+          onPressed: _busy ? null : _send,
+          child: _busy
+              ? SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2.2, color: AppColors.sale),
+                )
+              : Text(
+                  tr('حذف حسابي'),
+                  style: TextStyle(color: AppColors.sale, fontWeight: FontWeight.w700),
+                ),
+        ),
+      ],
     ),
   );
 }

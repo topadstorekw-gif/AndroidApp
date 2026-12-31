@@ -10,6 +10,7 @@ import '../core/i18n.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
 import '../screens/product_screen.dart' show WhatsAppLogo;
+import 'forgot_sheet.dart' show SheetClose, SheetLock;
 import 'forms.dart';
 import 'keyboard.dart';
 
@@ -143,7 +144,11 @@ class _SheetState extends State<_Sheet> {
 
   Future<void> _verify() => _run(() async {
     final phone = localPhone(_phone.text);
-    final r = await context.read<Auth>().loginWhatsApp(phone: phone, phoneCountry: _country, code: _code.text.trim());
+    final r = await context.read<Auth>().loginWhatsApp(
+      phone: phone,
+      phoneCountry: _country,
+      code: digitsOnly(_code.text),
+    );
     if (!mounted) return;
     if (r['register'] == true) {
       if (r['register_enabled'] == false) {
@@ -165,7 +170,7 @@ class _SheetState extends State<_Sheet> {
   @override
   Widget build(BuildContext context) {
     final dial = countryOf(_country).dial;
-    return TapToHideKeyboard(
+    final page = TapToHideKeyboard(
       child: Padding(
         padding: EdgeInsets.fromLTRB(20, 14, 20, 18 + MediaQuery.viewInsetsOf(context).bottom),
         child: SafeArea(
@@ -215,6 +220,7 @@ class _SheetState extends State<_Sheet> {
                           ],
                         ),
                       ),
+                      if (_codeStep) SheetClose(busy: _busy),
                     ],
                   ),
                   const SizedBox(height: 16),
@@ -244,7 +250,7 @@ class _SheetState extends State<_Sheet> {
                       autofill: const [AutofillHints.oneTimeCode],
                       serverError: _fields['code'],
                       validator: (v) =>
-                          RegExp(r'^\d{6}$').hasMatch(localPhone(v ?? '')) ? null : tr('اكتب الرمز المكوّن من 6 أرقام'),
+                          RegExp(r'^\d{6}$').hasMatch(digitsOnly(v ?? '')) ? null : tr('اكتب الرمز المكوّن من 6 أرقام'),
                     ),
                     BusyButton(label: tr('دخول'), busy: _busy, onPressed: _verify, color: _green),
                     const SizedBox(height: 4),
@@ -277,5 +283,6 @@ class _SheetState extends State<_Sheet> {
         ),
       ),
     );
+    return SheetLock(locked: _busy || _codeStep, child: page);
   }
 }
