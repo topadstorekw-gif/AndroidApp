@@ -1,0 +1,52 @@
+# نسخة Google Play: ملف AAB موقّع، 64 بت فقط (مثل نسخة هواوي). يدوي فقط وبطلب المالك.
+# التوقيع من السر ANDROID_SIGNING (كلمة السر:المفتاح base64). بدونه يتوقف من البداية: قوقل ترفض مفتاح debug
+name: Build Google Play AAB
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  aab:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Key is there
+        env:
+          SIGNING: ${{ secrets.ANDROID_SIGNING }}
+        run: '[ -n "$SIGNING" ] || { echo "::error::السر ANDROID_SIGNING غير موجود"; exit 1; }'
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, flutter-version: '3.50.1', cache: true }
+      - run: flutter pub get
+      - run: flutter analyze
+      - name: Signing key
+        env:
+          SIGNING: ${{ secrets.ANDROID_SIGNING }}
+        run: |
+          P="${SIGNING%%:*}"; echo "::add-mask::$P"
+          printf '%s' "${SIGNING#*:}" | base64 -d > "$RUNNER_TEMP/k.p12"
+          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/k.p12" >> "$GITHUB_ENV"
+          echo "ANDROID_KEYSTORE_PASSWORD=$P" >> "$GITHUB_ENV"
+      - run: flutter build appbundle --release --target-platform android-arm64
+        env: { ANDROID_64_ONLY: '1' }
+      - name: Signed with the real key, 64-bit only
+        run: |
+          F=build/app/outputs/bundle/release/app-release.aab
+          keytool -printcert -jarfile "$F" | grep 'SHA256:'
+          keytool -printcert -jarfile "$F" | grep 'SHA256:' | tr -d ': ' | grep -qi 74ba98c23585abe472853380c1415d1915f89aec57d8cac943c7e9246ff115a1
+          [ "$(unzip -l "$F" | grep -o 'base/lib/[^/]*/' | sort -u)" = "base/lib/arm64-v8a/" ]
+      - if: always()
+        run: rm -f "$RUNNER_TEMP/k.p12"
+      # مسودة لا تظهر للعامة، منها ينزّل المالك الملف ويرفعه في Play Console
+      - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          V=$(grep -m1 '^version:' pubspec.yaml | sed 's/version: *//; s/+.*//'); TAG="play-$V"
+          cp build/app/outputs/bundle/release/app-release.aab "topad-$V.aab"
+          gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create "$TAG" --draft --title "$TAG" \
+            --notes "نسخة Google Play" --target "$GITHUB_SHA" -R "$GITHUB_REPOSITORY"
+          gh release upload "$TAG" "topad-$V.aab" --clobber -R "$GITHUB_REPOSITORY"
