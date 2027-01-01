@@ -323,6 +323,30 @@ void main() {
     }
   });
 
+  testWidgets('منتجات الأقسام حتى 40: كل خطوط الوقت ظاهرة بدون خروج على أصغر جوال، وينتقل لين آخرها', (t) async {
+    for (final w in [320.0, 393.0, 820.0]) {
+      await _show(t, _data(n: 40), size: Size(w, w * 1.9));
+      await _open(t);
+      expect(t.takeException(), isNull, reason: '$w');
+      final bars = find.descendant(of: _viewer, matching: find.byType(FractionallySizedBox));
+      expect(bars, findsNWidgets(40));
+      final line = find.ancestor(of: bars.at(39), matching: find.byType(ClipRRect)).first;
+      expect(t.getSize(line).width, greaterThan(4), reason: '$w');
+      expect(t.getRect(line).left, greaterThanOrEqualTo(11.9), reason: '$w');
+      for (var i = 0; i < 39; i++) {
+        await t.tapAt(Offset(w * .2, w * .7));
+        await t.pump();
+      }
+      expect(_in('$_long 40'), findsOneWidget);
+      expect(t.takeException(), isNull, reason: '$w');
+      await t.tapAt(Offset(w * .2, w * .7));
+      await _closed(t);
+      expect(_viewer, findsNothing);
+      await t.pumpWidget(const SizedBox());
+      await t.pump(const Duration(seconds: 2));
+    }
+  });
+
   testWidgets('الإغلاق عند منتج بعيد: الصف يتحرك حتى تظهر دائرته', (t) async {
     await _show(t, _data(n: 12));
     await _open(t);

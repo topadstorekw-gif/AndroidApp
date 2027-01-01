@@ -19,6 +19,7 @@ import 'common.dart';
 /// «ستوري المنتجات» تحت البحث في الرئيسية (1.0.13، اعتمد المالك تصميمه): دوائر بصور منتجات يختارها ويرتبها من
 /// لوحة التحكم ← التطبيق: تحكم وإحصاءات (/api/home ← stories {seconds, products[]}؛ بدونه لا يظهر شيء).
 /// الضغط على الدائرة يفتح المنتج بملء الشاشة: السعر و«أضف للسلة» و«رؤية المنتج بالكامل»، وينتقل للتالي لحاله.
+/// قسم يختاره المالك بعدد وترتيب: الخادم يرسل منتجاته هنا منتجات عادية (حتى 40 دائرة مع الباقي).
 /// ومن 1.0.15 صورة يختارها المالك برابط أو قسم: الصورة وتحتها زر «زيارة» فقط (stories.items بالترتيب، وبدونها products).
 class ProductStories extends StatefulWidget {
   const ProductStories({super.key, required this.items, this.seconds = 6});
@@ -666,7 +667,7 @@ class _StoryViewerState extends State<StoryViewer> with SingleTickerProviderStat
           builder: (_, _) => Row(
             children: [
               for (var k = 0; k < widget.items.length; k++) ...[
-                if (k > 0) const SizedBox(width: 4),
+                if (k > 0) SizedBox(width: widget.items.length > 20 ? 2 : 4), // منتجات الأقسام: حتى 40 خط
                 Expanded(
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(2),
