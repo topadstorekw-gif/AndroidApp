@@ -5,6 +5,7 @@ import '../core/i18n.dart';
 import '../core/models.dart';
 import 'common.dart';
 import 'product_card.dart';
+import 'card_colors.dart';
 
 /// صفحة فارغة (السلة / المفضلة) وتحت رسالتها «الأكثر مبيعاً» يضيف منها العميل مباشرة (0.11.56).
 /// المنتجات من `GET recommend` (الأكثر مبيعاً في المتجر، نفس «قد يعجبك أيضاً» في سلة الموقع)،
@@ -55,12 +56,7 @@ class _EmptyWithBestSellersState extends State<EmptyWithBestSellers> {
         SliverPadding(
           padding: EdgeInsets.fromLTRB(10, 6, 10, 16 + MediaQuery.paddingOf(context).bottom),
           sliver: SliverGrid(
-            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: productColumns(w),
-              mainAxisSpacing: 10,
-              crossAxisSpacing: 10,
-              childAspectRatio: 0.66,
-            ),
+            gridDelegate: CardGrid(columns: productColumns(w), products: items),
             delegate: SliverChildBuilderDelegate((_, i) => ProductCard(product: items[i]), childCount: items.length),
           ),
         ),

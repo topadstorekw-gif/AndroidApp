@@ -10,6 +10,7 @@ import '../core/i18n.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
 import '../screens/product_screen.dart';
+import 'card_colors.dart';
 import 'card_designs.dart';
 import 'cart_popup.dart';
 import 'common.dart';
@@ -20,16 +21,25 @@ import 'product_styles.dart' show psWidth;
 /// بطاقة منتج: الصورة، الاسم، السعر، وزر الإضافة للسلة.
 /// الشكل يختاره المالك من لوحة التحكم (`CardDesigns.style`): 0 = التصميم الأساسي B، و1–12 في card_designs.dart.
 /// كل الأشكال: تصغر قليلاً عند الضغط، وصورتها تنتقل لصفحة المنتج (Hero)، وشارة «جديد»/«آخر القطع».
-class ProductCard extends StatefulWidget {
+class ProductCard extends StatelessWidget {
   const ProductCard({super.key, required this.product});
 
   final Product product;
 
   @override
-  State<ProductCard> createState() => _ProductCardState();
+  Widget build(BuildContext context) => ColorPick(product: product, builder: (_, p) => _Card(p));
 }
 
-class _ProductCardState extends State<ProductCard> {
+class _Card extends StatefulWidget {
+  const _Card(this.product);
+
+  final Product product;
+
+  @override
+  State<_Card> createState() => _CardState();
+}
+
+class _CardState extends State<_Card> {
   final _tag = Object();
   final _photos = PressPreload();
   bool _down = false;
@@ -153,10 +163,11 @@ class _ProductCardState extends State<ProductCard> {
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(3, 8, 3, 0),
+                padding: const EdgeInsets.symmetric(horizontal: 3),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    CardColors(p),
                     SizedBox(
                       height: 34,
                       child: Text(
@@ -189,9 +200,12 @@ class _ProductCardState extends State<ProductCard> {
 
 /// سعر البطاقة: الرقم كبير والعملة صغيرة، والسعر القديم مشطوب تحته
 class _CardPrice extends StatelessWidget {
-  const _CardPrice({required this.product});
+  const _CardPrice({required this.product, this.reserve = false});
 
   final Product product;
+
+  /// مكان السعر القديم محجوز إذا الخصم على لون ثاني من المنتج (صف القائمة: ارتفاعه من محتواه)
+  final bool reserve;
 
   @override
   Widget build(BuildContext context) {
@@ -219,9 +233,9 @@ class _CardPrice extends StatelessWidget {
             ),
           ),
         ),
-        if (p.onSale)
+        if (p.onSale || reserve && p.everOnSale)
           Text(
-            kwd(p.old!),
+            p.onSale ? kwd(p.old!) : '',
             style: TextStyle(fontSize: 11, color: AppColors.muted, decoration: TextDecoration.lineThrough, height: 1.3),
           ),
       ],
@@ -403,16 +417,25 @@ class _AddButtonState extends State<_AddButton> with SingleTickerProviderStateMi
 }
 
 /// عرض «قائمة» في صفحات الأقسام (0.11.56): صف لكل منتج — الصورة جهة البداية، والاسم أطول (3 أسطر) والعلامة والسعر وزر السلة بجانبها
-class ProductRow extends StatefulWidget {
+class ProductRow extends StatelessWidget {
   const ProductRow({super.key, required this.product});
 
   final Product product;
 
   @override
-  State<ProductRow> createState() => _ProductRowState();
+  Widget build(BuildContext context) => ColorPick(product: product, builder: (_, p) => _Row(p));
 }
 
-class _ProductRowState extends State<ProductRow> {
+class _Row extends StatefulWidget {
+  const _Row(this.product);
+
+  final Product product;
+
+  @override
+  State<_Row> createState() => _RowState();
+}
+
+class _RowState extends State<_Row> {
   final _tag = Object();
   final _photos = PressPreload();
   bool _down = false;
@@ -551,13 +574,14 @@ class _ProductRowState extends State<ProductRow> {
                                       ),
                                     ),
                                   ),
+                                CardColors(p, gap: 0),
                               ],
                             ),
                             const SizedBox(height: 6),
                             Row(
                               crossAxisAlignment: CrossAxisAlignment.end,
                               children: [
-                                Expanded(child: _CardPrice(product: p)),
+                                Expanded(child: _CardPrice(product: p, reserve: true)),
                                 if (p.canBuy)
                                   _AddButton(product: p)
                                 else
@@ -627,12 +651,7 @@ class ProductGrid extends StatelessWidget {
       shrinkWrap: shrink,
       physics: shrink ? const NeverScrollableScrollPhysics() : null,
       padding: const EdgeInsets.all(10),
-      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: cols,
-        mainAxisSpacing: 10,
-        crossAxisSpacing: 10,
-        childAspectRatio: 0.66,
-      ),
+      gridDelegate: CardGrid(columns: cols, products: products),
       itemCount: products.length,
       itemBuilder: (_, i) => ProductCard(product: products[i]),
     );
@@ -652,8 +671,9 @@ class ProductStrip extends StatelessWidget {
 
   /// 250 للبطاقة بعرض 152، ويزيد بقدر زيادة العرض: الزيادة كلها لصورة المنتج.
   /// والشكل 2 أطول 8: مسافات السعر المتساوية لا تأخذ من الصورة
-  static double rowHeight(double available) =>
-      250 + cardWidth(available) - 152 + (CardDesigns.style.value == 2 ? 8 : 0);
+  /// و[colors]: فيه منتج له ألوان، فصف الألوان تحت الصورة لا يصغّرها
+  static double rowHeight(double available, {bool colors = false}) =>
+      250 + cardWidth(available) - 152 + (CardDesigns.style.value == 2 ? 8 : 0) + (colors ? CardColors.extra : 0);
 
   @override
   Widget build(BuildContext context) =>
@@ -663,7 +683,7 @@ class ProductStrip extends StatelessWidget {
     builder: (context, c) {
       final card = cardWidth(c.maxWidth);
       return SizedBox(
-        height: rowHeight(c.maxWidth),
+        height: rowHeight(c.maxWidth, colors: products.any((p) => p.hasColors)),
         // تمرير مضبوط: يقف على بداية بطاقة، والسحب السريع يكمل بنعومة عدة بطاقات.
         // عرض ثابت لكل بطاقة (البطاقة + المسافة) حتى يعرف الصف طوله من البداية ويقف التمرير على البطاقات بدقة
         child: ListView.builder(

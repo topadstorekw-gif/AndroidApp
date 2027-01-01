@@ -19,6 +19,7 @@ import '../widgets/search_suggest.dart';
 import '../widgets/voice_search.dart';
 import 'listing_screen.dart';
 import 'product_screen.dart';
+import '../widgets/card_colors.dart';
 
 void openSearch(BuildContext context, {String? query}) =>
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => SearchScreen(query: query)));
@@ -361,12 +362,7 @@ class _SearchScreenState extends State<SearchScreen> {
           SliverPadding(
             padding: EdgeInsets.fromLTRB(10, 10, 10, 10 + MediaQuery.paddingOf(context).bottom),
             sliver: SliverGrid(
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: productColumns(MediaQuery.sizeOf(context).width),
-                mainAxisSpacing: 10,
-                crossAxisSpacing: 10,
-                childAspectRatio: 0.66,
-              ),
+              gridDelegate: CardGrid(columns: productColumns(MediaQuery.sizeOf(context).width), products: shown),
               delegate: SliverChildBuilderDelegate((_, i) => ProductCard(product: shown[i]), childCount: shown.length),
             ),
           ),

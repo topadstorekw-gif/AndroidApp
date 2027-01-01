@@ -78,7 +78,7 @@ class Library extends ChangeNotifier {
       final old = _favorites[i];
       if (!asked.contains(old.id)) continue;
       // المتجر رد وما ذكره = ما عاد يُباع: يبقى في القائمة «نفدت الكمية»
-      final p = now[old.id] ?? _with(old, {'stock': 0, 'preorder': false, 'options': false});
+      final p = now[old.id] ?? _with(old, {'stock': 0, 'preorder': false, 'options': false, 'colors': null});
       if (jsonEncode(p.toJson()) == jsonEncode(old.toJson())) continue;
       _favorites[i] = p;
       changed = true;
@@ -111,6 +111,10 @@ class Library extends ChangeNotifier {
         if (p.brand.isEmpty) 'brand': old.brand,
         if (p.images.isEmpty && p.image == old.image) 'images': old.images,
         if (p.created.isEmpty) 'created': old.created,
+        if (!p.hasColors && old.hasColors && p.options) ...{
+          'colors': old.colors.map((c) => c.toJson()).toList(),
+          'color': old.color,
+        },
       });
       _save(_favKey, _favorites);
     }

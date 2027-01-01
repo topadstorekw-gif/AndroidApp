@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/models.dart';
 import '../core/theme.dart';
+import 'card_colors.dart';
 import 'favorite_button.dart';
 import 'product_styles.dart';
 
@@ -36,7 +37,7 @@ Widget _top(BuildContext context, Product p, int i) => PsCard(
       ),
       const SizedBox(height: 7),
       PsPhoto(p, radius: 8),
-      const SizedBox(height: 7),
+      Padding(padding: const EdgeInsets.symmetric(horizontal: 2), child: CardColors(p, gap: 7)),
       Padding(padding: const EdgeInsets.symmetric(horizontal: 2), child: PsPrices(p)),
       const Spacer(),
       PsAdd(p),
@@ -54,7 +55,7 @@ Widget _price(BuildContext context, Product p, int i) {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         PsPhoto(p, radius: 8),
-        const SizedBox(height: 6),
+        CardColors(p, gap: 6),
         // ارتفاع ثابت حتى لو صغر السعر الطويل، فتبقى الأسماء على سطر واحد
         ConstrainedBox(
           constraints: BoxConstraints(minHeight: MediaQuery.textScalerOf(context).scale(size) * 1.25),
@@ -112,6 +113,7 @@ Widget _overlay(BuildContext context, Product p, int i) {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    CardColors(p, gap: 0, night: true),
                     PsName(p, color: Colors.white, weight: FontWeight.w700, reserve: false),
                     const SizedBox(height: 2),
                     // بارتفاع الزر على الأقل حتى لا يغطي الاسم
@@ -210,10 +212,11 @@ Widget _sticker(BuildContext context, Product p, int i) {
         ),
         Expanded(
           child: Padding(
-            padding: const EdgeInsets.all(9),
+            padding: const EdgeInsets.fromLTRB(9, 0, 9, 9),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                CardColors(p, gap: 9),
                 PsName(p),
                 const SizedBox(height: 3),
                 PsPrices(p, off: false, stock: false),
@@ -242,7 +245,7 @@ Widget _pastel(BuildContext context, Product p, int i) {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         PsPhoto(p, radius: 13, tint: null),
-        const SizedBox(height: 9),
+        Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: CardColors(p, gap: 9)),
         Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: PsName(p)),
         const SizedBox(height: 3),
         Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: PsPrices(p)),
@@ -272,7 +275,7 @@ Widget _line(BuildContext context, Product p, int i) => DecoratedBox(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         PsPhoto(p, radius: 8, tint: null),
-        const SizedBox(height: 8),
+        CardColors(p),
         PsName(p),
         const SizedBox(height: 3),
         PsPrices(p),

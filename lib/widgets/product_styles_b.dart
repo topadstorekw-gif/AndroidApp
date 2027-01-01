@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/models.dart';
 import '../core/theme.dart';
+import 'card_colors.dart';
 import 'card_designs.dart';
 import 'product_styles.dart';
 
@@ -67,7 +68,7 @@ Widget _circle(BuildContext context, Product p, int i) => PsCard(
           ],
         ),
       ),
-      const SizedBox(height: 10),
+      CardColors(p, gap: 10),
       PsName(p, center: true),
       const SizedBox(height: 3),
       PsPrices(p, off: false, center: true),
@@ -96,10 +97,10 @@ Widget _band(BuildContext context, Product p, int i) => PsCard(
       PsPhoto(p, radius: 0, pad: 8),
       Expanded(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(10, 9, 10, 8),
+          padding: const EdgeInsets.fromLTRB(10, 0, 10, 8),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
-            children: [PsName(p), const SizedBox(height: 2), PsOld(p, off: true), PsStock(p)],
+            children: [CardColors(p, gap: 9), PsName(p), const SizedBox(height: 2), PsOld(p, off: true), PsStock(p)],
           ),
         ),
       ),
@@ -189,10 +190,11 @@ Widget _shelf(BuildContext context, Product p, int i) => PsCard(
       ),
       Expanded(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(7, 3, 7, 0),
+          padding: const EdgeInsets.symmetric(horizontal: 7),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              CardColors(p, gap: 3),
               PsName(p, center: true),
               const SizedBox(height: 3),
               PsPrices(p, center: true),
@@ -235,7 +237,7 @@ Widget _polaroid(BuildContext context, Product p, int i) => Transform.rotate(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         PsPhoto(p, radius: 0, tint: const Color(0x0F0F1111)),
-        const SizedBox(height: 9),
+        CardColors(p, gap: 9),
         PsName(p, weight: FontWeight.w700, center: true),
         const SizedBox(height: 3),
         PsPrices(p, center: true),
@@ -280,10 +282,10 @@ Widget _ovbtn(BuildContext context, Product p, int i) {
           ),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(10, 9, 10, 10),
+          padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [PsName(p), const SizedBox(height: 3), PsPrices(p)],
+            children: [CardColors(p, gap: 9), PsName(p), const SizedBox(height: 3), PsPrices(p)],
           ),
         ),
       ],
@@ -300,7 +302,7 @@ Widget _orange(BuildContext context, Product p, int i) => PsCard(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       PsPhoto(p, radius: 6, tint: null),
-      const SizedBox(height: 8),
+      CardColors(p),
       PsName(p),
       const SizedBox(height: 3),
       PsPrices(p, color: AppColors.dark ? const Color(0xFFF0934C) : const Color(0xFFC45500)),
@@ -376,10 +378,11 @@ Widget _navy(BuildContext context, Product p, int i) {
         PsPhoto(p, radius: wide ? 16 : 13),
         Expanded(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(3, 9, 3, 1),
+            padding: const EdgeInsets.fromLTRB(3, 0, 3, 1),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                CardColors(p, gap: 9),
                 PsName(p),
                 const SizedBox(height: 3),
                 PsPrices(p),

@@ -12,6 +12,7 @@ import '../core/theme.dart';
 import '../core/touch_feel.dart';
 import '../screens/product_screen.dart';
 import 'cart_popup.dart';
+import 'card_colors.dart';
 import 'common.dart';
 import 'favorite_button.dart';
 import 'fly_to_cart.dart';
@@ -336,7 +337,7 @@ class CardImage extends StatelessWidget {
                   border: border,
                 ),
                 clipBehavior: Clip.antiAlias,
-                child: CardGallery(p, pad: pad, decode: decode, badges: badges, key: ValueKey(p.id)),
+                child: CardGallery(p, pad: pad, decode: decode, badges: badges, key: ValueKey((p.id, p.color))),
               )
             : _single(context),
       );
@@ -472,7 +473,7 @@ class _D1 extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(height: 8),
+            Padding(padding: const EdgeInsets.symmetric(horizontal: 3), child: CardColors(p)),
             Padding(padding: const EdgeInsets.symmetric(horizontal: 3), child: _name(p, size: 13)),
             const SizedBox(height: 4),
             Row(
@@ -544,7 +545,7 @@ class _D2 extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(height: 7),
+            CardColors(p, gap: 7),
             _name(p, size: 13, h: 36), // حجم الاسم مثل باقي الأشكال (PsName)
             // السعر بمنتصف المسافة بين الاسم والزر، بخصم أو بدونه؛ وارتفاعه ثابت حتى تتساوى صور الصف
             SizedBox(
@@ -651,7 +652,7 @@ class _D3 extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(height: 9),
+            CardColors(p, gap: 9),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -746,7 +747,7 @@ class _D4 extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(height: 8),
+            CardColors(p),
             _name(p, size: 12.5),
             const SizedBox(height: 4),
             Row(
@@ -834,7 +835,7 @@ class _D5 extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(height: 8),
+        Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: CardColors(p)),
         Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: _name(p, size: 13)),
         const SizedBox(height: 2),
         Padding(
@@ -889,7 +890,7 @@ class _D6 extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(height: 6),
+            CardColors(p, gap: 6),
             Text(
               p.brand.toUpperCase(),
               maxLines: 1,
@@ -988,7 +989,13 @@ class _D7 extends StatelessWidget {
       onTap: () => _open(context, p),
       child: Stack(
         children: [
-          Positioned(top: 6, left: 6, right: 6, bottom: 64, child: _pic(p, radius: 16, pad: 10)),
+          Positioned(
+            top: 6,
+            left: 6,
+            right: 6,
+            bottom: 64 + (p.hasColors ? CardColors.height - 7 : 0), // اللوحة أطول بصف الألوان
+            child: _pic(p, radius: 16, pad: 10),
+          ),
           if (p.onSale)
             PositionedDirectional(
               top: 12,
@@ -1001,7 +1008,7 @@ class _D7 extends StatelessWidget {
             right: 6,
             bottom: 6,
             child: Container(
-              padding: const EdgeInsets.fromLTRB(9, 7, 9, 7),
+              padding: const EdgeInsets.fromLTRB(9, 0, 9, 7),
               decoration: BoxDecoration(
                 color: AppColors.card,
                 borderRadius: BorderRadius.circular(16),
@@ -1011,6 +1018,7 @@ class _D7 extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  CardColors(p, gap: 7),
                   _name(p, size: 12.5, w: FontWeight.w700, h: 33),
                   const SizedBox(height: 3),
                   Row(
@@ -1095,7 +1103,7 @@ class _D8 extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(height: 6),
+              CardColors(p, gap: 6),
               SizedBox(
                 height: 32,
                 child: Text(
@@ -1182,7 +1190,7 @@ class _D9 extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(height: 8),
+            Padding(padding: const EdgeInsets.symmetric(horizontal: 3), child: CardColors(p)),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 3),
               child: _name(p, size: 12.5, w: FontWeight.w700),
@@ -1258,7 +1266,8 @@ class _D10 extends StatelessWidget {
               ],
             ),
           ),
-          Padding(padding: const EdgeInsets.fromLTRB(10, 6, 10, 6), child: _name(p, size: 12.5, h: 34)),
+          Padding(padding: const EdgeInsets.symmetric(horizontal: 10), child: CardColors(p, gap: 6)),
+          Padding(padding: const EdgeInsets.fromLTRB(10, 0, 10, 6), child: _name(p, size: 12.5, h: 34)),
           Container(
             height: 44,
             padding: const EdgeInsetsDirectional.only(start: 10, end: 6),
@@ -1345,26 +1354,34 @@ class _D11 extends StatelessWidget {
         children: [
           Expanded(
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(8, 8, 8, 10),
-              child: Stack(
+              padding: EdgeInsets.fromLTRB(8, 8, 8, p.hasColors ? 2 : 10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Positioned.fill(child: _pic(p, radius: 10, pad: 8)),
-                  if (p.onSale)
-                    PositionedDirectional(
-                      top: 6,
-                      start: 6,
-                      child: UnderNew(
-                        p,
-                        dy: 2,
-                        child: _pill(
-                          tr('وفّر {0}', [kwd(p.old! - p.price)]),
-                          AppColors.dark ? const Color(0xFF134E3F) : const Color(0xFFDDF5EA),
-                          fg: AppColors.dark ? const Color(0xFF6EE7B7) : const Color(0xFF067D62),
-                          size: 10,
-                        ),
-                      ),
+                  Expanded(
+                    child: Stack(
+                      children: [
+                        Positioned.fill(child: _pic(p, radius: 10, pad: 8)),
+                        if (p.onSale)
+                          PositionedDirectional(
+                            top: 6,
+                            start: 6,
+                            child: UnderNew(
+                              p,
+                              dy: 2,
+                              child: _pill(
+                                tr('وفّر {0}', [kwd(p.old! - p.price)]),
+                                AppColors.dark ? const Color(0xFF134E3F) : const Color(0xFFDDF5EA),
+                                fg: AppColors.dark ? const Color(0xFF6EE7B7) : const Color(0xFF067D62),
+                                size: 10,
+                              ),
+                            ),
+                          ),
+                        PositionedDirectional(top: 0, end: 0, child: FavoriteButton(product: p, size: 28)),
+                      ],
                     ),
-                  PositionedDirectional(top: 0, end: 0, child: FavoriteButton(product: p, size: 28)),
+                  ),
+                  Padding(padding: const EdgeInsets.symmetric(horizontal: 3), child: CardColors(p, gap: 0)),
                 ],
               ),
             ),
@@ -1483,7 +1500,7 @@ class _D12 extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(height: 7),
+            Padding(padding: const EdgeInsets.symmetric(horizontal: 3), child: CardColors(p, gap: 7)),
             SizedBox(
               height: 32,
               child: Text(

@@ -11,6 +11,7 @@ import '../widgets/device_picker.dart';
 import '../widgets/filter_sheet.dart';
 import '../widgets/listing_toolbar.dart';
 import '../widgets/product_card.dart';
+import '../widgets/card_colors.dart';
 
 /// collection = «عرض المزيد» في بطاقة الأقسام بالرئيسية (/h/{section}/{card})، والـ slug = "section/card"
 enum ListingKind { category, brand, deals, collection }
@@ -300,12 +301,7 @@ class _ListingScreenState extends State<ListingScreen> {
           SliverPadding(
             padding: EdgeInsets.fromLTRB(10, 10, 10, bottom),
             sliver: SliverGrid(
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: productColumns(MediaQuery.sizeOf(context).width),
-                mainAxisSpacing: 10,
-                crossAxisSpacing: 10,
-                childAspectRatio: 0.66,
-              ),
+              gridDelegate: CardGrid(columns: productColumns(MediaQuery.sizeOf(context).width), products: products),
               delegate: SliverChildBuilderDelegate(
                 (_, i) => ProductCard(product: products[i]),
                 childCount: products.length,

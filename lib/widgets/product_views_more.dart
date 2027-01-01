@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/models.dart';
 import '../core/theme.dart';
+import 'card_colors.dart';
 import 'card_designs.dart';
 import 'common.dart';
 import 'favorite_button.dart';
@@ -71,7 +72,7 @@ class _Note extends StatelessWidget {
   final Color? low;
   final Color? out;
 
-  static bool has(Product p) => p.onSale || PsStock.has(p);
+  static bool has(Product p) => p.everOnSale || PsStock.has(p);
 
   @override
   Widget build(BuildContext context) => PsStock.has(p)
@@ -98,7 +99,7 @@ Widget _strip({
     itemCount: products.length,
     itemBuilder: (_, i) => Padding(
       padding: EdgeInsetsDirectional.only(end: gap),
-      child: build(products[i]),
+      child: ColorPick(product: products[i], decode: NetImage.full, builder: (_, p) => build(p)),
     ),
   ),
 );
@@ -129,7 +130,7 @@ class CirclesView extends StatelessWidget {
         return Padding(
           padding: const EdgeInsets.only(top: 10),
           child: _strip(
-            height: card + 8 + text + 6,
+            height: card + 8 + text + 6 + CardColors.extraOf(products),
             card: card,
             gap: gap,
             side: _side,
@@ -218,7 +219,7 @@ class _Circle extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(height: 8),
+          CardColors(p, inset: 0), // بطاقة بلا حشوة: الحلقة لا تنقص
           PsName(p, size: name, center: true),
           PsPrice(p, size: price, center: true, color: dark ? const Color(0xFFFF8A65) : const Color(0xFFB12704)),
           _Note(p, size: 11, center: true),
@@ -257,13 +258,18 @@ class BentoView extends StatelessWidget {
     },
   );
 
-  _Tile _tile(int i, _Shape shape) => _Tile(products[i], i % 6, shape);
+  Widget _tile(int i, _Shape shape) => ColorPick(
+    key: ValueKey(products[i].id),
+    product: products[i],
+    decode: NetImage.full,
+    builder: (_, p) => _Tile(p, i % 6, shape),
+  );
 
   /// ست بطاقات تبدأ من [i]؛ والناقص منها يملأ مكانه بدون فراغات
   List<Widget> _six(int i, int n, bool phone, double gap, double row, double big) {
     final space = SizedBox(width: gap, height: gap);
-    Widget line(List<_Tile> tiles, double height) => SizedBox(
-      height: height,
+    Widget line(List<Widget> tiles, double height) => SizedBox(
+      height: height + CardColors.extraOf([for (final t in tiles) (t as ColorPick).product]),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -306,7 +312,13 @@ class BentoView extends StatelessWidget {
     }
     return [
       SizedBox(
-        height: big,
+        // بجانبه سطران، وكل سطر فيه ألوان أطول بقدرها
+        height:
+            big +
+            (pair == null
+                ? CardColors.extraOf(products.skip(i).take(2))
+                : CardColors.extraOf([products[i + 1]]) +
+                      CardColors.extraOf(products.skip(i + 2).take(math.min(2, n - 2)))),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -435,9 +447,10 @@ class _Tile extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(height: 8),
+            CardColors(p),
             Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
+              // الاسم تحت الألوان مباشرة
+              crossAxisAlignment: p.hasColors ? CrossAxisAlignment.start : CrossAxisAlignment.end,
               children: [
                 Expanded(
                   child: Column(
@@ -464,7 +477,7 @@ class _Tile extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(height: 5),
+            CardColors(p, gap: 5),
             _name(13, 2),
             note,
           ],
@@ -487,7 +500,14 @@ class _Tile extends StatelessWidget {
                 children: [
                   Align(alignment: AlignmentDirectional.topEnd, child: price),
                   Expanded(
-                    child: Align(alignment: AlignmentDirectional.centerStart, child: _name(14, 3)),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Flexible(child: _name(14, 3)),
+                        CardColors(p, gap: 0),
+                      ],
+                    ),
                   ),
                   Row(
                     children: [
@@ -531,7 +551,7 @@ class BandView extends StatelessWidget {
         return Padding(
           padding: const EdgeInsets.only(top: 10),
           child: _strip(
-            height: card * 4 / 3 + 8 + text + 4,
+            height: card * 4 / 3 + 8 + text + 4 + CardColors.extraOf(products),
             card: card,
             gap: phone ? 12 : 16,
             side: _side,
@@ -602,7 +622,7 @@ class _BandCard extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(height: 8),
+        Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: CardColors(p, night: true)),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 4),
           child: Column(

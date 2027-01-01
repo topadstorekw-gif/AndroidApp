@@ -9,6 +9,7 @@ import '../core/i18n.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
 import '../screens/product_screen.dart';
+import 'card_colors.dart';
 import 'card_designs.dart';
 import 'common.dart';
 import 'favorite_button.dart';
@@ -240,11 +241,14 @@ class _Price extends StatelessWidget {
   }
 }
 
-Widget _old(Product p, double size) => Text(
-  kwd(p.old!),
-  maxLines: 1,
-  style: TextStyle(fontSize: size, color: AppColors.muted, decoration: TextDecoration.lineThrough, height: 1.3),
-);
+/// السعر القديم؛ ومكانه محجوز إذا كان الخصم على لون ثاني من المنتج، فلا تتحرك البطاقة عند اختياره
+Widget _old(Product p, double size) => !p.everOnSale
+    ? const SizedBox.shrink()
+    : Text(
+        p.onSale ? kwd(p.old!) : '',
+        maxLines: 1,
+        style: TextStyle(fontSize: size, color: AppColors.muted, decoration: TextDecoration.lineThrough, height: 1.3),
+      );
 
 /// زر الإضافة الكبير، وحالاته مثل بطاقة الموقع: «احجز الآن» و«غير متوفر»
 class _BuyButton extends StatelessWidget {
@@ -287,17 +291,17 @@ class _Featured extends StatelessWidget {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _FeaturedCard(products.first, image: w * 0.72),
+              _first(image: w * 0.72),
               if (n > 0) ...[const SizedBox(height: _gap), ..._rows(rest, 2, (w - _gap) / 2 / 0.66, phone: true)],
             ],
           );
         }
-        if (n == 0) return _FeaturedCard(products.first, image: 300, side: true);
+        if (n == 0) return _first(image: 300, side: true);
         // عرض متوسط (جوال بالعرض، تابلت صغير) مع 5 أو 6 بطاقات: الكبير فوقها، لأنه بجانبها يصير عموداً ضيقاً وطويلاً
         if (w < 740 && n > 4) {
           return Column(
             children: [
-              _FeaturedCard(products.first, image: 240, side: true),
+              _first(image: 240, side: true),
               const SizedBox(height: _gap),
               ..._rows(rest, 3, (w - _gap * 2) / 3 / 0.66),
             ],
@@ -307,20 +311,31 @@ class _Featured extends StatelessWidget {
         final cols = n <= 2 ? n : (n <= 4 ? 2 : 3);
         final lines = (n / cols).ceil();
         final unit = (w - _gap * cols) / (1.6 + cols);
-        final h = (unit / 0.66 * lines + _gap * (lines - 1)).clamp(400.0, lines == 1 ? 460.0 : 230.0 * lines + 180);
+        final cells = (unit / 0.66 * lines + _gap * (lines - 1)).clamp(400.0, lines == 1 ? 460.0 : 230.0 * lines + 180);
+        final list = _rows(rest, cols, (cells - _gap * (lines - 1)) / lines);
+        // الصف الذي فيه ألوان أطول بقدرها
+        final h =
+            cells +
+            [for (var i = 0; i < n; i += cols) CardColors.extraOf(rest.skip(i).take(cols))].fold(0.0, (a, b) => a + b);
         return SizedBox(
           height: h,
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              SizedBox(width: unit * 1.6, child: _FeaturedCard(products.first)),
+              SizedBox(width: unit * 1.6, child: _first()),
               const SizedBox(width: _gap),
-              Expanded(child: Column(children: _rows(rest, cols, (h - _gap * (lines - 1)) / lines))),
+              Expanded(child: Column(children: list)),
             ],
           ),
         );
       },
     ),
+  );
+
+  Widget _first({double? image, bool side = false}) => ColorPick(
+    product: products.first,
+    decode: NetImage.full,
+    builder: (_, p) => _FeaturedCard(p, image: image, side: side),
   );
 
   /// صفوف البطاقات: الصف الأخير الناقص يملأ العرض بدل فراغ (وبطاقة لوحدها في الجوال تصير صفاً عريضاً)
@@ -331,7 +346,7 @@ class _Featured extends StatelessWidget {
         _cards(ProductRow(product: list[i]))
       else
         SizedBox(
-          height: height,
+          height: height + CardColors.extraOf(list.skip(i).take(cols)),
           child: Row(
             children: [
               for (var k = i; k < math.min(i + cols, list.length); k++) ...[
@@ -375,9 +390,9 @@ class _FeaturedCard extends StatelessWidget {
             color: AppColors.text,
           ),
         ),
-        const SizedBox(height: 6),
+        side ? CardColors(p, gap: 6) : const SizedBox(height: 6),
         _Price(p, side ? 32 : 26),
-        if (p.onSale) _old(p, 13),
+        _old(p, 13),
         const SizedBox(height: 10),
         _BuyButton(p),
       ],
@@ -410,7 +425,7 @@ class _FeaturedCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (image == null) Expanded(child: photo) else SizedBox(height: image, child: photo),
-                  const SizedBox(height: 10),
+                  Padding(padding: const EdgeInsets.symmetric(horizontal: 3), child: CardColors(p, gap: 10)),
                   Padding(padding: const EdgeInsets.symmetric(horizontal: 3), child: info),
                 ],
               ),
@@ -442,7 +457,9 @@ class _Ranked extends StatelessWidget {
                   for (var k = i; k < i + cols; k++) ...[
                     if (k > i) const SizedBox(width: 24),
                     Expanded(
-                      child: k < products.length ? _RankedRow(products[k], k + 1, numW) : const SizedBox.shrink(),
+                      child: k < products.length
+                          ? ColorPick(product: products[k], builder: (_, p) => _RankedRow(p, k + 1, numW))
+                          : const SizedBox.shrink(),
                     ),
                   ],
                 ],
@@ -515,24 +532,9 @@ class _RankedRow extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, height: 1.35, color: AppColors.text),
                 ),
-                const SizedBox(height: 3),
+                CardColors(p, gap: 3),
                 _Price(p, 18),
-                if (p.onSale)
-                  Wrap(
-                    spacing: 6,
-                    children: [
-                      _old(p, 11.5),
-                      Text(
-                        tr('خصم {0}%', ['${p.discountPercent}']),
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.sale,
-                          height: 1.3,
-                        ),
-                      ),
-                    ],
-                  ),
+                if (p.everOnSale) _sale(p),
                 if (p.isPreorder)
                   Text(
                     tr('حجز مسبق'),
@@ -547,6 +549,28 @@ class _RankedRow extends StatelessWidget {
           _PlusButton(p),
         ],
       ),
+    ),
+  );
+}
+
+/// السعر القديم والنسبة؛ ومكانهما محجوز إذا كان الخصم على لون ثاني من المنتج
+Widget _sale(Product p) {
+  final on = p.onSale;
+  if (!on) p = p.tint(p.colors.firstWhere((c) => c.onSale));
+  return Visibility(
+    visible: on,
+    maintainState: true,
+    maintainAnimation: true,
+    maintainSize: true,
+    child: Wrap(
+      spacing: 6,
+      children: [
+        _old(p, 11.5),
+        Text(
+          tr('خصم {0}%', ['${p.discountPercent}']),
+          style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: AppColors.sale, height: 1.3),
+        ),
+      ],
     ),
   );
 }
@@ -711,7 +735,12 @@ class _SpotState extends State<_Spot> {
                 },
                 itemBuilder: (_, i) => Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 12),
-                  child: _SpotSlide(items[i], wide: wide, key: ValueKey(items[i].id)),
+                  child: ColorPick(
+                    key: ValueKey(items[i].id),
+                    product: items[i],
+                    decode: NetImage.full,
+                    builder: (_, p) => _SpotSlide(p, wide: wide),
+                  ),
                 ),
               ),
             ),
@@ -824,7 +853,7 @@ class _SpotState extends State<_Spot> {
 }
 
 class _SpotSlide extends StatelessWidget {
-  const _SpotSlide(this.p, {super.key, required this.wide});
+  const _SpotSlide(this.p, {required this.wide});
 
   final Product p;
   final bool wide;
@@ -841,7 +870,8 @@ class _SpotSlide extends StatelessWidget {
         s.scale(_nameSize(wide)) * 1.35 * (wide ? 3 : 2) +
         8 +
         s.scale(_priceSize(wide)) * 1.15 +
-        (items.any((p) => p.onSale) ? s.scale(14) * 1.3 : 0) +
+        (items.any((p) => p.everOnSale) ? s.scale(14) * 1.3 : 0) +
+        CardColors.extraOf(items) +
         14 +
         46 +
         6; // فرق التقريب
@@ -864,9 +894,9 @@ class _SpotSlide extends StatelessWidget {
           overflow: TextOverflow.ellipsis,
           style: TextStyle(fontSize: _nameSize(wide), fontWeight: FontWeight.w800, height: 1.35, color: AppColors.text),
         ),
-        const SizedBox(height: 8),
+        wide ? CardColors(p) : const SizedBox(height: 8),
         _Price(p, _priceSize(wide)),
-        if (p.onSale) _old(p, 14),
+        _old(p, 14),
         const SizedBox(height: 14),
         ConstrainedBox(
           constraints: BoxConstraints(maxWidth: wide ? 280 : double.infinity),
@@ -892,7 +922,7 @@ class _SpotSlide extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Expanded(child: _BigPhoto(p)),
-                  const SizedBox(height: 12),
+                  CardColors(p, gap: 12),
                   info,
                 ],
               ),

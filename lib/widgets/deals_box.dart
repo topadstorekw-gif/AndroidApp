@@ -8,6 +8,7 @@ import '../core/models.dart';
 import '../core/theme.dart';
 import '../core/touch_feel.dart';
 import '../screens/product_screen.dart';
+import 'card_colors.dart';
 import 'card_designs.dart';
 import 'common.dart';
 import 'product_card.dart';
@@ -90,7 +91,7 @@ class DealsBox extends StatelessWidget {
                 ),
               ),
               SizedBox(
-                height: cardW + 96,
+                height: cardW + 96 + CardColors.extraOf(products),
                 child: ListView.builder(
                   key: ValueKey(section['id']), // تغيّر ترتيب الأقسام: مكان التمرير ما ينتقل لبوكس ثاني
                   scrollDirection: Axis.horizontal,
@@ -100,7 +101,12 @@ class DealsBox extends StatelessWidget {
                   itemCount: products.length,
                   itemBuilder: (context, i) => Padding(
                     padding: const EdgeInsetsDirectional.only(end: 8),
-                    child: CalmTap(child: _DealCard(product: products[i])),
+                    child: CalmTap(
+                      child: ColorPick(
+                        product: products[i],
+                        builder: (_, p) => _DealCard(product: p),
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -150,7 +156,7 @@ class _DealCard extends StatelessWidget {
                   ),
                 ),
               ),
-              const SizedBox(height: 6),
+              CardColors(p, gap: 6),
               Text(
                 p.name,
                 maxLines: 1,

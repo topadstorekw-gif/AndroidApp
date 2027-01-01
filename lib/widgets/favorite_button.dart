@@ -34,7 +34,7 @@ class FavoriteButton extends StatelessWidget {
           child: InkWell(
             customBorder: const CircleBorder(),
             onTap: () {
-              final added = context.read<Library>().toggleFavorite(product);
+              final added = context.read<Library>().toggleFavorite(product.base ?? product);
               toast(context, added ? tr('أُضيف إلى المفضلة ❤️') : tr('أُزيل من المفضلة'));
             },
             child: AnimatedSwitcher(

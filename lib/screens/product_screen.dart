@@ -222,8 +222,8 @@ class _ProductScreenState extends State<ProductScreen> with SingleTickerProvider
       final d = await Api.instance.get('products/${Uri.encodeComponent(widget.slug)}');
       var p = ProductDetail.fromJson(Map<String, dynamic>.from(d['product'] as Map));
       if (!mounted) return;
-      // سحب الصفحة للتحديث: يبقى الخيار الذي اختاره العميل
-      final chosen = _p?.options?.current.id;
+      // سحب الصفحة للتحديث: يبقى الخيار الذي اختاره العميل؛ وأول مرة: اللون الذي اختاره من البطاقة
+      final chosen = _p?.options?.current.id ?? widget.preview?.pick;
       if (chosen != null) p = p.choose(chosen);
       setState(() {
         _p = p;

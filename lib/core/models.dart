@@ -32,10 +32,49 @@ class Product {
     this.images = const [],
     this.options = false,
     this.variantId,
+    this.colors = const [],
+    this.color = '',
+    this.base,
+    this.pick,
   }) : nameAr = name;
 
   final int id;
   final String slug;
+
+  /// ألوانه على البطاقة (لونان أو أكثر، وإلا فاضية)، و[color] المعروض منها الآن
+  final List<ProductColor> colors;
+  final String color;
+  bool get hasColors => colors.length > 1;
+
+  /// بعد اختيار لون من البطاقة [tint]: المنتج الأصلي (للمفضلة)، والخيار الذي تفتح عليه صفحته
+  final Product? base;
+  final int? pick;
+
+  /// أي لون منه عليه خصم: البطاقة تحجز مكان السعر القديم
+  bool get everOnSale => onSale || colors.any((c) => c.onSale);
+
+  /// المنتج نفسه بصور هذا اللون وسعره وكميته
+  Product tint(ProductColor c) => Product(
+    id: id,
+    slug: slug,
+    name: nameAr,
+    price: c.price,
+    old: c.old,
+    stock: c.stock,
+    image: c.image.isEmpty ? image : c.image,
+    brand: brand,
+    subs: subs,
+    devices: devices,
+    created: created,
+    preorder: preorder,
+    nameEn: nameEn,
+    images: c.image.isEmpty ? images : c.images,
+    options: options,
+    colors: colors,
+    color: c.id,
+    base: base ?? this,
+    pick: c.variant,
+  );
 
   /// له خيارات (لون، رام…): الاختيار من صفحته، فلا يُضاف للسلة من البطاقة
   final bool options;
@@ -83,6 +122,7 @@ class Product {
     'name_en': nameEn,
     if (images.isNotEmpty) 'images': images,
     if (options) 'options': true,
+    if (hasColors) ...{'colors': colors.map((c) => c.toJson()).toList(), 'color': color},
   };
 
   factory Product.fromJson(Map<String, dynamic> j) => Product(
@@ -101,7 +141,62 @@ class Product {
     nameEn: toS(j['name_en']),
     images: j['images'] is List ? (j['images'] as List).map(toS).where((u) => u.isNotEmpty).toList() : const [],
     options: j['options'] == true,
+    colors: toList(j['colors']).map(ProductColor.fromJson).where((c) => c.id.isNotEmpty).toList(),
+    color: toS(j['color']),
   );
+}
+
+/// لون من ألوان المنتج على بطاقته (من الخادم `colors[]`)
+class ProductColor {
+  ProductColor({
+    required this.id,
+    required this.name,
+    required this.color,
+    required this.variant,
+    required this.price,
+    this.old,
+    required this.stock,
+    required this.image,
+    this.images = const [],
+  });
+
+  final String id;
+  final String name;
+  final Color color;
+
+  /// الخيار الذي يفتح عليه المنتج
+  final int variant;
+  final double price;
+  final double? old;
+  final int stock;
+  final String image;
+  final List<String> images;
+
+  bool get onSale => old != null && old! > price;
+
+  factory ProductColor.fromJson(Map<String, dynamic> j) => ProductColor(
+    id: toS(j['id']),
+    name: toS(j['name']),
+    color: OptionValue.fromJson({'c': j['hex']}).color,
+    variant: toI(j['v']),
+    price: toD(j['price']),
+    old: toDN(j['old']),
+    stock: toI(j['stock']),
+    image: toS(j['image']),
+    images: j['images'] is List ? (j['images'] as List).map(toS).where((u) => u.isNotEmpty).toList() : const [],
+  );
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    'hex': '#${(color.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0')}',
+    'v': variant,
+    'price': price,
+    'old': old,
+    'stock': stock,
+    'image': image,
+    if (images.isNotEmpty) 'images': images,
+  };
 }
 
 /// صفحة المنتج كاملة

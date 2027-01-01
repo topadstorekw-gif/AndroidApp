@@ -6,6 +6,7 @@ import '../core/i18n.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
 import '../screens/product_screen.dart';
+import 'card_colors.dart';
 import 'card_designs.dart';
 import 'common.dart';
 import 'favorite_button.dart';
@@ -26,7 +27,8 @@ import 'product_styles_c.dart';
 // قواعد البطاقة (الارتفاع يُقاس من المحتوى ولا يوجد رقم ثابت):
 // - البطاقة تأخذ ارتفاعاً محدداً (كل بطاقات الصف متساوية)، فيصح داخلها Spacer و Expanded.
 // - ممنوع LayoutBuilder خارج PsPhoto. ومقاسات الصورة نسبية (aspect) أو بـ Expanded(flex).
-// - ارتفاعها يتغير بثلاثة أشياء فقط: العرض، وجود خصم (onSale)، وظهور سطر التوفر (PsStock.has).
+// - ارتفاعها يتغير بأربعة أشياء فقط: العرض، وجود خصم (everOnSale)، وظهور سطر التوفر (PsStock.has)، وصف الألوان (hasColors).
+// - CardColors مكان المسافة بين الصورة والاسم (card_colors.dart).
 
 /// شكل واحد: بطاقته، وعرضها في الصف المتحرك، وأعمدة الشبكة، والمسافات، وألوان القسم إن كانت خاصة
 class PsStyle {
@@ -127,7 +129,7 @@ class StyledProducts extends StatelessWidget {
                   for (var k = i; k < i + cols; k++) ...[
                     if (k > i) SizedBox(width: s.gap),
                     Expanded(
-                      child: k < products.length ? _slot(s, products[k], k, first: k == i) : const SizedBox.shrink(),
+                      child: k < products.length ? _steady(s, products[k], k, first: k == i) : const SizedBox.shrink(),
                     ),
                   ],
                 ],
@@ -190,24 +192,45 @@ class StyledProducts extends StatelessWidget {
   static Widget _slot(PsStyle s, Product p, int i, {bool first = false, bool measure = false}) => PsSlot(
     first: first,
     measure: measure,
-    child: Builder(builder: (context) => s.card(context, p, i)),
+    child: measure
+        ? Builder(builder: (context) => s.card(context, p, i))
+        : ColorPick(product: p, builder: (context, p) => s.card(context, p, i)),
+  );
+
+  /// بعض ألوان المنتج عليها خصم وبعضها لا: البطاقة بارتفاع الأطول من البداية، فلا يتحرك ما تحتها عند اختيار لون
+  static Widget _steady(PsStyle s, Product p, int i, {required bool first}) {
+    final card = _slot(s, p, i, first: first);
+    if (p.onSale || !p.everOnSale) return card;
+    return Stack(
+      children: [
+        Visibility(
+          visible: false,
+          maintainState: true,
+          maintainAnimation: true,
+          maintainSize: true,
+          child: _slot(s, _sample(p), 0, measure: true),
+        ),
+        Positioned.fill(child: card),
+      ],
+    );
+  }
+
+  static Product _sample(Product p) => Product(
+    id: 0,
+    slug: '',
+    name: 'م\nم',
+    price: p.price,
+    old: p.everOnSale ? p.price * 1.5 + 1 : p.old,
+    stock: p.stock,
+    preorder: p.preorder,
+    options: p.options,
+    image: '',
+    colors: p.colors,
   );
 
   /// منتج واحد لكل حالة تغيّر الارتفاع، باسم من سطرين
-  Iterable<Product> _samples() => {
-    for (final p in products)
-      (p.onSale, PsStock.has(p)): Product(
-        id: 0,
-        slug: '',
-        name: 'م\nم',
-        price: p.price,
-        old: p.old,
-        stock: p.stock,
-        preorder: p.preorder,
-        options: p.options,
-        image: '',
-      ),
-  }.values;
+  Iterable<Product> _samples() =>
+      {for (final p in products) (p.everOnSale, PsStock.has(p), p.hasColors): _sample(p)}.values;
 }
 
 /// مكان البطاقة: أول الصف؟ أو بطاقة قياس (القطع المشتركة تُبنى بمقاسها فقط)
