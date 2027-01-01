@@ -221,6 +221,27 @@ class Api {
     }
   }
 
+  /// صفحة من صفحات المتجر (/page/about) كما يرسلها الموقع، ليعرضها التطبيق بنفسه (InfoPageScreen)
+  Future<String> pageHtml(String path) async {
+    final Response<String> res;
+    try {
+      res = await _dio.get<String>(
+        page(path),
+        options: Options(responseType: ResponseType.plain, headers: {'Accept': 'text/html'}),
+      );
+    } on DioException {
+      throw ApiException(tr('تعذّر الاتصال بالخادم. تحقق من الإنترنت وحاول مرة أخرى.'));
+    }
+    final status = res.statusCode ?? 500;
+    if (status >= 400) {
+      throw ApiException(
+        status == 404 ? tr('هذه الصفحة غير متوفرة الآن.') : tr('حدث خطأ. حاول مرة أخرى.'),
+        status: status,
+      );
+    }
+    return res.data ?? '';
+  }
+
   /// رابط كامل لصورة من المتجر
   static String img(String? path) {
     if (path == null || path.isEmpty) return '';

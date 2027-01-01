@@ -830,4 +830,6 @@ const Map<String, String> enStrings = {
   'ما قدرنا نحمّل الاقتراحات.': "Couldn't load suggestions.",
   'طلبك مسجّل من قبل': 'Your order is already placed',
   'وصلنا طلبك من المرة الأولى بالتفاصيل اللي كتبتها وقتها، وما سجّلنا طلباً ثانياً. راجع العنوان والإجمالي، وإذا تبي تغيّر شيئاً تواصل مع المتجر.': 'We received your order the first time with the details you entered then, and did not place a second one. Check the address and total, and contact the store if you want to change anything.',
+  'هذه الصفحة غير متوفرة الآن.': 'This page is not available right now.',
+  'مشاهدة الفيديو': 'Watch video',
 };

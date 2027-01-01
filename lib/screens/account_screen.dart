@@ -27,6 +27,7 @@ import '../widgets/product_card.dart';
 import 'addresses_screen.dart';
 import 'auth_screen.dart';
 import 'favorites_screen.dart';
+import 'info_page_screen.dart';
 import 'my_activity_screen.dart';
 import 'notifications_screen.dart';
 import 'order_screen.dart';
@@ -630,8 +631,7 @@ class _Support extends StatelessWidget {
                     icon: Icons.description_outlined,
                     color: const Color(0xFF64748B),
                     title: toS(p['label']),
-                    external: true,
-                    onTap: () => openExternal(Api.page(toS(p['url']))),
+                    onTap: () => openInfoPage(context, toS(p['url']), title: toS(p['label'])),
                   ),
               ],
             ),

@@ -1212,7 +1212,11 @@ class _AcSupport extends StatelessWidget {
             AcBox(
               children: [
                 for (final p in x.pages)
-                  AcRow(icon: 'doc', label: toS(p['label']), onTap: () => openExternal(Api.page(toS(p['url'])))),
+                  AcRow(
+                    icon: 'doc',
+                    label: toS(p['label']),
+                    onTap: () => openInfoPage(context, toS(p['url']), title: toS(p['label'])),
+                  ),
               ],
             ),
           ],

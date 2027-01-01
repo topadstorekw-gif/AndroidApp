@@ -6,7 +6,6 @@ import '../core/auth.dart';
 import '../core/biometric.dart';
 import '../core/countries.dart';
 import '../core/i18n.dart';
-import '../core/links.dart';
 import '../core/models.dart';
 import '../core/store_settings.dart';
 import '../core/theme.dart';
@@ -17,6 +16,7 @@ import '../widgets/app_gate.dart' show applyStoreLook;
 import '../widgets/forms.dart';
 import '../widgets/keyboard.dart';
 import '../widgets/whatsapp_login.dart';
+import 'info_page_screen.dart';
 
 /// يفتح شاشة الدخول ويرجع true إذا دخل العميل
 Future<bool> openAuth(BuildContext context, {bool register = false}) async {
@@ -1095,7 +1095,7 @@ class _RegisterFormState extends State<_RegisterForm> {
               ),
               GestureDetector(
                 behavior: HitTestBehavior.opaque,
-                onTap: () => openExternal(Api.page('/page/terms')),
+                onTap: () => openInfoPage(context, '/page/terms', title: tr('الشروط والأحكام')),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 12),
                   child: Text(
@@ -1178,7 +1178,7 @@ class _RegisterFormState extends State<_RegisterForm> {
                   Checkbox(value: _terms, onChanged: (v) => setState(() => _terms = v ?? false)),
                   Text(tr('أوافق على ')),
                   GestureDetector(
-                    onTap: () => openExternal(Api.page('/page/terms')),
+                    onTap: () => openInfoPage(context, '/page/terms', title: tr('الشروط والأحكام')),
                     child: Text(
                       tr('الشروط والأحكام'),
                       style: TextStyle(color: AppColors.link, decoration: TextDecoration.underline),

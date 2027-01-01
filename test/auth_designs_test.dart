@@ -18,6 +18,7 @@ import 'package:topad/core/i18n.dart';
 import 'package:topad/core/store_settings.dart';
 import 'package:topad/core/theme.dart';
 import 'package:topad/screens/auth_screen.dart';
+import 'package:topad/screens/info_page_screen.dart';
 import 'package:topad/widgets/app_gate.dart';
 import 'package:topad/widgets/auth_designs.dart';
 
@@ -423,6 +424,14 @@ void main() {
       expect(find.text('يجب الموافقة على الشروط والأحكام.'), findsOneWidget);
       expect(_sent.where((x) => x.$1.contains('register')), isEmpty);
       await _tap(t, find.byType(Checkbox));
+      // الشروط تنفتح داخل التطبيق، والإغلاق يرجع للنموذج كما هو
+      await _tap(t, find.text('الشروط والأحكام'));
+      final page = find.byType(InfoPageScreen);
+      expect(page, findsOneWidget);
+      await _tap(t, find.descendant(of: page, matching: find.byIcon(Icons.close_rounded)));
+      await _wait(t, 5);
+      expect(page, findsNothing);
+      expect(t.widget<Checkbox>(find.byType(Checkbox)).value, isTrue);
       await _tap(t, _button('إنشاء الحساب'));
       await _wait(t);
       final r = _sent.where((x) => x.$1.contains('register')).toList();
