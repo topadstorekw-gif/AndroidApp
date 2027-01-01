@@ -323,7 +323,9 @@ void main() {
     }
   });
 
-  testWidgets('القسم دائرة واحدة باسمه: تفتح أول منتج، خطوطه وحده، ثم التالية، والحلقة تهدأ بعد كل منتجاته', (t) async {
+  testWidgets('القسم دائرة واحدة باسمه: تفتح أول منتج، والخطوط بعدد الكل، ثم التالية، والحلقة تهدأ بعد كل منتجاته', (
+    t,
+  ) async {
     Map<String, dynamic> p(int i) => {'type': 'product', ...(_data(n: 30)['products'] as List)[i - 1] as Map};
     final raw = {
       ..._data(n: 30), // النسخ الأقدم تقرأ هذي
@@ -359,9 +361,9 @@ void main() {
       await t.pump(const Duration(milliseconds: 400));
       await t.pump();
       expect(_in('$_long 3'), findsOneWidget);
-      expect(bars, findsNWidgets(20)); // خطوط القسم وحده
-      final line = find.ancestor(of: bars.at(19), matching: find.byType(ClipRRect)).first;
-      expect(t.getSize(line).width, greaterThan(9), reason: '$w');
+      expect(bars, findsNWidgets(24)); // خط لكل ستوري في كل الدوائر
+      final line = find.ancestor(of: bars.at(23), matching: find.byType(ClipRRect)).first;
+      expect(t.getSize(line).width, greaterThan(8), reason: '$w');
       expect(t.getRect(line).left, greaterThanOrEqualTo(11.9), reason: '$w');
 
       Future<void> next() async {
@@ -370,18 +372,18 @@ void main() {
       }
 
       await next();
-      expect(fill().take(3), [1, 0, 0]);
+      expect(fill().take(5), [1, 1, 1, 0, 0]); // اللي قبل القسم معبّى
       for (var i = 0; i < 18; i++) {
         await next();
       }
       expect(_in('$_long 22'), findsOneWidget);
       await next(); // بعد آخر منتج: القسم التالي بخطوطه
       expect(_in('$_long 23'), findsOneWidget);
-      expect(bars, findsNWidgets(2));
+      expect(fill().where((f) => f == 1).length, 22);
       await t.tapAt(Offset(w * .8, w * .7)); // السابق يرجع لآخر منتج في القسم قبله
       await t.pump();
       expect(_in('$_long 22'), findsOneWidget);
-      expect(fill().where((f) => f == 1).length, 19);
+      expect(fill().where((f) => f == 1).length, 21);
       await next();
       await t.tap(find.byIcon(Icons.close_rounded));
       await _closed(t);
@@ -393,19 +395,19 @@ void main() {
       expect(weight('سوار ساعة أبل'), FontWeight.w500);
       expect(weight('سوار بورودو'), FontWeight.w600);
 
-      // منتجان متجاوران: خطوطهما مع بعض
-      await t.ensureVisible(name('أول'));
-      await t.pump();
-      await t.tap(name('أول'));
-      await t.pump();
-      await t.pump(const Duration(milliseconds: 400));
-      await t.pump();
-      expect(bars, findsNWidgets(2));
-      await t.tap(find.byIcon(Icons.close_rounded));
-      await _closed(t);
       await t.pumpWidget(const SizedBox());
       await t.pump(const Duration(seconds: 2));
     }
+    // أكثر عدد: 100 خط تدخل في أصغر جوال بدون خروج
+    await _show(t, _data(n: 100), size: const Size(320, 640));
+    await _open(t);
+    expect(bars, findsNWidgets(100));
+    final last = find.ancestor(of: bars.at(99), matching: find.byType(ClipRRect)).first;
+    expect(t.getSize(last).width, greaterThan(1.9));
+    expect(t.getRect(last).left, greaterThanOrEqualTo(11.9));
+    expect(t.takeException(), isNull);
+    await t.tap(find.byIcon(Icons.close_rounded));
+    await _closed(t);
     L.en = true;
     await _show(t, raw);
     expect(name('Apple Watch band'), findsOneWidget);

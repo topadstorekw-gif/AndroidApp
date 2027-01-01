@@ -364,25 +364,6 @@ class _StoryViewerState extends State<StoryViewer> with SingleTickerProviderStat
 
   int get _i => widget.at.value;
 
-  /// خطوط الوقت فوق: (أولها، عددها). القسم له خطوطه، والمنتجات والصور المتجاورة خطوطها مع بعض
-  late final _parts = () {
-    final parts = <(int, int)>[];
-    var start = 0, count = 0;
-    void end() {
-      parts.addAll(List.filled(count, (start, count)));
-      start += count;
-      count = 0;
-    }
-
-    for (final c in widget.circles) {
-      if (c.group != null) end();
-      count += c.items.length;
-      if (c.group != null) end();
-    }
-    end();
-    return parts;
-  }();
-
   /// الصور الغامقة من فوق: الاسم والخطوط فوقها بالأبيض
   final _dark = <String>{};
 
@@ -709,7 +690,9 @@ class _StoryViewerState extends State<StoryViewer> with SingleTickerProviderStat
   );
 
   Widget _head() {
-    final (first, count) = _parts[_i];
+    // خط لكل ستوري في كل الدوائر (طلب المالك): العميل يعرف من أول لحظة إن بعد هذا القسم غيره
+    final count = widget.items.length;
+    final gap = count > 50 ? 1.0 : (count > 20 ? 2.0 : 4.0);
     return Column(
       children: [
         Padding(
@@ -718,8 +701,8 @@ class _StoryViewerState extends State<StoryViewer> with SingleTickerProviderStat
             animation: _time,
             builder: (_, _) => Row(
               children: [
-                for (var k = first; k < first + count; k++) ...[
-                  if (k > first) const SizedBox(width: 4),
+                for (var k = 0; k < count; k++) ...[
+                  if (k > 0) SizedBox(width: gap),
                   Expanded(
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(2),
