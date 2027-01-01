@@ -487,6 +487,80 @@ void main() {
     await close(t);
   });
 
+  testWidgets('الشريط السفلي: ضغطة على «الرئيسية» ترجع لها في مكانها، وضغطتين ترفعها لأولها', (t) async {
+    final home = {
+      'sections': [
+        for (var s = 0; s < 14; s++)
+          {
+            'type': 'products',
+            'id': s,
+            'title': 'قسم $s',
+            'products': [for (var i = 0; i < 4; i++) _json(s * 10 + i)],
+          },
+      ],
+    };
+    addTearDown(() => shellTab.value = 0);
+    await open(
+      t,
+      ValueListenableBuilder<int>(
+        valueListenable: shellTab,
+        builder: (_, tab, _) => Scaffold(
+          extendBody: true,
+          body: IndexedStack(
+            index: tab,
+            children: const [HomeScreen(), SizedBox(), SizedBox(), SizedBox(), SizedBox()],
+          ),
+          bottomNavigationBar: AppBottomBar(index: tab, onTap: tapShellTab, items: shellItems(0)),
+        ),
+      ),
+      answer: (path) => path.endsWith('/home') ? home : {'brands': <Object>[]},
+    );
+    await _settle(t);
+    final pos = t.state<ScrollableState>(find.byType(Scrollable).first).position;
+    Future<void> tap(String label) async {
+      await t.tap(find.text(label).last);
+      await t.pump(const Duration(milliseconds: 50));
+    }
+
+    for (final far in [300.0, pos.maxScrollExtent]) {
+      // من تبويب ثاني: ضغطة وحدة ترجع لنفس المكان
+      pos.jumpTo(far);
+      await t.pump();
+      await tap('الأقسام');
+      expect(shellTab.value, 1);
+      await tap('الرئيسية');
+      await _settle(t, 4);
+      expect(shellTab.value, 0);
+      expect(pos.pixels, far);
+      tapShellTab(0, now: DateTime(2000)); // ضغطة قديمة: لا تُحسب مع اللي بعدها
+      await tap('الرئيسية');
+      await _settle(t, 4);
+      expect(pos.pixels, far, reason: 'ضغطة وحدة');
+      // ضغطتين ورا بعض
+      tapShellTab(1);
+      await tap('الرئيسية');
+      await tap('الرئيسية');
+      expect(pos.pixels, greaterThan(0), reason: 'بنعومة وليس قفزة');
+      await _settle(t, 5);
+      expect(pos.pixels, 0);
+      tapShellTab(1);
+    }
+    // لمس الصفحة وهي ترتفع يوقفها
+    tapShellTab(0, now: DateTime(2000));
+    pos.jumpTo(1200);
+    await t.pump();
+    homeTopRequests.value++;
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 100));
+    final g = await t.startGesture(const Offset(200, 400));
+    final at = pos.pixels;
+    await t.pump(const Duration(milliseconds: 600));
+    expect(pos.pixels, at);
+    await g.up();
+    expect(t.takeException(), isNull);
+    await close(t);
+  });
+
   testWidgets('شاشة البداية تختفي والتطبيق تحتها يبقى نفسه', (t) async {
     final key = GlobalKey();
     await t.pumpWidget(

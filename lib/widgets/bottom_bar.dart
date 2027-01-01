@@ -25,6 +25,23 @@ class BottomItem {
 /// التبويب المختار في الشاشة الرئيسية — الشريط داخل صفحة المنتج يقرأه ويغيّره
 final shellTab = ValueNotifier<int>(0);
 
+/// طلب رفع الرئيسية لأولها (تسمعه HomeScreen)
+final homeTopRequests = ValueNotifier<int>(0);
+
+/// بين ضغطتين على «الرئيسية»
+const _twice = Duration(milliseconds: 500);
+DateTime? _homeTap;
+
+/// الضغط على تبويب في الشريط: يفتحه، وضغطتين ورا بعض على «الرئيسية» ترفعها لأولها (طلب المالك، 1.0.34)
+void tapShellTab(int i, {DateTime? now}) {
+  now ??= DateTime.now();
+  final last = _homeTap;
+  final twice = i == 0 && last != null && now.difference(last).abs() <= _twice;
+  _homeTap = i == 0 && !twice ? now : null;
+  shellTab.value = i;
+  if (twice) homeTopRequests.value++;
+}
+
 /// تبويبات الشريط: الرئيسية، الأقسام، التخفيضات (بالوسط)، السلة، حسابي
 List<BottomItem> shellItems(int cartCount, {GlobalKey? flyKey}) => [
   BottomItem(Icons.home_outlined, Icons.home_rounded, tr('الرئيسية')),
@@ -80,7 +97,7 @@ class _ShellNavBarState extends State<ShellNavBar> {
           items: shellItems(count, flyKey: _flyKey),
           onTap: (i) {
             Navigator.of(context).popUntil((r) => r.isFirst);
-            shellTab.value = i;
+            tapShellTab(i);
           },
         ),
       ),

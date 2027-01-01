@@ -94,7 +94,7 @@ class DealsBox extends StatelessWidget {
                 child: ListView.builder(
                   key: ValueKey(section['id']), // تغيّر ترتيب الأقسام: مكان التمرير ما ينتقل لبوكس ثاني
                   scrollDirection: Axis.horizontal,
-                  physics: CardSnapPhysics(itemExtent: cardW + 8), // بطاقتين كحد أقصى في السحبة، مثل باقي الصفوف
+                  physics: CardSnapPhysics(itemExtent: cardW + 8), // نفس نعومة باقي الصفوف
                   padding: const EdgeInsetsDirectional.only(start: 10, end: 2),
                   itemExtent: cardW + 8,
                   itemCount: products.length,

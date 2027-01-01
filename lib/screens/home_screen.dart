@@ -12,6 +12,7 @@ import '../core/inbox.dart';
 import '../core/links.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
+import '../widgets/bottom_bar.dart';
 import '../widgets/app_gate.dart';
 import '../widgets/brands_mosaic.dart';
 import '../widgets/brands_posters.dart';
@@ -103,8 +104,31 @@ class _HomeScreenState extends State<HomeScreen> {
   Timer? _settle;
   bool _settled = false;
 
+  /// داخل قائمة الرئيسية: منه نعرف مكانها (القائمة بدون متحكم خاص حتى يبقى الضغط على شريط الساعة في الآيفون يرفعها)
+  BuildContext? _list;
+
+  @override
+  void initState() {
+    super.initState();
+    homeTopRequests.addListener(_toTop);
+  }
+
+  /// ضغطتين على «الرئيسية»: ترتفع لأولها بنعومة. إذا كان العميل نازلاً كثيراً تبدأ من قريب حتى لا تمر على كل الأقسام
+  void _toTop() {
+    final list = _list;
+    if (!mounted || list == null || !list.mounted) return;
+    final p = Scrollable.maybeOf(list)?.position;
+    if (p == null || p.pixels <= p.minScrollExtent) return;
+    NavAutoHide.show();
+    if (MediaQuery.disableAnimationsOf(context)) return p.jumpTo(p.minScrollExtent);
+    final near = p.minScrollExtent + p.viewportDimension * 2;
+    if (p.pixels > near) p.jumpTo(near);
+    p.animateTo(p.minScrollExtent, duration: const Duration(milliseconds: 550), curve: Curves.easeOutCubic);
+  }
+
   @override
   void dispose() {
+    homeTopRequests.removeListener(_toTop);
     _settle?.cancel();
     _y.dispose();
     super.dispose();
@@ -117,7 +141,14 @@ class _HomeScreenState extends State<HomeScreen> {
       ScrollMetricsNotification(depth: 0) => n.metrics,
       _ => null,
     };
-    if (m != null && m.axis == Axis.vertical) _y.value = m.pixels;
+    if (m != null && m.axis == Axis.vertical) {
+      _y.value = m.pixels;
+      _list = switch (n) {
+        ScrollNotification() => n.context,
+        ScrollMetricsNotification() => n.context,
+        _ => _list,
+      };
+    }
     return false;
   }
 

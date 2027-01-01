@@ -664,7 +664,7 @@ class ProductStrip extends StatelessWidget {
       final card = cardWidth(c.maxWidth);
       return SizedBox(
         height: rowHeight(c.maxWidth),
-        // تمرير مضبوط: يقف على بداية بطاقة، والسحب السريع يتقدم بطاقتين كحد أقصى.
+        // تمرير مضبوط: يقف على بداية بطاقة، والسحب السريع يكمل بنعومة عدة بطاقات.
         // عرض ثابت لكل بطاقة (البطاقة + المسافة) حتى يعرف الصف طوله من البداية ويقف التمرير على البطاقات بدقة
         child: ListView.builder(
           // فلاتر يبقي فيزياء التمرير القديمة: إذا تغيّر العرض (تدوير أو طي) يبدأ الصف من جديد
@@ -685,12 +685,22 @@ class ProductStrip extends StatelessWidget {
   );
 }
 
-/// فيزياء تمرير أفقي ثابتة: بعد ترك الإصبع يستقر الصف على أقرب بطاقة، والدفعة السريعة لا تتجاوز بطاقتين
-/// (بدل الانزلاق الطويل). تعمل مع اليمين لليسار لأن الإزاحة تُحسب من بداية الصف.
+/// فيزياء صفوف المنتجات: الصف يكمل مع سرعة الإصبع ويهدأ بالتدريج، ويقف على بداية بطاقة.
+/// السحبة الخفيفة بطاقة، والمتوسطة 3–4، والقوية لين عرضين للشاشة كحد أقصى (1.0.34؛ كانت بطاقتين كحد أقصى
+/// بنابض سريع فيحس العميل أن الصف يمشي منتج منتج). تعمل مع اليمين لليسار لأن الإزاحة تُحسب من بداية الصف.
 class CardSnapPhysics extends ScrollPhysics {
   const CardSnapPhysics({required this.itemExtent, super.parent});
 
   final double itemExtent;
+
+  /// كم يكمل الصف بعد الإفلات: السرعة × هذا الوقت (ثانية). أعلى = ينزلق أكثر
+  static const _carry = 0.26;
+
+  /// شكل التباطؤ: أعلى = نهاية أنعم وأطول
+  static const _ease = 3.5;
+
+  static final _settle = SpringDescription.withDampingRatio(mass: 1, stiffness: 120, ratio: 1);
+  static final _edge = SpringDescription.withDampingRatio(mass: 1, stiffness: 200, ratio: 1);
 
   /// تغيّر عرض البطاقة (تدوير الجوال أو طيّه) = فيزياء جديدة
   @override
@@ -700,13 +710,15 @@ class CardSnapPhysics extends ScrollPhysics {
   CardSnapPhysics applyTo(ScrollPhysics? ancestor) =>
       CardSnapPhysics(itemExtent: itemExtent, parent: buildParent(ancestor));
 
+  /// بداية البطاقة الأقرب لمكان وقوف الصف الطبيعي
   double _target(ScrollMetrics p, double velocity, Tolerance t) {
-    final now = p.pixels / itemExtent;
-    // الدفعة: كل 2600 بكسل/ث ≈ بطاقة (اندفاع أقل)، وبحد أقصى بطاقتين؛ السحب البطيء يكمل نصف بطاقة باتجاهه
-    var step = (velocity / 2600).clamp(-2.0, 2.0);
-    if (velocity.abs() > t.velocity && step.abs() < 0.5) step = velocity.sign * 0.5;
-    final target = (now + step).roundToDouble() * itemExtent;
-    return target.clamp(p.minScrollExtent, p.maxScrollExtent);
+    if (velocity.abs() <= t.velocity) return (p.pixels / itemExtent).roundToDouble() * itemExtent;
+    final most = math.max(p.viewportDimension * 2, itemExtent * 2);
+    final go = (velocity * _carry).clamp(-most, most);
+    var card = ((p.pixels + go) / itemExtent).roundToDouble();
+    // لا يرجع عكس السحبة ولا يوقف قبل مكانه بكثير (يحسه العميل تعليقة)
+    if ((card * itemExtent - p.pixels) * velocity.sign < go.abs() * 0.6) card += velocity.sign;
+    return card * itemExtent;
   }
 
   @override
@@ -716,15 +728,35 @@ class CardSnapPhysics extends ScrollPhysics {
       return super.createBallisticSimulation(position, velocity);
     }
     final t = toleranceFor(position);
-    final target = _target(position, velocity, t);
-    if ((target - position.pixels).abs() < t.distance) return null;
-    return ScrollSpringSimulation(spring, position.pixels, target, velocity, tolerance: t);
+    final free = _target(position, velocity, t);
+    final target = free.clamp(position.minScrollExtent, position.maxScrollExtent);
+    final distance = target - position.pixels;
+    if (distance.abs() < t.distance) return null;
+    // يبدأ بسرعة الإصبع نفسها وينتهي عند البطاقة بالضبط
+    final time = velocity.abs() <= t.velocity ? double.infinity : _ease * distance / velocity;
+    if (time >= 0.4 && time <= 1.2) return _CardGlide(position.pixels, distance, time, _ease, tolerance: t);
+    // إفلات بطيء، أو آخر الصف: نابض هادئ بدون ارتداد على البطاقات
+    return ScrollSpringSimulation(target == free ? _settle : _edge, position.pixels, target, velocity, tolerance: t);
   }
-
-  /// نابض أثبت من الافتراضي: يستقر بسرعة بدون ارتداد
-  @override
-  SpringDescription get spring => SpringDescription.withDampingRatio(mass: 0.5, stiffness: 140, ratio: 1.0);
 
   @override
   bool get allowImplicitScrolling => false;
+}
+
+/// تباطؤ متدرج من سرعة الإصبع إلى الوقوف على مسافة معروفة
+class _CardGlide extends Simulation {
+  _CardGlide(this.start, this.distance, this.time, this.ease, {super.tolerance});
+
+  final double start, distance, time, ease;
+
+  double _left(double t) => math.max(0, 1 - t / time);
+
+  @override
+  double x(double t) => isDone(t) ? start + distance : start + distance * (1 - math.pow(_left(t), ease));
+
+  @override
+  double dx(double t) => isDone(t) ? 0 : distance * ease / time * math.pow(_left(t), ease - 1);
+
+  @override
+  bool isDone(double t) => distance.abs() * math.pow(_left(t), ease) < tolerance.distance;
 }

@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
@@ -182,9 +183,9 @@ void main() {
     }, variant: ios);
   }
 
-  testWidgets('السحبة القوية تتقدم بطاقتين كحد أقصى بعد ترك الإصبع وتقف على بداية بطاقة', (t) async {
+  testWidgets('السحبة تكمل مع سرعة الإصبع وتقف على بداية بطاقة', (t) async {
     for (final (style, photos) in [(null, 1), (null, 3), ('clean', 1)]) {
-      for (final v in [800.0, 2500.0, 7000.0]) {
+      for (final (v, least, most) in [(800.0, 0.9, 3.05), (2500.0, 2.9, 5.05), (7000.0, 3.9, 6.05)]) {
         await page(t, style: style, photos: photos);
         final row = firstRow(t);
         for (var i = 1; i < photos; i++) {
@@ -197,11 +198,49 @@ void main() {
             ? (row.physics as CardSnapPhysics).itemExtent
             : 0;
         final cards = row.pixels / step;
-        expect(cards, inInclusiveRange(0.9, 3.05), reason: '$style $v');
+        expect(cards, inInclusiveRange(least, most), reason: '$style $photos $v');
         expect((cards - cards.round()).abs(), lessThan(0.02), reason: '$style $v $cards');
       }
     }
   }, variant: ios);
+
+  test('صفوف المنتجات: كل السرعات والمقاسات تبدأ بسرعة الإصبع وتهدأ بالتدريج وتقف على بطاقة', () {
+    for (final (view, step) in [(320.0, 162.0), (390.0, 174.0), (440.0, 195.0), (820.0, 210.0), (1180.0, 210.0)]) {
+      final row = CardSnapPhysics(itemExtent: step, parent: const BouncingScrollPhysics());
+      for (final from in [step * 6, step * 6 + 20, step * 6.5, step * 7 - 20]) {
+        for (final v in [30.0, 120.0, 400.0, 900.0, 1500.0, 2500.0, 4000.0, 8000.0]) {
+          for (final side in [1, -1]) {
+            final m = FixedScrollMetrics(
+              pixels: from,
+              minScrollExtent: 0,
+              maxScrollExtent: step * 30,
+              viewportDimension: view,
+              axisDirection: AxisDirection.left,
+              devicePixelRatio: 3,
+            );
+            final why = 'شاشة $view من $from سرعة ${v * side}';
+            final sim = row.createBallisticSimulation(m, v * side)!;
+            expect(sim.dx(0), closeTo(v * side, 1), reason: why);
+            var at = from, time = 0.0, top = v;
+            while (!sim.isDone(time) && time < 5) {
+              time += 1 / 120;
+              final x = sim.x(time);
+              expect((x - at) * side, greaterThan(-0.5), reason: 'يرجع: $why');
+              top = math.max(top, sim.dx(time).abs());
+              at = x;
+            }
+            expect(time, lessThan(1.3), reason: why);
+            expect((at / step - (at / step).round()).abs(), lessThan(0.01), reason: why);
+            final moved = (at - from) * side;
+            expect(moved, greaterThanOrEqualTo(math.min(v * .26, view * 2) * .6 - 1), reason: 'وقف بدري: $why');
+            expect(moved, lessThanOrEqualTo(view * 2 + step), reason: why);
+            // السحبة الفعلية ما تتسارع بعد الإفلات
+            if (v >= 1500) expect(top, closeTo(v, 1), reason: 'تسارع: $why');
+          }
+        }
+      }
+    }
+  });
 
   testWidgets('النزول أهدأ شوي من الافتراضي، ونهايته ناعمة بدون وقوف مفاجئ، والأطراف كما هي', (t) async {
     const calm = CalmScrollPhysics(parent: RangeMaintainingScrollPhysics());
@@ -519,7 +558,7 @@ void main() {
     }
   }, variant: ios);
 
-  testWidgets('بوكس العروض: بطاقتين كحد أقصى في السحبة، وآخر بطاقة توصلها', (t) async {
+  testWidgets('بوكس العروض: السحبة القوية تكمل وتقف على بداية بطاقة، وآخر بطاقة توصلها', (t) async {
     t.view
       ..physicalSize = const Size(440, 956)
       ..devicePixelRatio = 1;
@@ -554,7 +593,7 @@ void main() {
     await t.fling(list, const Offset(100, 0), 5000);
     await run(t, 2000);
     expect(at.pixels / step, closeTo((at.pixels / step).round(), 0.02));
-    expect(at.pixels / step, inInclusiveRange(0.9, 3.05));
+    expect(at.pixels / step, inInclusiveRange(2.9, 7.05));
     at.jumpTo(at.maxScrollExtent);
     await run(t, 1000);
     final last = t.getRect(find.text('منتج 12'));

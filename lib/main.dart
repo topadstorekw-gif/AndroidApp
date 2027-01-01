@@ -258,7 +258,7 @@ class _ShellState extends State<Shell> {
           ),
         ),
         bottomNavigationBar: AutoHideNav(
-          child: AppBottomBar(index: _tab, onTap: (i) => shellTab.value = i, items: shellItems(count)),
+          child: AppBottomBar(index: _tab, onTap: tapShellTab, items: shellItems(count)),
         ),
       ),
     );
