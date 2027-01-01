@@ -63,6 +63,7 @@ class CategoryStrip extends StatelessWidget {
     final dark = AppColors.dark;
     final small = style == squares;
     // «مربعات صغيرة» تصميمها بطاقة مدوّرة: بدون صندوق مختار = round (مثل stripBox في المتجر)
+    final wide = small && this.box == 'wide'; // «بعرض الشاشة»: نفس البطاقة من طرف لطرف
     final box = small && !boxes.contains(this.box) ? 'round' : this.box;
     final card = box == 'round' || box == 'tint' || box == 'bar';
     final soft = small && box == 'round'; // ألوان المعاينة المعتمدة: .cst-strip-box.cst-bx-round
@@ -79,11 +80,13 @@ class CategoryStrip extends StatelessWidget {
           _ when soft => dark ? const Color(0xFF14171C) : const Color(0xFFFBFCFD),
           _ => AppColors.card,
         },
-        border: card ? Border.all(color: border) : null,
-        borderRadius: card ? BorderRadius.circular(soft ? 16 : 20) : null,
+        border: wide
+            ? Border.symmetric(horizontal: BorderSide(color: border))
+            : (card ? Border.all(color: border) : null),
+        borderRadius: card && !wide ? BorderRadius.circular(soft ? 16 : 20) : null,
       ),
       clipBehavior: card ? Clip.antiAlias : Clip.none,
-      margin: card ? const EdgeInsets.fromLTRB(10, 14, 10, 0) : const EdgeInsets.only(top: 14),
+      margin: card && !wide ? const EdgeInsets.fromLTRB(10, 14, 10, 0) : const EdgeInsets.only(top: 14),
       padding: EdgeInsets.only(
         top: head.isEmpty && !(small && grid) && box != 'plain' ? 14 : 0,
         bottom: box == 'plain' ? 0 : 14,

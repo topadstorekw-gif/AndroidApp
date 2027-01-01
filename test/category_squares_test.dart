@@ -93,6 +93,7 @@ void main() {
           ('plain', '', 1.6),
           ('tint', 'عنوان طويل جداً جداً لا يتسع في سطر واحد على الجوال الصغير', 1.0),
           ('classic', '', 1.0),
+          ('wide', 'تسوّق حسب القسم', 1.6),
         ]) {
           AppColors.dark = scale > 1;
           L.en = box == 'tint';
@@ -141,6 +142,10 @@ void main() {
       expect(deco().borderRadius, BorderRadius.circular(16));
       expect(t.getRect(find.byType(CategorySquares)).width, 393 - 22); // 10 من كل طرف والإطار
     }
+    await show(t, box: 'wide'); // «بعرض الشاشة»
+    expect(deco().color, const Color(0xFFFBFCFD));
+    expect(deco().borderRadius, isNull);
+    expect(t.getRect(find.byType(CategorySquares)).width, 393);
     await show(t, box: 'plain');
     expect(deco().border, isNull);
     await show(t, box: 'tint');
