@@ -29,6 +29,7 @@ jobs:
           echo "length: ${#SIGNING} clean: ${#K} password: ${#P}"
           printf '%s' "${K#*:}" | base64 -d > "$RUNNER_TEMP/k.p12" || echo "::warning::ملف المفتاح ناقص"
           sha256sum < "$RUNNER_TEMP/k.p12"
+          printf 'topad-check:%s' "$P" | sha256sum
           export P; keytool -list -keystore "$RUNNER_TEMP/k.p12" -storepass:env P -alias topad > /dev/null || { echo "::error::المفتاح لا يفتح بكلمة السر"; exit 1; }
           echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/k.p12" >> "$GITHUB_ENV"
           echo "ANDROID_KEYSTORE_PASSWORD=$P" >> "$GITHUB_ENV"
