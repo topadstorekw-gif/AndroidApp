@@ -61,9 +61,14 @@ class CategoryStrip extends StatelessWidget {
     final items = [for (final c in cards) ...toList(c['items'])];
     if (items.isEmpty) return const SizedBox.shrink();
     final dark = AppColors.dark;
-    final card = box == 'round' || box == 'tint' || box == 'bar';
     final small = style == squares;
-    final border = box == 'tint'
+    // «مربعات صغيرة» تصميمها بطاقة مدوّرة: بدون صندوق مختار = round (مثل stripBox في المتجر)
+    final box = small && !boxes.contains(this.box) ? 'round' : this.box;
+    final card = box == 'round' || box == 'tint' || box == 'bar';
+    final soft = small && box == 'round'; // ألوان المعاينة المعتمدة: .cst-strip-box.cst-bx-round
+    final border = soft
+        ? (dark ? const Color(0xFF2D343D) : const Color(0xFFE3E7EB))
+        : box == 'tint'
         ? (dark ? const Color(0xFF24384B) : const Color(0xFFD0DFEB))
         : (dark ? const Color(0xFF2B333D) : const Color(0xFFE1E5E7));
     return Container(
@@ -71,10 +76,11 @@ class CategoryStrip extends StatelessWidget {
         color: switch (box) {
           'plain' => null,
           'tint' => dark ? const Color(0xFF182634) : const Color(0xFFDFEAF3),
+          _ when soft => dark ? const Color(0xFF14171C) : const Color(0xFFFBFCFD),
           _ => AppColors.card,
         },
         border: card ? Border.all(color: border) : null,
-        borderRadius: card ? BorderRadius.circular(20) : null,
+        borderRadius: card ? BorderRadius.circular(soft ? 16 : 20) : null,
       ),
       clipBehavior: card ? Clip.antiAlias : Clip.none,
       margin: card ? const EdgeInsets.fromLTRB(10, 14, 10, 0) : const EdgeInsets.only(top: 14),
@@ -105,7 +111,7 @@ class CategoryStrip extends StatelessWidget {
           ],
           LayoutBuilder(
             builder: (context, c) => small
-                ? CategorySquares(items: items, full: c.maxWidth, rows: rows, grid: grid)
+                ? CategorySquares(items: items, full: c.maxWidth, rows: rows, grid: grid, pad: card ? 14 : 12)
                 : _row(context, items, c.maxWidth),
           ),
         ],

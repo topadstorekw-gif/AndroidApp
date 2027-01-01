@@ -14,7 +14,14 @@ import 'common.dart';
 /// متحرك: تُسحب يمين ويسار وتحتها نقاط. ثابت: ما زاد عن الصفوف يوصله العميل من «عرض الكل».
 /// نفس الموقع (matjari: ‏HomeSectionController::boxLay وhome.js و.cst-strip-box): أي تغيير في الاثنين.
 class CategorySquares extends StatefulWidget {
-  const CategorySquares({super.key, required this.items, required this.full, required this.rows, required this.grid});
+  const CategorySquares({
+    super.key,
+    required this.items,
+    required this.full,
+    required this.rows,
+    required this.grid,
+    this.pad = 12,
+  });
 
   final List<Map<String, dynamic>> items;
 
@@ -23,7 +30,8 @@ class CategorySquares extends StatefulWidget {
   final int rows;
   final bool grid;
 
-  static const pad = 12.0;
+  /// بُعد البطاقات عن طرف القسم: 14 داخل الصندوق
+  final double pad;
 
   /// أعمدة الثابت: 3 للجوال الصغير، 4، 6 للجوال بالعرض، 8 للآيباد، 11 (تقل حتى تمتلئ الصفوف)
   static int fixedCols(double full, int columns) => switch (full) {
@@ -64,7 +72,7 @@ class _CategorySquaresState extends State<CategorySquares> {
     final columns = rows == 0 ? items.length : (items.length / rows).ceil();
     final big = full >= 600;
     final gap = big ? 10.0 : 7.0;
-    final inner = full - CategorySquares.pad * 2;
+    final inner = full - widget.pad * 2;
     final n = CategorySquares.fixedCols(full, columns);
     final m = CategorySquares.swipeCols(full, columns);
     final w = grid ? (inner - gap * (n - 1)) / n : (inner - gap * (m.ceil() - 1)) / m;
@@ -100,7 +108,7 @@ class _CategorySquaresState extends State<CategorySquares> {
     if (grid) {
       final shown = rows == 0 ? items.length : math.min(items.length, rows * n);
       return Padding(
-        padding: const EdgeInsets.symmetric(horizontal: CategorySquares.pad),
+        padding: EdgeInsets.symmetric(horizontal: widget.pad),
         child: Wrap(
           spacing: gap - 0.01, // حتى لا ينزل آخر عمود لسطر جديد من كسور القسمة
           runSpacing: gap,
@@ -108,7 +116,7 @@ class _CategorySquaresState extends State<CategorySquares> {
         ),
       );
     }
-    final content = columns * w + (columns - 1) * gap + CategorySquares.pad * 2;
+    final content = columns * w + (columns - 1) * gap + widget.pad * 2;
     final pages = content > full + 4 ? math.max(2, (content / full - 0.15).ceil()) : 0;
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -124,7 +132,7 @@ class _CategorySquaresState extends State<CategorySquares> {
             child: ListView.separated(
               key: ValueKey('squares-$w-$rows'), // تغيّر العرض = مكان البطاقات من جديد
               scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: CategorySquares.pad),
+              padding: EdgeInsets.symmetric(horizontal: widget.pad),
               physics: const BouncingScrollPhysics(), // سحب حر مثل باقي أشكال الشريط
               itemCount: columns,
               separatorBuilder: (_, _) => SizedBox(width: gap),
@@ -160,11 +168,11 @@ class SquaresHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final more = bar ? Colors.white : AppColors.muted;
+    final more = bar ? Colors.white : (AppColors.dark ? const Color(0xFFA5AEB8) : const Color(0xFF565F68));
     return Container(
       color: bar ? (AppColors.dark ? const Color(0xFF2A3A4E) : const Color(0xFF232F3E)) : null,
-      margin: EdgeInsets.only(bottom: bar ? 14 : 6),
-      padding: EdgeInsetsDirectional.fromSTEB(14, bar ? 2 : 6, 4, bar ? 2 : 0),
+      margin: EdgeInsets.only(bottom: bar ? 14 : 7),
+      padding: EdgeInsetsDirectional.fromSTEB(14, bar ? 2 : 8, 3, bar ? 2 : 0),
       child: Row(
         children: [
           Expanded(
@@ -189,8 +197,7 @@ class SquaresHeader extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(tr('عرض الكل'), style: TextStyle(fontSize: 13.5, height: 1.3, color: more)),
-                  const SizedBox(width: 2),
-                  Icon(Icons.chevron_right, size: 19, color: more), // تنعكس مع اتجاه اللغة
+                  Icon(Icons.chevron_right, size: 22, color: more), // تنعكس مع اتجاه اللغة
                 ],
               ),
             ),
@@ -211,7 +218,7 @@ class SquaresDots extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ExcludeSemantics(
     child: Padding(
-      padding: const EdgeInsets.only(top: 11),
+      padding: const EdgeInsets.only(top: 14),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
@@ -265,7 +272,7 @@ class _Square extends StatelessWidget {
                 Expanded(
                   // في الليلي الصورة على أبيض، لأن خلفية صور الأقسام بيضاء
                   child: Container(
-                    padding: dark ? const EdgeInsets.all(2) : EdgeInsets.zero,
+                    padding: const EdgeInsets.all(4), // نفس المتجر: فراغ حول الصورة حتى لا تلصق بالاسم والإطار
                     decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(7)),
                     clipBehavior: Clip.antiAlias,
                     child: img.isEmpty

@@ -127,6 +127,26 @@ void main() {
     expect(find.byType(SquaresDots), findsOneWidget);
   });
 
+  testWidgets('بدون صندوق مختار: بطاقة مدوّرة بألوان المعاينة المعتمدة، والمختار يبقى', (t) async {
+    BoxDecoration deco() =>
+        t
+                .widget<Container>(
+                  find.descendant(of: find.byType(CategoryStrip), matching: find.byType(Container)).first,
+                )
+                .decoration!
+            as BoxDecoration;
+    for (final box in ['classic', '', 'round']) {
+      await show(t, box: box);
+      expect(deco().color, const Color(0xFFFBFCFD), reason: box);
+      expect(deco().borderRadius, BorderRadius.circular(16));
+      expect(t.getRect(find.byType(CategorySquares)).width, 393 - 22); // 10 من كل طرف والإطار
+    }
+    await show(t, box: 'plain');
+    expect(deco().border, isNull);
+    await show(t, box: 'tint');
+    expect(deco().borderRadius, BorderRadius.circular(20));
+  });
+
   testWidgets('ثابت: 3 للجوال الصغير و4 و6 و8 و11، وما زاد عن الصفوف لا يظهر', (t) async {
     for (final (w, n, count) in [(320.0, 3, 30), (393.0, 4, 30), (700.0, 6, 30), (820.0, 8, 30), (1180.0, 11, 30)]) {
       await show(t, n: count, rows: 2, grid: true, width: w, head: '');
