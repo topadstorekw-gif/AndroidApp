@@ -37,7 +37,7 @@ jobs:
         run: |
           F=build/app/outputs/bundle/release/app-release.aab
           keytool -printcert -jarfile "$F" | grep 'SHA256:'
-          keytool -printcert -jarfile "$F" | grep 'SHA256:' | tr -d ': ' | grep -qi 74ba98c23585abe472853380c1415d1915f89aec57d8cac943c7e9246ff115a1
+          keytool -printcert -jarfile "$F" | grep 'SHA256:' | tr -d ': ' | grep -qi d9fd490e2bfecf4c24898494a3e3599cb8f8d54036c2aecfc5f429df567544c2
           [ "$(unzip -l "$F" | grep -o 'base/lib/[^/]*/' | sort -u)" = "base/lib/arm64-v8a/" ]
       - if: always()
         run: rm -f "$RUNNER_TEMP/k.p12"
