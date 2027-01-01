@@ -19,29 +19,55 @@ import 'common.dart';
 /// «ستوري المنتجات» تحت البحث في الرئيسية (1.0.13، اعتمد المالك تصميمه): دوائر بصور منتجات يختارها ويرتبها من
 /// لوحة التحكم ← التطبيق: تحكم وإحصاءات (/api/home ← stories {seconds, products[]}؛ بدونه لا يظهر شيء).
 /// الضغط على الدائرة يفتح المنتج بملء الشاشة: السعر و«أضف للسلة» و«رؤية المنتج بالكامل»، وينتقل للتالي لحاله.
-/// قسم يختاره المالك بعدد وترتيب: الخادم يرسل منتجاته هنا منتجات عادية (حتى 40 دائرة مع الباقي).
+/// ومن 1.0.37 قسم بدائرة واحدة باسمه (stories.circles): فتحها يمرّر بين منتجاته، وبعد آخرها ينتقل للدائرة التالية.
 /// ومن 1.0.15 صورة يختارها المالك برابط أو قسم: الصورة وتحتها زر «زيارة» فقط (stories.items بالترتيب، وبدونها products).
 class ProductStories extends StatefulWidget {
-  const ProductStories({super.key, required this.items, this.seconds = 6});
+  ProductStories({super.key, required this.circles, this.seconds = 6})
+    : items = [for (final c in circles) ...c.items],
+      _circleOf = [for (var k = 0; k < circles.length; k++) ...List.filled(circles[k].items.length, k)];
 
+  final List<StoryCircle> circles;
+
+  /// كل ما يمر في العارض بالترتيب، و[_circleOf] رقم دائرة كل واحد
   final List<StoryItem> items;
+  final List<int> _circleOf;
   final int seconds;
 
   /// null إذا موقف من اللوحة أو خادم قديم
   static Widget? maybe(Object? raw) {
     if (raw is! Map) return null;
-    final mixed = raw['items'] is List;
-    final items = [
-      for (final j in toList(raw[mixed ? 'items' : 'products']))
-        if (!mixed || j['type'] == 'product' || j['type'] == 'image') StoryItem(j),
-    ].where((s) => s.isImage ? s.image.isNotEmpty && s.link.isNotEmpty : s.product.slug.isNotEmpty).toList();
-    if (items.isEmpty) return null;
+    final key = raw['circles'] is List ? 'circles' : (raw['items'] is List ? 'items' : 'products');
+    bool ok(StoryItem s) => s.isImage ? s.image.isNotEmpty && s.link.isNotEmpty : s.product.slug.isNotEmpty;
+    final circles = [
+      for (final j in toList(raw[key]))
+        if (j['type'] == 'category')
+          StoryCircle(
+            [for (final p in toList(j['products'])) StoryItem(p)].where(ok).toList(),
+            group: pickName(toS(j['name']), toS(j['name_en'])),
+          )
+        else if (key == 'products' || j['type'] == 'product' || j['type'] == 'image')
+          StoryCircle([StoryItem(j)].where(ok).toList()),
+    ].where((c) => c.items.isNotEmpty).toList();
+    if (circles.isEmpty) return null;
     final s = toI(raw['seconds']);
-    return ProductStories(items: items, seconds: s <= 0 ? 6 : s.clamp(3, 15));
+    return ProductStories(circles: circles, seconds: s <= 0 ? 6 : s.clamp(3, 15));
   }
 
   @override
   State<ProductStories> createState() => _ProductStoriesState();
+}
+
+/// دائرة في الصف: منتج أو صورة، أو قسم فيه عدة منتجات باسمه ([group])
+class StoryCircle {
+  const StoryCircle(this.items, {this.group});
+
+  final List<StoryItem> items;
+  final String? group;
+
+  /// صورة القسم = أول منتج فيه
+  StoryItem get cover => items.first;
+  String get name => group ?? cover.name;
+  String get label => group ?? cover.label;
 }
 
 class StoryItem {
@@ -126,14 +152,15 @@ class _ProductStoriesState extends State<ProductStories> {
     }
     if (!_scroll.hasClients) return;
     final p = _scroll.position;
-    final start = _side + i * _item;
+    final start = _side + widget._circleOf[i] * _item;
     final to = p.pixels.clamp(start + _item + _side - p.viewportDimension, math.max(start - _side, 0.0));
     final safe = to.clamp(p.minScrollExtent, p.maxScrollExtent).toDouble();
     if (safe != p.pixels) _scroll.jumpTo(safe);
   }
 
-  /// وسط الدائرة على الشاشة: منها يكبر العارض وإليها يرجع
-  Offset? _centerOf(int i) {
+  /// وسط دائرة العنصر على الشاشة: منها يكبر العارض وإليها يرجع
+  Offset? _centerOf(int at) {
+    final i = at < widget.items.length ? widget._circleOf[at] : 0;
     final box = mounted ? context.findRenderObject() : null;
     if (box is! RenderBox || !box.attached) return null;
     final x = _side + i * _item + _item / 2 - (_scroll.hasClients ? _scroll.offset : 0);
@@ -141,7 +168,8 @@ class _ProductStoriesState extends State<ProductStories> {
     return box.localToGlobal(Offset(rtl ? box.size.width - x : x, _top + _ring / 2));
   }
 
-  void _open(int i) {
+  void _open(int circle) {
+    final i = widget._circleOf.indexOf(circle);
     final still = MediaQuery.disableAnimationsOf(context);
     final at = ValueNotifier(i);
     // الإغلاق يبدأ سريعاً ثم يهدأ: منحنى الفتح معكوساً يبقى كاملاً أول 100ms فيبان كأنه علّق
@@ -161,7 +189,7 @@ class _ProductStoriesState extends State<ProductStories> {
             transitionDuration: still ? Duration.zero : const Duration(milliseconds: 380),
             reverseTransitionDuration: still ? Duration.zero : const Duration(milliseconds: 340),
             pageBuilder: (_, _, _) =>
-                StoryViewer(items: widget.items, at: at, seconds: widget.seconds, onShown: _shown),
+                StoryViewer(circles: widget.circles, at: at, seconds: widget.seconds, onShown: _shown),
             transitionsBuilder: (_, a, _, child) => AnimatedBuilder(
               animation: a,
               child: child,
@@ -191,7 +219,7 @@ class _ProductStoriesState extends State<ProductStories> {
               controller: _scroll,
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.fromLTRB(_side, _top, _side, 10),
-              itemCount: widget.items.length,
+              itemCount: widget.circles.length,
               itemBuilder: (context, i) => CalmTap(child: _circle(i, text)),
             ),
           );
@@ -201,11 +229,12 @@ class _ProductStoriesState extends State<ProductStories> {
   }
 
   Widget _circle(int i, double textHeight) {
-    final s = widget.items[i];
-    final seen = _seen.contains(s.id);
+    final c = widget.circles[i];
+    final s = c.cover;
+    final seen = c.items.every((s) => _seen.contains(s.id)); // القسم: بعد مشاهدة كل منتجاته
     return Semantics(
       button: true,
-      label: s.name,
+      label: c.name,
       excludeSemantics: true,
       onTap: () => _open(i),
       child: GestureDetector(
@@ -262,7 +291,7 @@ class _ProductStoriesState extends State<ProductStories> {
                 height: textHeight,
                 width: _item - 6,
                 child: Text(
-                  s.label,
+                  c.label,
                   // سطر واحد بالكلمات الكاملة التي تدخل فيه، بدون نقط (طلب المالك): يلتف عند الكلمة ويظهر أول سطر فقط
                   maxLines: 1,
                   softWrap: true,
@@ -303,8 +332,10 @@ class _CircleClip extends CustomClipper<Path> {
 
 /// العارض بملء الشاشة. فاتح دائماً (حتى في الليلي) لأن صور المنتجات خلفيتها بيضاء.
 class StoryViewer extends StatefulWidget {
-  const StoryViewer({super.key, required this.items, required this.at, required this.seconds, required this.onShown});
+  StoryViewer({super.key, required this.circles, required this.at, required this.seconds, required this.onShown})
+    : items = [for (final c in circles) ...c.items];
 
+  final List<StoryCircle> circles;
   final List<StoryItem> items;
   final ValueNotifier<int> at;
   final int seconds;
@@ -332,6 +363,25 @@ class _StoryViewerState extends State<StoryViewer> with SingleTickerProviderStat
   _Add _add = _Add.idle;
 
   int get _i => widget.at.value;
+
+  /// خطوط الوقت فوق: (أولها، عددها). القسم له خطوطه، والمنتجات والصور المتجاورة خطوطها مع بعض
+  late final _parts = () {
+    final parts = <(int, int)>[];
+    var start = 0, count = 0;
+    void end() {
+      parts.addAll(List.filled(count, (start, count)));
+      start += count;
+      count = 0;
+    }
+
+    for (final c in widget.circles) {
+      if (c.group != null) end();
+      count += c.items.length;
+      if (c.group != null) end();
+    }
+    end();
+    return parts;
+  }();
 
   /// الصور الغامقة من فوق: الاسم والخطوط فوقها بالأبيض
   final _dark = <String>{};
@@ -658,74 +708,77 @@ class _StoryViewerState extends State<StoryViewer> with SingleTickerProviderStat
     child: GestureDetector(behavior: HitTestBehavior.opaque, onLongPress: () {}, onTap: () => _go(d)),
   );
 
-  Widget _head() => Column(
-    children: [
-      Padding(
-        padding: const EdgeInsets.fromLTRB(12, 14, 12, 0),
-        child: AnimatedBuilder(
-          animation: _time,
-          builder: (_, _) => Row(
-            children: [
-              for (var k = 0; k < widget.items.length; k++) ...[
-                if (k > 0) SizedBox(width: widget.items.length > 20 ? 2 : 4), // منتجات الأقسام: حتى 40 خط
-                Expanded(
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(2),
-                    child: Container(
-                      height: 3,
-                      color: _light ? const Color(0x59FFFFFF) : const Color(0x260F1111),
-                      alignment: AlignmentDirectional.centerStart,
-                      child: FractionallySizedBox(
-                        widthFactor: k < _i ? 1 : (k == _i ? _time.value : 0),
-                        // البرتقالي يضيع فوق صورة برتقالية
-                        child: ColoredBox(
-                          color: _light ? Colors.white : const Color(0xFFFF9900),
-                          child: const SizedBox.expand(),
+  Widget _head() {
+    final (first, count) = _parts[_i];
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 14, 12, 0),
+          child: AnimatedBuilder(
+            animation: _time,
+            builder: (_, _) => Row(
+              children: [
+                for (var k = first; k < first + count; k++) ...[
+                  if (k > first) const SizedBox(width: 4),
+                  Expanded(
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(2),
+                      child: Container(
+                        height: 3,
+                        color: _light ? const Color(0x59FFFFFF) : const Color(0x260F1111),
+                        alignment: AlignmentDirectional.centerStart,
+                        child: FractionallySizedBox(
+                          widthFactor: k < _i ? 1 : (k == _i ? _time.value : 0),
+                          // البرتقالي يضيع فوق صورة برتقالية
+                          child: ColoredBox(
+                            color: _light ? Colors.white : const Color(0xFFFF9900),
+                            child: const SizedBox.expand(),
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
+                ],
               ],
-            ],
+            ),
           ),
         ),
-      ),
-      Padding(
-        padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
-        child: Row(
-          children: [
-            ClipOval(child: Image.asset('assets/logo.png', width: 36, height: 36)),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                L.en ? 'King Future' : AppConfig.appName,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: _light ? Colors.white : _ink),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
+          child: Row(
+            children: [
+              ClipOval(child: Image.asset('assets/logo.png', width: 36, height: 36)),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  L.en ? 'King Future' : AppConfig.appName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: _light ? Colors.white : _ink),
+                ),
               ),
-            ),
-            Semantics(
-              button: true,
-              label: tr('إغلاق'),
-              child: Material(
-                color: _light ? const Color(0x40000000) : const Color(0x0F0F1111),
-                shape: const CircleBorder(),
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  onTap: _close,
-                  child: SizedBox.square(
-                    dimension: 44,
-                    child: Icon(Icons.close_rounded, color: _light ? Colors.white : _ink, size: 24),
+              Semantics(
+                button: true,
+                label: tr('إغلاق'),
+                child: Material(
+                  color: _light ? const Color(0x40000000) : const Color(0x0F0F1111),
+                  shape: const CircleBorder(),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: _close,
+                    child: SizedBox.square(
+                      dimension: 44,
+                      child: Icon(Icons.close_rounded, color: _light ? Colors.white : _ink, size: 24),
+                    ),
                   ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
-      ),
-    ],
-  );
+      ],
+    );
+  }
 
   Widget _photo(bool still, Size size) => Padding(
     padding: !_s.isImage

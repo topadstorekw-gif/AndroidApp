@@ -323,28 +323,93 @@ void main() {
     }
   });
 
-  testWidgets('منتجات الأقسام حتى 40: كل خطوط الوقت ظاهرة بدون خروج على أصغر جوال، وينتقل لين آخرها', (t) async {
+  testWidgets('القسم دائرة واحدة باسمه: تفتح أول منتج، خطوطه وحده، ثم التالية، والحلقة تهدأ بعد كل منتجاته', (t) async {
+    Map<String, dynamic> p(int i) => {'type': 'product', ...(_data(n: 30)['products'] as List)[i - 1] as Map};
+    final raw = {
+      ..._data(n: 30), // النسخ الأقدم تقرأ هذي
+      'circles': [
+        {...p(1), 'short': 'أول'},
+        {...p(2), 'short': 'ثاني'},
+        {
+          'type': 'category',
+          'id': 'c5',
+          'name': 'سوار ساعة أبل',
+          'name_en': 'Apple Watch band',
+          'products': [for (var i = 3; i <= 22; i++) p(i)],
+        },
+        {'type': 'category', 'id': 'c6', 'name': 'فاضي', 'products': <Object>[]},
+        {
+          'type': 'category',
+          'id': 'c7',
+          'name': 'سوار بورودو',
+          'products': [p(23), p(24)],
+        },
+        {'type': 'شي جديد', 'id': 'x'},
+      ],
+    };
+    final bars = find.descendant(of: _viewer, matching: find.byType(FractionallySizedBox));
+    List<double?> fill() => [for (final b in t.widgetList<FractionallySizedBox>(bars)) b.widthFactor];
+    Finder name(String s) => find.descendant(of: find.byType(ProductStories), matching: find.text(s));
     for (final w in [320.0, 393.0, 820.0]) {
-      await _show(t, _data(n: 40), size: Size(w, w * 1.9));
-      await _open(t);
-      expect(t.takeException(), isNull, reason: '$w');
-      final bars = find.descendant(of: _viewer, matching: find.byType(FractionallySizedBox));
-      expect(bars, findsNWidgets(40));
-      final line = find.ancestor(of: bars.at(39), matching: find.byType(ClipRRect)).first;
-      expect(t.getSize(line).width, greaterThan(4), reason: '$w');
+      SharedPreferences.setMockInitialValues({});
+      await _show(t, raw, size: Size(w, w * 1.9));
+      expect(find.descendant(of: find.byType(ProductStories), matching: find.byType(Text)), findsNWidgets(4));
+      await t.tap(name('سوار ساعة أبل'));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 400));
+      await t.pump();
+      expect(_in('$_long 3'), findsOneWidget);
+      expect(bars, findsNWidgets(20)); // خطوط القسم وحده
+      final line = find.ancestor(of: bars.at(19), matching: find.byType(ClipRRect)).first;
+      expect(t.getSize(line).width, greaterThan(9), reason: '$w');
       expect(t.getRect(line).left, greaterThanOrEqualTo(11.9), reason: '$w');
-      for (var i = 0; i < 39; i++) {
+
+      Future<void> next() async {
         await t.tapAt(Offset(w * .2, w * .7));
         await t.pump();
       }
-      expect(_in('$_long 40'), findsOneWidget);
-      expect(t.takeException(), isNull, reason: '$w');
-      await t.tapAt(Offset(w * .2, w * .7));
+
+      await next();
+      expect(fill().take(3), [1, 0, 0]);
+      for (var i = 0; i < 18; i++) {
+        await next();
+      }
+      expect(_in('$_long 22'), findsOneWidget);
+      await next(); // بعد آخر منتج: القسم التالي بخطوطه
+      expect(_in('$_long 23'), findsOneWidget);
+      expect(bars, findsNWidgets(2));
+      await t.tapAt(Offset(w * .8, w * .7)); // السابق يرجع لآخر منتج في القسم قبله
+      await t.pump();
+      expect(_in('$_long 22'), findsOneWidget);
+      expect(fill().where((f) => f == 1).length, 19);
+      await next();
+      await t.tap(find.byIcon(Icons.close_rounded));
       await _closed(t);
       expect(_viewer, findsNothing);
+      expect(t.takeException(), isNull, reason: '$w');
+
+      // شاف كل منتجات الأول وواحد من الثاني
+      FontWeight? weight(String s) => t.widget<Text>(name(s)).style?.fontWeight;
+      expect(weight('سوار ساعة أبل'), FontWeight.w500);
+      expect(weight('سوار بورودو'), FontWeight.w600);
+
+      // منتجان متجاوران: خطوطهما مع بعض
+      await t.ensureVisible(name('أول'));
+      await t.pump();
+      await t.tap(name('أول'));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 400));
+      await t.pump();
+      expect(bars, findsNWidgets(2));
+      await t.tap(find.byIcon(Icons.close_rounded));
+      await _closed(t);
       await t.pumpWidget(const SizedBox());
       await t.pump(const Duration(seconds: 2));
     }
+    L.en = true;
+    await _show(t, raw);
+    expect(name('Apple Watch band'), findsOneWidget);
+    expect(name('سوار بورودو'), findsOneWidget);
   });
 
   testWidgets('الإغلاق عند منتج بعيد: الصف يتحرك حتى تظهر دائرته', (t) async {
