@@ -12,6 +12,7 @@ import '../screens/product_screen.dart';
 import 'card_designs.dart';
 import 'common.dart';
 import 'favorite_button.dart';
+import 'photo_flight.dart';
 import 'product_card.dart';
 import 'product_views_more.dart';
 
@@ -141,7 +142,7 @@ class _Photo extends StatelessWidget {
       decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(radius), border: border),
       clipBehavior: Clip.antiAlias,
       padding: EdgeInsets.all(pad),
-      child: tag == null ? img : Hero(tag: tag, child: img),
+      child: tag == null ? img : Hero(tag: tag, flightShuttleBuilder: PhotoMelt.shuttle, child: img),
     );
   }
 }

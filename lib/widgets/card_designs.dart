@@ -15,6 +15,7 @@ import 'cart_popup.dart';
 import 'common.dart';
 import 'favorite_button.dart';
 import 'fly_to_cart.dart';
+import 'photo_flight.dart';
 import 'product_styles.dart' show PsPhoto;
 import 'trimmed_photo.dart';
 
@@ -370,7 +371,8 @@ Widget _photoHero(Object tag, String path, Widget child, int decode) => Hero(
   tag: tag,
   flightShuttleBuilder: Api.img(path).isEmpty
       ? null
-      : (_, animation, _, _, _) => TrimmedPhoto(photoOf(Api.img(path), decode), toFull: animation),
+      : (_, animation, _, _, _) =>
+            PhotoMelt(animation, child: TrimmedPhoto(photoOf(Api.img(path), decode), toFull: animation)),
   child: child,
 );
 
@@ -1587,7 +1589,9 @@ class _CardGalleryState extends State<CardGallery> {
         Widget img = NetImage(g[k], trim: true, decode: widget.decode);
         // طيران الصورة لصفحة المنتج من الصورة الظاهرة فقط
         if (k == _i && tag != null) {
-          img = k == 0 ? _photoHero(tag, g[0], img, widget.decode) : Hero(tag: tag, child: img);
+          img = k == 0
+              ? _photoHero(tag, g[0], img, widget.decode)
+              : Hero(tag: tag, flightShuttleBuilder: PhotoMelt.shuttle, child: img);
         }
         return Padding(padding: EdgeInsets.all(widget.pad), child: img);
       },

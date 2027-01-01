@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/rendering.dart' show OverflowBoxFit;
 import 'package:material_ui/material_ui.dart';
 
 import '../core/i18n.dart';
@@ -9,7 +10,7 @@ import 'common.dart';
 
 /// خيارات المنتج في صفحته (1.0.27): اللون والرام والمساحة، نفس شكل المتجر (`.pvo-*` في style.css): أي تغيير يكون في الاثنين.
 /// بطاقة اللون بصورته وإطارها بلونه من لوحة التحكم، والسعر داخلها فقط إذا يختلف بين القيم، وتحتها «متوفر» أو «غير متوفر».
-/// حتى 3 ألوان تملأ السطر، و4 أو أكثر سطر ينسحب وطرف التالية ظاهر.
+/// حتى 3 ألوان تملأ السطر، و4 أو أكثر سطر ينسحب ويظهر دائماً «ونص» (3.5 في الجوال) حتى يبان أن فيه ألواناً ثانية.
 class OptionCards extends StatelessWidget {
   const OptionCards({super.key, required this.product, required this.onPick, this.bleed = 0});
 
@@ -212,9 +213,11 @@ class _Colors extends StatefulWidget {
 }
 
 class _ColorsState extends State<_Colors> {
-  static const _gap = 10.0;
   ScrollController? _scroll;
-  double _width = 0, _card = 0;
+  double _width = 0, _card = 0, _gap = 10;
+
+  /// بداية السطر المنسحب أقرب لحافة الشاشة من باقي المحتوى (--pvo-in في المتجر)
+  double get _in => math.min(7, widget.bleed);
 
   ProductOptions get _o => widget.product.options!;
   List<OptionValue> get _values => _o.groups[widget.group].values;
@@ -223,8 +226,9 @@ class _ColorsState extends State<_Colors> {
   double _center() {
     final n = _values.length;
     final at = math.max(0, _values.indexWhere((v) => v.id == _o.keys[widget.group]));
-    final max = math.max(0.0, n * _card + (n - 1) * _gap - _width);
-    return (at * (_card + _gap) + (_card - _width) / 2).clamp(0.0, max);
+    final view = _width + 2 * widget.bleed;
+    final max = math.max(0.0, n * _card + (n - 1) * _gap + 2 * _in - view);
+    return (_in + at * (_card + _gap) + (_card - view) / 2).clamp(0.0, max);
   }
 
   @override
@@ -258,7 +262,15 @@ class _ColorsState extends State<_Colors> {
         });
       }
       _width = c.maxWidth;
-      _card = math.min(132, (_width - 2 * _gap) / (swipe ? 2.6 : 3));
+      _gap = swipe ? 8 : 10;
+      final shown = _width < 480
+          ? 3.5
+          : _width < 620
+          ? 4.5
+          : 5.5;
+      _card = swipe
+          ? math.min(140, (_width + 2 * widget.bleed - _in - (shown - 0.5) * _gap) / shown)
+          : math.min(132, (_width - 2 * _gap) / 3);
       // كل البطاقات بطول أطولها (اسم من سطرين)
       final row = IntrinsicHeight(
         child: Row(
@@ -266,7 +278,7 @@ class _ColorsState extends State<_Colors> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             for (final (i, v) in _values.indexed) ...[
-              if (i > 0) const SizedBox(width: _gap),
+              if (i > 0) SizedBox(width: _gap),
               _ColorCard(
                 key: ValueKey(v.id),
                 cell: _Cell(widget.product, widget.group, v),
@@ -279,29 +291,21 @@ class _ColorsState extends State<_Colors> {
         ),
       );
       if (!swipe) return Align(alignment: AlignmentDirectional.centerStart, child: row);
-      return ClipRect(
-        clipper: _Bleed(widget.bleed),
+      // السطر أعرض من المحتوى بـ bleed من كل جهة: يوصل لحافة الشاشة
+      return OverflowBox(
+        minWidth: _width + 2 * widget.bleed, // إذا كفت البطاقات المكان تبدأ من أول السطر
+        maxWidth: _width + 2 * widget.bleed,
+        fit: OverflowBoxFit.deferToChild,
         child: SingleChildScrollView(
           controller: _scroll ??= ScrollController(initialScrollOffset: _center()),
           scrollDirection: Axis.horizontal,
           physics: const BouncingScrollPhysics(),
-          clipBehavior: Clip.none,
+          padding: EdgeInsets.symmetric(horizontal: _in),
           child: row,
         ),
       );
     },
   );
-}
-
-class _Bleed extends CustomClipper<Rect> {
-  const _Bleed(this.side);
-  final double side;
-
-  @override
-  Rect getClip(Size size) => Rect.fromLTRB(-side, 0, size.width + side, size.height);
-
-  @override
-  bool shouldReclip(_Bleed old) => old.side != side;
 }
 
 class _ColorCard extends StatelessWidget {

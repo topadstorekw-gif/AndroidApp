@@ -439,6 +439,9 @@ void main() {
           final last = t.getRect(boxes.last);
           if (n < 4) {
             expect(last.left >= area.left - 0.5 && last.right <= area.right + 0.5, isTrue, reason: '$style $size $n');
+          } else if (n == 4 && size.width > 800) {
+            // تكفي المكان: تبدأ من أول السطر وليس وسطه (إنجليزي)
+            expect(t.getRect(boxes.first).left <= area.left + 1, isTrue, reason: '$style $size');
           } else if (n == 9 && size.width < 500) {
             expect(last.left < area.left, isTrue);
             await pick(t, 'تيتانيوم صحراوي');
@@ -469,6 +472,29 @@ void main() {
     expect(find.byType(ProductScreen), findsOneWidget);
   });
 
+  testWidgets('4 ألوان أو أكثر: يظهر 3 ونص في الجوال حتى يبان أن فيه ألواناً ثانية', (t) async {
+    for (final w in [320.0, 360.0, 393.0, 430.0]) {
+      for (final n in [4, 5]) {
+        ProductDesigns.style.value = 0;
+        await open(t, _colors(n), size: Size(w, 852));
+        final boxes = inCards(
+          find.byWidgetPredicate((x) => x.runtimeType.toString() == '_ColorCard', skipOffstage: false),
+        );
+        final first = t.getRect(boxes.first), half = t.getRect(boxes.at(3));
+        expect(w - first.right, closeTo(7, 0.6), reason: '$w $n');
+        expect(half.right / half.width, closeTo(0.5, 0.02), reason: '$w $n');
+        unawaited(Scrollable.ensureVisible(t.element(boxes.first), alignment: 0.5));
+        await settle(t);
+        await t.dragFrom(Offset(w / 2, t.getCenter(boxes.first).dy), const Offset(600, 0));
+        for (var i = 0; i < 60; i++) {
+          await t.pump(const Duration(milliseconds: 50)); // لين يهدأ ارتداد آخر السطر
+        }
+        expect(t.getRect(boxes.last).left, closeTo(7, 0.6), reason: '$w $n');
+        expect(t.takeException(), isNull);
+      }
+    }
+  });
+
   testWidgets('إنجليزي بخط كبير، ولف الجهاز يرجّع المختار في الوسط', (t) async {
     L.en = true;
     for (final (w, scale) in [(393.0, 1.6), (360.0, 1.6), (320.0, 1.15)]) {
@@ -491,7 +517,8 @@ void main() {
     }
     final area = t.getRect(find.byType(OptionCards, skipOffstage: false));
     final last = t.getRect(card('بنفسجي').first);
-    expect(last.left >= area.left - 1 && last.right <= area.right + 1, isTrue);
+    // السطر يوصل لحافة الشاشة: 16 أوسع من المحتوى في كل جهة
+    expect(last.left >= area.left - 16 && last.right <= area.right + 16, isTrue);
   });
 
   test('منتج في المفضلة صار له خيارات: يتحدث أول ما تنفتح صفحته', () {
