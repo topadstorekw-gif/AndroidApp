@@ -28,6 +28,7 @@ const _cards = [
   'strip',
   'strip-photo',
   'strip-color',
+  'strip-box',
 ];
 const _products = [
   'classic', 'clean', 'circle', 'fab', 'dark', 'tag', 'band', 'row', 'tall', 'shelf', 'mini', //

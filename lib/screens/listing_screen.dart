@@ -14,7 +14,8 @@ import '../widgets/product_card.dart';
 import '../widgets/card_colors.dart';
 
 /// collection = «عرض المزيد» في بطاقة الأقسام بالرئيسية (/h/{section}/{card})، والـ slug = "section/card"
-enum ListingKind { category, brand, deals, collection }
+/// all = «كل المنتجات» (/products، 1.0.38): يفتحها «عرض الكل» في أقسام الرئيسية
+enum ListingKind { category, brand, deals, collection, all }
 
 void openListing(BuildContext context, ListingKind kind, String slug, {String? title}) {
   Navigator.of(context).push(
@@ -38,9 +39,12 @@ class ListingScreen extends StatefulWidget {
 
 /// منتج في القائمة مع نص البحث المنظّف (يُحسب مرة واحدة، أول ما يبحث العميل)
 class _Item {
-  _Item(this.product);
+  _Item(this.product, [this.more = '']);
   final Product product;
-  late final String text = _norm('${product.nameAr} ${product.nameEn} ${product.brand}');
+
+  /// اسم العلامة بالإنجليزي (كل المنتجات فقط)
+  final String more;
+  late final String text = _norm('${product.nameAr} ${product.nameEn} ${product.brand} $more');
 
   static final _alef = RegExp('[أإآ]');
   static final _marks = RegExp(r'[\u064B-\u0652\u0640]');
@@ -94,6 +98,7 @@ class _ListingScreenState extends State<ListingScreen> {
       ListingKind.brand => 'brands/${Uri.encodeComponent(widget.slug)}',
       ListingKind.deals => 'deals',
       ListingKind.collection => 'collections/${widget.slug}',
+      ListingKind.all => 'catalog',
     };
     try {
       final d = await Api.instance.get(path);
@@ -101,7 +106,7 @@ class _ListingScreenState extends State<ListingScreen> {
         setState(() {
           _data = d;
           _error = null;
-          _items = [for (final p in toList(d['products'])) _Item(Product.fromJson(p))];
+          _items = [for (final p in toList(d['products'])) _Item(Product.fromJson(p), toS(p['brand_en']))];
           _devices = toList(d['devices']).map(FitDevice.fromJson).toList();
           if (!_devices.any((x) => x.id == _device)) _device = null; // الجهاز المختار اختفى بعد التحديث
         });
@@ -128,10 +133,22 @@ class _ListingScreenState extends State<ListingScreen> {
     ];
   }
 
+  /// القسم الرئيسي الذي يتبعه هذا القسم (هو نفسه إذا كان رئيسياً)
+  static int? _topOf(List<Map<String, dynamic>> tree, int? id) {
+    final by = {for (final c in tree) toI(c['id']): c};
+    var c = by[id];
+    for (var i = 0; c != null && toI(c['depth']) > 0 && i < 20; i++) {
+      c = by[toI(c['parent_id'])];
+    }
+    return c == null ? null : toI(c['id']);
+  }
+
   @override
   Widget build(BuildContext context) {
     final cat = _data?['category'] is Map ? Map<String, dynamic>.from(_data!['category'] as Map) : null;
-    final title = cat != null
+    final title = widget.kind == ListingKind.all
+        ? tr('كل المنتجات')
+        : cat != null
         ? toS(cat['name'])
         : (widget.title ?? (widget.kind == ListingKind.deals ? tr('التخفيضات') : ''));
     return Scaffold(
@@ -165,7 +182,16 @@ class _ListingScreenState extends State<ListingScreen> {
   }
 
   Widget _body(BuildContext context, Map<String, dynamic>? cat, String title) {
-    final children = toList(_data?['children']).map(Category.fromJson).toList();
+    // «كل المنتجات»: الأقسام الرئيسية في صف، وأقسام المختار الفرعية في صف تحته
+    final tree = widget.kind == ListingKind.all ? toList(_data?['children']) : const <Map<String, dynamic>>[];
+    final children = (tree.isEmpty ? toList(_data?['children']) : tree.where((c) => toI(c['depth']) == 0))
+        .map(Category.fromJson)
+        .toList();
+    final top = _topOf(tree, _sub);
+    final nested = [
+      for (final c in tree)
+        if (top != null && toI(c['depth']) > 0 && _topOf(tree, toI(c['id'])) == top) Category.fromJson(c),
+    ];
     final devices = _devices;
     final items = _shown();
     final all = [for (final i in items) i.product];
@@ -233,9 +259,33 @@ class _ListingScreenState extends State<ListingScreen> {
                           : PillChip(
                               label: c.name,
                               count: c.count,
-                              selected: _sub == c.id,
-                              onTap: () => setState(() => _sub = _sub == c.id ? null : c.id),
+                              selected: _sub == c.id || top == c.id,
+                              onTap: () => setState(() => _sub = _sub == c.id || top == c.id ? null : c.id),
                             ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        if (nested.isNotEmpty)
+          SliverToBoxAdapter(
+            child: Container(
+              color: AppColors.card,
+              height: 47,
+              child: ListView(
+                key: ValueKey('nested-$top'),
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 11),
+                children: [
+                  for (final c in nested)
+                    Padding(
+                      padding: const EdgeInsetsDirectional.only(end: 8),
+                      child: PillChip(
+                        label: c.name,
+                        count: c.count,
+                        selected: _sub == c.id,
+                        onTap: () => setState(() => _sub = _sub == c.id ? top : c.id),
+                      ),
                     ),
                 ],
               ),

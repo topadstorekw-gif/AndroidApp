@@ -7,6 +7,7 @@ import '../core/links.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
 import '../core/touch_feel.dart';
+import 'category_squares.dart';
 import 'common.dart';
 
 /// «شريط الأقسام» (1.0.24): كل أقسام البلوك في صف واحد يُسحب يمين ويسار، بعنوان واحد (head، والفارغ = بدون عنوان).
@@ -20,9 +21,13 @@ class CategoryStrip extends StatelessWidget {
     this.head = '',
     this.grid = false,
     this.box = '',
+    this.rows = 2,
   });
 
-  static const styles = {'strip', 'strip-photo', 'strip-color'};
+  static const styles = {'strip', 'strip-photo', 'strip-color', squares};
+
+  /// «مربعات صغيرة» (1.0.38): صفوف بالعدد المختار، رسمها في category_squares.dart
+  static const squares = 'strip-box';
 
   final String style;
   final List<Map<String, dynamic>> cards;
@@ -30,6 +35,9 @@ class CategoryStrip extends StatelessWidget {
 
   /// ثابت (view = grid): شبكة 4 في السطر على الجوال، و6 على الآيباد (4 للصور الكبيرة)
   final bool grid;
+
+  /// عدد الصفوف في «مربعات صغيرة» (0 = كل الأقسام، للثابت)
+  final int rows;
 
   /// الصندوق الخارجي: plain بدون صندوق، round بطاقة مدوّرة، tint بلون هادئ، bar العنوان في شريط، وغيرها = الأبيض بعرض الشاشة
   final String box;
@@ -54,6 +62,7 @@ class CategoryStrip extends StatelessWidget {
     if (items.isEmpty) return const SizedBox.shrink();
     final dark = AppColors.dark;
     final card = box == 'round' || box == 'tint' || box == 'bar';
+    final small = style == squares;
     final border = box == 'tint'
         ? (dark ? const Color(0xFF24384B) : const Color(0xFFD0DFEB))
         : (dark ? const Color(0xFF2B333D) : const Color(0xFFE1E5E7));
@@ -69,11 +78,16 @@ class CategoryStrip extends StatelessWidget {
       ),
       clipBehavior: card ? Clip.antiAlias : Clip.none,
       margin: card ? const EdgeInsets.fromLTRB(10, 14, 10, 0) : const EdgeInsets.only(top: 14),
-      padding: EdgeInsets.only(top: head.isEmpty && box != 'plain' ? 14 : 0, bottom: box == 'plain' ? 0 : 14),
+      padding: EdgeInsets.only(
+        top: head.isEmpty && !(small && grid) && box != 'plain' ? 14 : 0,
+        bottom: box == 'plain' ? 0 : 14,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (head.isNotEmpty && box == 'bar')
+          if (small) ...[
+            if (head.isNotEmpty || grid) SquaresHeader(title: tr(head), bar: box == 'bar' && head.isNotEmpty),
+          ] else if (head.isNotEmpty && box == 'bar')
             Container(
               color: dark ? const Color(0xFF2A3A4E) : const Color(0xFF232F3E),
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
@@ -89,7 +103,11 @@ class CategoryStrip extends StatelessWidget {
             SectionHeader(title: tr(head)),
             const SizedBox(height: 6),
           ],
-          LayoutBuilder(builder: (context, c) => _row(context, items, c.maxWidth)),
+          LayoutBuilder(
+            builder: (context, c) => small
+                ? CategorySquares(items: items, full: c.maxWidth, rows: rows, grid: grid)
+                : _row(context, items, c.maxWidth),
+          ),
         ],
       ),
     );

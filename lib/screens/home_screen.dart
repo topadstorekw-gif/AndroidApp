@@ -272,6 +272,7 @@ class _HomeScreenState extends State<HomeScreen> {
             head: toS(s['head']),
             grid: s['view'] == 'grid',
             box: toS(s['box']),
+            rows: s['rows'] is num ? (s['rows'] as num).toInt() : 2,
           );
         }
         return CategoryCardsRow(

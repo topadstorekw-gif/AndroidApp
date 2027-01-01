@@ -14,6 +14,7 @@ import 'package:topad/core/api.dart';
 import 'package:topad/core/auth.dart';
 import 'package:topad/core/cart.dart';
 import 'package:topad/core/library.dart';
+import 'package:topad/core/links.dart';
 import 'package:topad/core/models.dart';
 import 'package:topad/core/theme.dart';
 import 'package:topad/screens/categories_designs.dart';
@@ -672,6 +673,74 @@ void main() {
     await settle(t);
     expect(identical(first(), was), isTrue);
     expect(t.widgetList<ProductCard>(find.byType(ProductCard)).map((c) => c.product.id), [1]);
+    await close(t);
+  });
+
+  testWidgets('كل المنتجات (/products): القسم الرئيسي ثم الفرعي، والبحث بالعلامة بالإنجليزي، ورابط المتجر يفتحها', (
+    t,
+  ) async {
+    Map<String, dynamic> cat(int id, String name, int depth, int? parent) => {
+      'id': id,
+      'parent_id': parent,
+      'depth': depth,
+      'name': name,
+      'slug': 's$id',
+      'count': 1,
+    };
+    Map<String, dynamic> p(int i, List<int> subs) => {
+      ..._p(i, brand: 'ريد ماجيك'),
+      'subs': subs,
+      'brand_en': 'RedMagic',
+    };
+    Uri? asked;
+    await open(
+      t,
+      Builder(
+        builder: (c) => TextButton(onPressed: () => openLink(c, '/products'), child: const Text('افتح')),
+      ),
+      answer: (u) {
+        asked = u;
+        return {
+          'kind': 'all',
+          'category': {'id': 0, 'name': 'كل المنتجات', 'slug': 'products'},
+          'children': [cat(1, 'صوتيات', 0, null), cat(2, 'سماعات أذن', 1, 1), cat(3, 'هواتف', 0, null)],
+          'products': [
+            p(1, [1, 2]),
+            p(2, [1]),
+            {
+              ...p(3, [3]),
+              'brand_en': 'Sony',
+            },
+          ],
+        };
+      },
+    );
+    await t.tap(find.text('افتح'));
+    await t.pump();
+    await t.pump(const Duration(seconds: 1));
+    await settle(t);
+    expect(asked?.path, endsWith('/api/catalog'));
+    expect(find.widgetWithText(AppBar, 'كل المنتجات'), findsOneWidget);
+    List<int> ids() => t.widgetList<ProductCard>(find.byType(ProductCard)).map((c) => c.product.id).toList();
+    Finder chip(String n) => find.widgetWithText(PillChip, n);
+    expect(ids(), [1, 2, 3]);
+    expect(chip('سماعات أذن'), findsNothing);
+    await t.tap(chip('صوتيات'));
+    await t.pump();
+    expect(ids(), [1, 2]);
+    await t.tap(chip('سماعات أذن'));
+    await t.pump();
+    expect(ids(), [1]);
+    expect(t.widget<PillChip>(chip('صوتيات')).selected, isTrue);
+    await t.tap(chip('سماعات أذن')); // يرجع للقسم الرئيسي كله
+    await t.pump();
+    expect(ids(), [1, 2]);
+    await t.tap(chip('الكل'));
+    await t.pump();
+    expect(chip('سماعات أذن'), findsNothing);
+    await t.enterText(find.byType(TextField), 'sony');
+    await settle(t);
+    expect(ids(), [3]);
     await close(t);
   });
 

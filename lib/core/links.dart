@@ -40,6 +40,9 @@ void openLink(BuildContext context, String? link) {
     case 'deals':
       openListing(context, ListingKind.deals, '');
       return;
+    case 'products':
+      openListing(context, ListingKind.all, '');
+      return;
     case 'h':
       // «عرض المزيد» في بطاقة الأقسام: /h/{section}/{card}
       if (seg.length > 2 && int.tryParse(seg[1]) != null && int.tryParse(seg[2]) != null) {
