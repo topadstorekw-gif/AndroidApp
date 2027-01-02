@@ -114,7 +114,7 @@
      (قلب في بطاقة المنتج وصفحة المنتج)، `screens/favorites_screen.dart` (`FavoritesScreen` من حسابي + `RecentStrip` في الرئيسية بعد أول قسم).
   4. تذكير السلة المتروكة: `Push.watchCart` يرسل POST app/cart {token, count, total, names} بعد 4 ثوانٍ من تغيّر السلة؛ الإرسال من المتجر (AppPush::runCartReminders).
   5. مشاركة المنتج (`shareProduct` بـ share_plus، زر في AppBar) + فتح روابط الموقع في التطبيق `core/deep_links.dart` (app_links → openLink).
-     أندرويد: intent-filter لـ topadstore.com /p /c /b بدون autoVerify (يسأل المستخدم أول مرة)؛ التحقق التلقائي يحتاج مفتاح توقيع ثابت + assetlinks.json.
+     أندرويد: intent-filter لـ topadstore.com /p /c /b مع autoVerify (بعد 1.0.40)، والبصمات في assetlinks.json بالمتجر (routes/web.php).
      آيفون: Universal Links تحتاج حساب Apple Developer (Associated Domains) — غير مفعّلة.
   6. «اطلب مرة ثانية» `ReorderButton` في order_extras (يجلب كل منتج products/{slug} ويضيف المتوفر للسلة ويعرض غير المتوفر).
   7. الدخول بالبصمة/الوجه `core/biometric.dart` (local_auth + flutter_secure_storage مفتاح bio_login_v1): يُسأل بعد الدخول بكلمة المرور،
@@ -600,7 +600,7 @@
   applinks:topadstore.com في Runner.entitlements (بلا www: كل روابط المشاركة بدونها؛ لا تضع تعليقات داخل ملف entitlements)، و`FlutterDeepLinkingEnabled=false`
   (وأندرويد `flutter_deeplinking_enabled=false`) لأن نظام Flutter التلقائي يتعارض مع app_links (`deep_links.dart` ← openLink). `asc_signing.py setup` يفعّل
   ASSOCIATED_DOMAINS على معرّف التطبيق قبل إنشاء الـ profile (يحدث وقت testflight.yml فقط). **يعمل في نسخة TestFlight/App Store فقط، لا Sideloadly** (غير موقّعة بحساب المالك).
-  أندرويد: الفتح التلقائي ينتظر Google Play ومفتاح توقيع ثابت + assetlinks.json. الآيفون جرّبه المالك في 1.0.8+84 من TestFlight ويعمل.
+  أندرويد: الفتح التلقائي جاهز (assetlinks.json في المتجر + autoVerify) ويصل مع أول نسخة بعد 1.0.40. الآيفون جرّبه المالك في 1.0.8+84 من TestFlight ويعمل.
 
 ## شكل قسم العلامات في الرئيسية (1.0.5)
 - /api/home ‏sections[type=brands].style = classic | posters | mosaic | wide (لوحة التحكم ← واجهة المتجر ← العلامات التجارية؛ نفس الاختيار للموقع). غير معروف أو خادم قديم = الشكل الأصلي (FourGrid + BrandGridTile).

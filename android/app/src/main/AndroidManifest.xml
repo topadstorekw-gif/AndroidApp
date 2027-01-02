@@ -34,8 +34,8 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
             <!-- روابط المنتجات والأقسام من الموقع (مثل رابط مشاركة منتج) تُفتح في التطبيق.
-                 التحقق التلقائي يحتاج توقيع ثابت للتطبيق + ملف assetlinks.json في المتجر؛ قبل ذلك يختار المستخدم «فتح بالتطبيق» -->
-            <intent-filter>
+                 autoVerify: تفتح مباشرة بدون سؤال، لأن بصمة توقيع التطبيق موجودة في /.well-known/assetlinks.json بالمتجر -->
+            <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>
                 <category android:name="android.intent.category.BROWSABLE"/>
